@@ -1,0 +1,3 @@
+@import "tailwindcss";
+@import "@craftelist/ui/styles/design-tokens.css";
+@source "../../../craftelist-ui/src";

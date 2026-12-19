@@ -1,0 +1,33 @@
+{
+  "name": "craftelist-tenant-admin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Craftelist Tenant Backoffice & Web POS (W-01..W-10).",
+  "scripts": {
+    "dev": "next dev -p 3002",
+    "build": "next build",
+    "start": "next start -p 3002",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "generate:api": "openapi-typescript ../craftelist-backend-api/openapi.yaml -o src/types/api.d.ts"
+  },
+  "dependencies": {
+    "@craftelist/ui": "file:../craftelist-ui",
+    "@tanstack/react-query": "^5.66.0",
+    "next": "^15.1.7",
+    "openapi-fetch": "^0.13.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.0.6",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.8",
+    "@types/react-dom": "^19.0.3",
+    "openapi-typescript": "^7.6.1",
+    "tailwindcss": "^4.0.6",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}

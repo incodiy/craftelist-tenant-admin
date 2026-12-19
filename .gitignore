@@ -1,0 +1,17 @@
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+
+# Dependencies & build outputs
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log
