@@ -1,7 +1,7 @@
 #syntax=docker/dockerfile:1
 
 FROM node:20-alpine AS base
-WORKDIR /workspace/app
+WORKDIR /workspace/apps/ovenibu/app
 
 FROM base AS builder
 ARG NEXT_PUBLIC_API_BASE_URL
@@ -9,8 +9,9 @@ ARG NEXT_PUBLIC_APP_DOMAIN=app.craftelist.id
 ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
 ENV NEXT_PUBLIC_APP_DOMAIN=$NEXT_PUBLIC_APP_DOMAIN
 ENV NEXT_TELEMETRY_DISABLED=1
-COPY --from=craftelist_ui . /workspace/craftelist-ui
-COPY --from=incodiy_pkgs . /workspace/incodiy-packages
+COPY --from=craftelist_ui . /workspace/apps/ovenibu/craftelist-ui
+COPY --from=incodiy_pkgs . /workspace/packages
+RUN node -e "const fs=require('fs'),p=require('path'); for(const d of fs.readdirSync('/workspace/packages')){const f=p.join('/workspace/packages',d,'package.json'); if(fs.existsSync(f)){const j=JSON.parse(fs.readFileSync(f,'utf8')); if(j.scripts){delete j.scripts.prepare; delete j.scripts.prepublishOnly;} fs.writeFileSync(f,JSON.stringify(j,null,2));}}" && rm -rf /workspace/apps/ovenibu/craftelist-ui/node_modules && cd /workspace/apps/ovenibu/craftelist-ui && npm install --ignore-scripts --no-audit --no-fund
 COPY package.json package-lock.json* ./
 RUN npm install --ignore-scripts --no-audit --no-fund
 COPY . .
@@ -23,8 +24,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3002
 ENV HOSTNAME="0.0.0.0"
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
-COPY --from=builder --chown=nextjs:nodejs /workspace/app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /workspace/app/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nodejs /workspace/apps/ovenibu/app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /workspace/apps/ovenibu/app/.next/static ./.next/static
 USER nextjs
 EXPOSE 3002
 HEALTHCHECK --interval=30s --timeout=3s --start-period=15s --retries=3 \
