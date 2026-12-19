@@ -1,27 +1,21 @@
-import { DYNAMIC_MASTER_ENTITIES } from "@/lib/f1-registry";
 import { StatusBadge, SurfaceCard } from "@craftelist/ui/primitives";
+import { MastersHub } from "@/features/masters/MastersHub";
 
-export default function MastersHubPage() {
+export default function MastersPage() {
   return (
     <section className="space-y-4">
-      <header>
-        <h1 className="text-2xl font-bold">Master Data Dinamis</h1>
-        <p className="text-sm text-[var(--text-muted)]">
-          Seluruh entitas referensi dikelola dari basis data per tenant (tanpa dropdown hardcoded).
-        </p>
+      <header className="flex items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-bold">10 Dynamic Master Data</h1>
+          <p className="text-sm text-[var(--text-muted)]">
+            Kelola gudang, rak, kategori, satuan, konversi, pemasok, waste, metode bayar, kategori biaya, dan zona kirim.
+          </p>
+        </div>
+        <StatusBadge label="PRD-F-04" tone="info" />
       </header>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {DYNAMIC_MASTER_ENTITIES.map((entity) => (
-          <SurfaceCard key={entity.slug} className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">{entity.label}</h2>
-              <StatusBadge label="API CRUD" tone="info" />
-            </div>
-            <p className="text-xs text-[var(--text-muted)]">{entity.description}</p>
-            <p className="font-mono text-xs text-[var(--accent-text)]">{entity.endpoint}</p>
-          </SurfaceCard>
-        ))}
-      </div>
+      <SurfaceCard>
+        <MastersHub />
+      </SurfaceCard>
     </section>
   );
 }

@@ -1,22 +1,20 @@
 import { StatusBadge, SurfaceCard } from "@craftelist/ui/primitives";
+import { PrivacyPanel } from "@/features/settings/PrivacyPanel";
 
 export default function PrivacySettingsPage() {
   return (
     <section className="space-y-4">
       <header className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold">Privasi & Kepatuhan UU PDP</h1>
+          <h1 className="text-2xl font-bold">Privasi &amp; Data (UU PDP)</h1>
           <p className="text-sm text-[var(--text-muted)]">
-            Ajukan ekspor data pribadi atau permintaan penghapusan akun (AC #4).
+            Ajukan ekspor data pribadi atau penghapusan akun sesuai ketentuan UU PDP.
           </p>
         </div>
-        <StatusBadge label="UU PDP" tone="warning" />
+        <StatusBadge label="UU PDP" tone="info" />
       </header>
       <SurfaceCard>
-        <p className="text-sm text-[var(--text-muted)]">
-          Endpoint aktif: <span className="font-mono">/api/v1/auth/me/export</span> ·{" "}
-          <span className="font-mono">/api/v1/auth/me/delete-request</span>
-        </p>
+        <PrivacyPanel />
       </SurfaceCard>
     </section>
   );
