@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
+import { Providers } from "@/components/Providers";
+import { TenantShell } from "@/components/TenantShell";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,7 +18,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="id" data-theme={theme}>
       <body className="min-h-screen bg-[var(--canvas)] font-sans text-[var(--text)] antialiased">
-        {children}
+        <Providers>
+          <TenantShell>{children}</TenantShell>
+        </Providers>
       </body>
     </html>
   );
