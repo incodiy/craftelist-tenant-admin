@@ -12,6 +12,8 @@ const NAV_ITEMS = [
   { href: "/onboarding/import", label: "Impor CSV/XLSX" },
   { href: "/settings/profile", label: "Profil & Pajak" },
   { href: "/settings/staff", label: "Staf & RBAC" },
+  { href: "/settings/billing", label: "Langganan & Kuota" },
+  { href: "/settings/payment-gateway", label: "Payment Gateway" },
   { href: "/settings/privacy", label: "Privasi UU PDP" },
 ];
 
