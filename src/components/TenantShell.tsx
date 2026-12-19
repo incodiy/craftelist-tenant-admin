@@ -9,6 +9,9 @@ import { useTenantContextStore } from "../stores/tenant-context";
 const NAV_ITEMS = [
   { href: "/outlets", label: "Outlet" },
   { href: "/masters", label: "Master Data" },
+  { href: "/catalog", label: "Bahan & Katalog" },
+  { href: "/recipes", label: "Resep & BOM" },
+  { href: "/hpp-simulator", label: "Kalkulator HPP" },
   { href: "/onboarding/import", label: "Impor CSV/XLSX" },
   { href: "/settings/profile", label: "Profil & Pajak" },
   { href: "/settings/staff", label: "Staf & RBAC" },

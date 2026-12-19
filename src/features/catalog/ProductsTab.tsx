@@ -1,0 +1,227 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
+import { useState, type FormEvent } from "react";
+import {
+  ActionButton,
+  EmptyState,
+  ErrorState,
+  MoneyText,
+  SafeRichHtml,
+  SkeletonBlock,
+  StatusBadge,
+  SurfaceCard,
+} from "@craftelist/ui/primitives";
+import { tenantRequest, type TenantAuthOptions } from "@/lib/api-client";
+import {
+  createProductWithRecipe,
+  listInventoryItems,
+  listProducts,
+  type FulfillmentMode,
+  type MasterRefItem,
+  type RecipeIngredientInput,
+} from "@/lib/f3-api";
+
+const CraftEditor = dynamic(
+  () => import("@craftelist/ui").then((m) => m.CraftEditor),
+  { ssr: false, loading: () => <SkeletonBlock className="h-44 w-full" /> },
+);
+
+export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [sku, setSku] = useState("");
+  const [variantName, setVariantName] = useState("Reguler");
+  const [price, setPrice] = useState("");
+  const [mode, setMode] = useState<FulfillmentMode>("HYBRID");
+  const [poWeight, setPoWeight] = useState("1");
+  const [descHtml, setDescHtml] = useState("");
+  const [catId, setCatId] = useState("");
+  const [unitId, setUnitId] = useState("");
+  const [recName, setRecName] = useState("");
+  const [yieldQty, setYieldQty] = useState("1");
+  const [multiplier, setMultiplier] = useState("1");
+  const [ings, setIngs] = useState<RecipeIngredientInput[]>([
+    { inventory_item_id: "", qty_per_base_recipe: "100", scales_with_yield: true, is_packaging: false },
+  ]);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const prodsQuery = useQuery({
+    queryKey: ["tenant", "products", auth.tenantId],
+    queryFn: () => listProducts(auth),
+    enabled: Boolean(auth.token && auth.tenantId),
+  });
+  const itemsQuery = useQuery({
+    queryKey: ["tenant", "inventory-items", auth.tenantId, "all"],
+    queryFn: () => listInventoryItems(auth),
+    enabled: Boolean(auth.token && auth.tenantId),
+  });
+  const catsQuery = useQuery({
+    queryKey: ["tenant", "masters", "categories", auth.tenantId],
+    queryFn: () => tenantRequest<MasterRefItem[]>("/masters/categories?page=1&per_page=100", { method: "GET" }, auth),
+    enabled: Boolean(auth.token && auth.tenantId),
+  });
+  const unitsQuery = useQuery({
+    queryKey: ["tenant", "masters", "units", auth.tenantId],
+    queryFn: () => tenantRequest<MasterRefItem[]>("/masters/units?page=1&per_page=100", { method: "GET" }, auth),
+    enabled: Boolean(auth.token && auth.tenantId),
+  });
+
+  const createMut = useMutation({
+    mutationFn: () => {
+      const validIngs = ings.filter((i) => i.inventory_item_id);
+      return createProductWithRecipe(auth, {
+        product: {
+          category_id: catId || catsQuery.data?.data[0]?.id || "",
+          name: name.trim(),
+          slug: slug.trim().toLowerCase(),
+          description: descHtml || null,
+          is_preorder_enabled: true,
+          is_ready_stock_enabled: true,
+          is_published_storefront: true,
+        },
+        sku_code: sku.trim(),
+        variant_name: variantName.trim() || "Reguler",
+        base_unit_id: unitId || unitsQuery.data?.data[0]?.id || "",
+        selling_price: price.trim(),
+        product_fulfillment_mode: mode,
+        po_quota_weight: Math.max(1, Number(poWeight) || 1),
+        recipe: {
+          name: recName.trim() || `Resep ${name.trim()}`,
+          base_recipe_multiplier: multiplier.trim() || "1",
+          expected_yield_qty: yieldQty.trim() || "1",
+          ingredients: validIngs,
+        },
+      });
+    },
+    onSuccess: () => {
+      setName("");
+      setSlug("");
+      setSku("");
+      setPrice("");
+      setDescHtml("");
+      setRecName("");
+      setMsg("Produk beserta varian & resep berhasil dibuat secara atomik.");
+      void qc.invalidateQueries({ queryKey: ["tenant", "products"] });
+      void qc.invalidateQueries({ queryKey: ["tenant", "recipes"] });
+      void qc.invalidateQueries({ queryKey: ["tenant", "inventory-items"] });
+    },
+    onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal menyimpan produk."),
+  });
+
+  function updateIng(idx: number, patch: Partial<RecipeIngredientInput>) {
+    setIngs((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setMsg(null);
+    createMut.mutate();
+  }
+
+  const allItems = itemsQuery.data?.data ?? [];
+
+  return (
+    <div className="space-y-5">
+      <SurfaceCard>
+        <h2 className="text-base font-semibold">Wizard Produk + Resep Atomik</h2>
+        <form onSubmit={onSubmit} className="mt-4 space-y-4">
+          <div className="grid gap-3 md:grid-cols-3">
+            <input value={name} onChange={(e) => { setName(e.target.value); if (!slug) setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-")); }} placeholder="Nama Produk" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
+            <input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="slug-produk" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
+            <input value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Kode SKU (mis. BCG-REG)" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
+            <input value={variantName} onChange={(e) => setVariantName(e.target.value)} placeholder="Nama Varian" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
+            <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Harga Jual (Rp)" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
+            <select value={mode} onChange={(e) => setMode(e.target.value as FulfillmentMode)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
+              <option value="HYBRID">HYBRID</option>
+              <option value="MADE_TO_STOCK">MADE_TO_STOCK</option>
+              <option value="MADE_TO_ORDER_PO">MADE_TO_ORDER_PO</option>
+            </select>
+            <select value={catId || catsQuery.data?.data[0]?.id || ""} onChange={(e) => setCatId(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
+              {(catsQuery.data?.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <select value={unitId || unitsQuery.data?.data[0]?.id || ""} onChange={(e) => setUnitId(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
+              {(unitsQuery.data?.data ?? []).map((u) => <option key={u.id} value={u.id}>{u.code ? `${u.code} — ${u.name}` : u.name}</option>)}
+            </select>
+            <input value={poWeight} onChange={(e) => setPoWeight(e.target.value)} type="number" min={1} placeholder="Bobot Kuota PO" className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
+          </div>
+
+          <div>
+            <p className="mb-1 text-xs font-semibold text-[var(--text-muted)]">Deskripsi Produk (CraftEditor — tersanitasi ganda ammonia & DOMPurify)</p>
+            <CraftEditor height={180} initialContent={descHtml} onChange={({ html }) => setDescHtml(html)} />
+          </div>
+
+          <div className="space-y-2 rounded-xl border border-[var(--border)] p-3">
+            <p className="text-xs font-semibold">Komponen Resep Awal</p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <input value={recName} onChange={(e) => setRecName(e.target.value)} placeholder="Nama resep" className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
+              <input value={multiplier} onChange={(e) => setMultiplier(e.target.value)} placeholder="Multiplier (mis. 4)" className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
+              <input value={yieldQty} onChange={(e) => setYieldQty(e.target.value)} placeholder="Expected Yield (mis. 5)" className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
+            </div>
+            {ings.map((ing, idx) => (
+              <div key={idx} className="flex flex-wrap items-center gap-2">
+                <select value={ing.inventory_item_id} onChange={(e) => updateIng(idx, { inventory_item_id: e.target.value })} required className="min-w-48 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs">
+                  <option value="">Pilih bahan / sub-recipe...</option>
+                  {allItems.map((it) => <option key={it.id} value={it.id}>{it.sku_code} — {it.name} ({it.item_type})</option>)}
+                </select>
+                <input value={ing.qty_per_base_recipe} onChange={(e) => updateIng(idx, { qty_per_base_recipe: e.target.value })} placeholder="Qty" required className="w-24 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs" />
+                <label className="flex items-center gap-1 text-xs">
+                  <input type="checkbox" checked={ing.is_packaging} onChange={(e) => updateIng(idx, { is_packaging: e.target.checked, scales_with_yield: !e.target.checked })} />
+                  Kemasan
+                </label>
+              </div>
+            ))}
+            <ActionButton type="button" variant="secondary" onClick={() => setIngs((p) => [...p, { inventory_item_id: "", qty_per_base_recipe: "1", scales_with_yield: true, is_packaging: false }])}>
+              + Tambah Baris Bahan
+            </ActionButton>
+          </div>
+
+          <ActionButton type="submit" disabled={createMut.isPending}>
+            {createMut.isPending ? "Menyimpan..." : "Simpan Produk + Resep"}
+          </ActionButton>
+          {msg ? <p className="text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
+        </form>
+      </SurfaceCard>
+
+      {prodsQuery.isLoading ? <SkeletonBlock className="h-32 w-full" /> : null}
+      {prodsQuery.isError ? <ErrorState message={prodsQuery.error.message} onRetry={() => void prodsQuery.refetch()} /> : null}
+      {!prodsQuery.isLoading && !prodsQuery.isError && (prodsQuery.data?.data.length ?? 0) === 0 ? (
+        <EmptyState title="Belum ada produk" description="Gunakan wizard di atas untuk membuat produk beserta resep awalnya." />
+      ) : null}
+      <div className="grid gap-4 md:grid-cols-2">
+        {(prodsQuery.data?.data ?? []).map((p) => (
+          <SurfaceCard key={p.id}>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="font-semibold">{p.name}</h3>
+                <p className="text-xs text-[var(--text-muted)]">/{p.slug}</p>
+              </div>
+              <StatusBadge label={p.is_published_storefront ? "LIVE" : "DRAFT"} tone={p.is_published_storefront ? "success" : "neutral"} />
+            </div>
+            {p.description ? (
+              <SafeRichHtml html={p.description} className="mt-2 text-xs text-[var(--text-muted)]" />
+            ) : null}
+            <div className="mt-3 space-y-2">
+              {p.variants.map((v) => (
+                <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-elevated)] px-3 py-2 text-xs">
+                  <div>
+                    <span className="font-semibold">{v.sku_code}</span> — {v.name} ({v.product_fulfillment_mode})
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <MoneyText value={v.selling_price} />
+                    {v.live_hpp_murni_low ? (
+                      <span className="text-[var(--text-muted)]">HPP: <MoneyText value={v.live_hpp_murni_low} /></span>
+                    ) : null}
+                    {v.is_margin_eroded ? <StatusBadge label="MARGIN EROSI" tone="danger" /> : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </SurfaceCard>
+        ))}
+      </div>
+    </div>
+  );
+}
