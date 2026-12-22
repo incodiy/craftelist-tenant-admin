@@ -1898,16 +1898,21 @@ export interface components {
                 user_id: string;
             };
         };
+        UserTenantMembershipDto: {
+            /** Format: uuid */
+            tenant_id: string;
+            tenant_slug: string;
+            business_name: string;
+            /** @enum {string} */
+            role: "OWNER" | "ADMIN_OUTLET" | "CASHIER" | "KITCHEN_WAREHOUSE";
+        };
         UserProfileDto: {
             /** Format: uuid */
-            id: string;
+            user_id: string;
             /** Format: email */
-            email?: string;
-            phone?: string;
-            full_name: string;
-            /** @enum {string} */
-            platform_role: "SUPERADMIN" | "USER";
-            memberships: components["schemas"]["TenantMemberDto"][];
+            email: string;
+            is_superadmin: boolean;
+            memberships: components["schemas"]["UserTenantMembershipDto"][];
         };
         AuthMeEnvelope: {
             /** @constant */

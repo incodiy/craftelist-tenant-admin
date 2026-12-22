@@ -4,6 +4,10 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ActionButton, ErrorState, StatusBadge, SurfaceCard } from "@craftelist/ui/primitives";
 import { tenantRequest } from "@/lib/api-client";
+import {
+  loginAndResolveTenant,
+  type UserTenantMembership,
+} from "@/lib/auth-flow";
 import { useTenantContextStore } from "@/stores/tenant-context";
 
 interface RegisterResponse {
@@ -12,8 +16,10 @@ interface RegisterResponse {
   tokens: { access_token: string };
 }
 
-interface LoginTokens {
-  access_token: string;
+interface PendingTenantChoice {
+  accessToken: string;
+  userEmail: string;
+  memberships: UserTenantMembership[];
 }
 
 export function TenantAuthPanel() {
@@ -22,11 +28,11 @@ export function TenantAuthPanel() {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [tenantIdInput, setTenantIdInput] = useState("");
   const [fullName, setFullName] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [businessSlug, setBusinessSlug] = useState("");
   const [consent, setConsent] = useState(false);
+  const [pendingChoice, setPendingChoice] = useState<PendingTenantChoice | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -52,23 +58,82 @@ export function TenantAuthPanel() {
           userEmail: res.data.user.email,
           tenantId: res.data.tenant_id,
         });
-      } else {
-        const res = await tenantRequest<LoginTokens>("/auth/login", {
-          method: "POST",
-          body: JSON.stringify({ email: email.trim(), password }),
-        });
-        setSession({
-          accessToken: res.data.access_token,
-          userEmail: email.trim(),
-          tenantId: tenantIdInput.trim(),
-        });
+        router.push("/outlets");
+        return;
       }
-      router.push("/outlets");
+
+      const resolved = await loginAndResolveTenant(email, password);
+      if (resolved.kind === "single") {
+        setSession({
+          accessToken: resolved.accessToken,
+          userEmail: resolved.userEmail,
+          tenantId: resolved.tenantId,
+        });
+        router.push("/outlets");
+      } else if (resolved.kind === "multiple") {
+        setPendingChoice({
+          accessToken: resolved.accessToken,
+          userEmail: resolved.userEmail,
+          memberships: resolved.memberships,
+        });
+      } else {
+        setError(resolved.message);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Autentikasi gagal.");
     } finally {
       setBusy(false);
     }
+  }
+
+  function handleSelectTenant(tenantId: string) {
+    if (!pendingChoice) return;
+    setSession({
+      accessToken: pendingChoice.accessToken,
+      userEmail: pendingChoice.userEmail,
+      tenantId,
+    });
+    setPendingChoice(null);
+    router.push("/outlets");
+  }
+
+  if (pendingChoice) {
+    return (
+      <div className="mx-auto max-w-lg py-6">
+        <SurfaceCard className="space-y-4">
+          <header className="space-y-1">
+            <StatusBadge label="Pilih Toko" tone="info" />
+            <h1 className="text-xl font-bold">Pilih Tenant / Bakery</h1>
+            <p className="text-xs text-[var(--text-muted)]">
+              Akun {pendingChoice.userEmail} terhubung ke lebih dari satu bakery.
+            </p>
+          </header>
+          <div className="space-y-2">
+            {pendingChoice.memberships.map((m) => (
+              <button
+                key={m.tenant_id}
+                type="button"
+                onClick={() => handleSelectTenant(m.tenant_id)}
+                className="flex w-full items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3 text-left text-sm hover:border-[var(--accent-primary)]"
+              >
+                <div>
+                  <div className="font-semibold">{m.business_name}</div>
+                  <div className="text-xs text-[var(--text-muted)]">/{m.tenant_slug}</div>
+                </div>
+                <StatusBadge label={m.role} tone="neutral" />
+              </button>
+            ))}
+          </div>
+          <ActionButton
+            type="button"
+            onClick={() => setPendingChoice(null)}
+            className="w-full"
+          >
+            Kembali ke Form Masuk
+          </ActionButton>
+        </SurfaceCard>
+      </div>
+    );
   }
 
   return (
@@ -79,12 +144,17 @@ export function TenantAuthPanel() {
           <h1 className="text-2xl font-bold">
             {mode === "login" ? "Masuk ke Craftelist" : "Daftar Bakery Baru"}
           </h1>
+          <p className="text-xs text-[var(--text-muted)]">
+            {mode === "login"
+              ? "Masuk cukup dengan email dan kata sandi. Toko aktif akan terdeteksi otomatis."
+              : "Buat akun pemilik dan toko bakery baru beserta data master default."}
+          </p>
         </header>
         <div className="flex gap-2">
-          <ActionButton type="button" onClick={() => setMode("login")}>
+          <ActionButton type="button" onClick={() => { setError(null); setMode("login"); }}>
             Masuk
           </ActionButton>
-          <ActionButton type="button" onClick={() => setMode("register")}>
+          <ActionButton type="button" onClick={() => { setError(null); setMode("register"); }}>
             Daftar Bakery Baru
           </ActionButton>
         </div>
@@ -99,14 +169,12 @@ export function TenantAuthPanel() {
           ) : null}
           <input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2" />
           <input required type="password" placeholder="Kata Sandi" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2" />
-          {mode === "login" ? (
-            <input required placeholder="Tenant ID (UUID)" value={tenantIdInput} onChange={(e) => setTenantIdInput(e.target.value)} className="w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2 font-mono text-xs" />
-          ) : (
+          {mode === "register" ? (
             <label className="flex items-start gap-2 text-xs text-[var(--text-muted)]">
               <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               <span>Saya menyetujui Kebijakan Privasi &amp; pemrosesan data sesuai UU PDP.</span>
             </label>
-          )}
+          ) : null}
           <ActionButton type="submit" disabled={busy} className="w-full">
             {busy ? "Memproses..." : mode === "login" ? "Masuk" : "Daftar Sekarang"}
           </ActionButton>
