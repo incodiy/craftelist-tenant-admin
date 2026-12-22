@@ -142,22 +142,63 @@ export function ProductionBatchesTab({ auth }: { auth: TenantAuthOptions }) {
   }
 
   const isZeroYield = actualYield.trim() !== "" && Number(actualYield) === 0;
+  const allBatches = batchesQ.data?.data ?? [];
+  const plannedCount = allBatches.filter((b) => b.status === "PLANNED").length;
+  const completedCount = allBatches.filter((b) => b.status === "COMPLETED").length;
+  const failedCount = allBatches.filter((b) => b.status === "FAILED_WRITTEN_OFF").length;
+  const cancelledCount = allBatches.filter((b) => b.status === "CANCELLED").length;
+  const totalWasteCost = allBatches.reduce((sum, b) => sum + Number(b.waste_spoilage_expense || 0), 0);
 
   return (
     <div className="space-y-5">
-      <SurfaceCard>
-        <h2 className="text-base font-semibold">Rencanakan Batch Produksi Baru</h2>
-        <form onSubmit={submitCreate} className="mt-3 grid gap-3 md:grid-cols-4">
-          <select value={outletId || outletsQ.data?.data[0]?.id || ""} onChange={(e) => setOutletId(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-            {(outletsQ.data?.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
-          <select value={recipeId || recipesQ.data?.data[0]?.id || ""} onChange={(e) => setRecipeId(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-            {(recipesQ.data?.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.name} (v{r.version})</option>)}
-          </select>
-          <input value={mult} onChange={(e) => setMult(e.target.value)} placeholder="Multiplier (mis. 4)" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-          <ActionButton type="submit" disabled={createMut.isPending}>Buat Batch PLANNED</ActionButton>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <SurfaceCard className="p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Terjadwal (Planned)</p>
+          <p className="mt-1 font-mono text-2xl font-bold text-[var(--text)] tabular-nums">{plannedCount}</p>
+        </SurfaceCard>
+        <SurfaceCard className="p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Selesai (Completed)</p>
+          <p className="mt-1 font-mono text-2xl font-bold text-emerald-700 tabular-nums">{completedCount}</p>
+        </SurfaceCard>
+        <SurfaceCard className="p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Gagal / Dibatalkan</p>
+          <p className="mt-1 font-mono text-2xl font-bold text-amber-700 tabular-nums">{failedCount + cancelledCount}</p>
+        </SurfaceCard>
+        <SurfaceCard className="p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Total Beban Waste</p>
+          <p className={`mt-1 font-mono text-2xl font-bold tabular-nums ${totalWasteCost > 0 ? "text-red-600" : "text-[var(--text)]"}`}>
+            Rp {Math.round(totalWasteCost).toLocaleString("id-ID")}
+          </p>
+        </SurfaceCard>
+      </div>
+
+      <SurfaceCard className="space-y-3">
+        <div>
+          <h2 className="text-base font-bold">Rencanakan Batch Produksi Baru</h2>
+          <p className="text-xs text-[var(--text-muted)]">
+            Pilih outlet, resep aktif, dan skala multiplier batch untuk menerbitkan jadwal produksi `PLANNED`.
+          </p>
+        </div>
+        <form onSubmit={submitCreate} className="grid gap-3 md:grid-cols-4 md:items-end">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[var(--text-muted)]">Outlet Tujuan</label>
+            <select value={outletId || outletsQ.data?.data[0]?.id || ""} onChange={(e) => setOutletId(e.target.value)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm">
+              {(outletsQ.data?.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[var(--text-muted)]">Resep Aktif</label>
+            <select value={recipeId || recipesQ.data?.data[0]?.id || ""} onChange={(e) => setRecipeId(e.target.value)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm">
+              {(recipesQ.data?.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.name} (v{r.version})</option>)}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[var(--text-muted)]">Multiplier (x)</label>
+            <input value={mult} onChange={(e) => setMult(e.target.value)} placeholder="Contoh: 4" required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm" />
+          </div>
+          <ActionButton type="submit" disabled={createMut.isPending} className="min-h-10">Buat Batch PLANNED</ActionButton>
         </form>
-        {msg ? <p className="mt-3 text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
+        {msg ? <p className="text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
       </SurfaceCard>
 
       {completeTarget ? (

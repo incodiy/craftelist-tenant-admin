@@ -1,3 +1,39 @@
 @import "tailwindcss";
 @import "@craftelist/ui/styles/design-tokens.css";
 @source "../../../craftelist-ui/src";
+
+@layer base {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea {
+    border-color: var(--border);
+    background-color: var(--surface);
+    color: var(--text);
+    transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
+  }
+
+  /* Override harsh browser autofill yellow background */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px var(--surface-elevated) inset;
+    -webkit-text-fill-color: var(--text);
+    transition: background-color 5000s ease-in-out 0s;
+  }
+
+  /* Keep @incodiy/cavator menus and toolbars crisp and contained */
+  .cavator-editor,
+  .cnvtr-shell {
+    border-radius: 0.875rem;
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+}

@@ -168,27 +168,48 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
             ))}
           </div>
 
-          <div className="mt-4 grid gap-2 sm:grid-cols-4 lg:grid-cols-7">
+          <div className="mt-4 grid gap-3 border-t border-[var(--border)] pt-4 sm:grid-cols-4 lg:grid-cols-7">
             <CraftInspectTrigger id="kpi-take-home">
-              <input value={laborLow} onChange={(e) => setLaborLow(e.target.value)} placeholder={`Tenaga Low % (${activeRecipe?.labor_low_pct ?? "20"})`} className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 py-2 text-xs" />
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold text-[var(--text-muted)]">Tenaga Low (%)</label>
+                <input value={laborLow} onChange={(e) => setLaborLow(e.target.value)} placeholder={activeRecipe?.labor_low_pct ?? "20"} className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 text-xs" />
+              </div>
             </CraftInspectTrigger>
             <CraftInspectTrigger id="kpi-hpp-unit">
-              <input value={laborHigh} onChange={(e) => setLaborHigh(e.target.value)} placeholder={`Tenaga High % (${activeRecipe?.labor_high_pct ?? "30"})`} className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 py-2 text-xs" />
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold text-[var(--text-muted)]">Tenaga High (%)</label>
+                <input value={laborHigh} onChange={(e) => setLaborHigh(e.target.value)} placeholder={activeRecipe?.labor_high_pct ?? "30"} className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 text-xs" />
+              </div>
             </CraftInspectTrigger>
             <CraftInspectTrigger id="kpi-hpp-unit">
-              <input value={opsLow} onChange={(e) => setOpsLow(e.target.value)} placeholder={`Ops Low % (${activeRecipe?.ops_low_pct ?? "10"})`} className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 py-2 text-xs" />
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold text-[var(--text-muted)]">Ops Low (%)</label>
+                <input value={opsLow} onChange={(e) => setOpsLow(e.target.value)} placeholder={activeRecipe?.ops_low_pct ?? "10"} className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 text-xs" />
+              </div>
             </CraftInspectTrigger>
             <CraftInspectTrigger id="kpi-hpp-unit">
-              <input value={opsHigh} onChange={(e) => setOpsHigh(e.target.value)} placeholder={`Ops High % (${activeRecipe?.ops_high_pct ?? "20"})`} className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 py-2 text-xs" />
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold text-[var(--text-muted)]">Ops High (%)</label>
+                <input value={opsHigh} onChange={(e) => setOpsHigh(e.target.value)} placeholder={activeRecipe?.ops_high_pct ?? "20"} className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 text-xs" />
+              </div>
             </CraftInspectTrigger>
             <CraftInspectTrigger id="kpi-hpp-unit">
-              <input value={riskPct} onChange={(e) => setRiskPct(e.target.value)} placeholder={`Risiko % (${activeRecipe?.risk_pct ?? "5"})`} className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 py-2 text-xs" />
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold text-[var(--text-muted)]">Risiko (%)</label>
+                <input value={riskPct} onChange={(e) => setRiskPct(e.target.value)} placeholder={activeRecipe?.risk_pct ?? "5"} className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 text-xs" />
+              </div>
             </CraftInspectTrigger>
             <CraftInspectTrigger id="kpi-rec-price">
-              <input value={profitLow} onChange={(e) => setProfitLow(e.target.value)} placeholder={`Profit Low % (${activeRecipe?.profit_low_pct ?? "30"})`} className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 py-2 text-xs" />
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold text-[var(--text-muted)]">Profit Low (%)</label>
+                <input value={profitLow} onChange={(e) => setProfitLow(e.target.value)} placeholder={activeRecipe?.profit_low_pct ?? "30"} className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 text-xs" />
+              </div>
             </CraftInspectTrigger>
             <CraftInspectTrigger id="kpi-rec-price">
-              <input value={profitHigh} onChange={(e) => setProfitHigh(e.target.value)} placeholder={`Profit High % (${activeRecipe?.profit_high_pct ?? "50"})`} className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 py-2 text-xs" />
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold text-[var(--text-muted)]">Profit High (%)</label>
+                <input value={profitHigh} onChange={(e) => setProfitHigh(e.target.value)} placeholder={activeRecipe?.profit_high_pct ?? "50"} className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 text-xs" />
+              </div>
             </CraftInspectTrigger>
           </div>
         </SurfaceCard>

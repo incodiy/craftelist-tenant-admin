@@ -125,36 +125,70 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
 
   return (
     <div className="space-y-5">
-      <SurfaceCard>
-        <h2 className="text-base font-semibold">Wizard Produk + Resep Atomik</h2>
-        <form onSubmit={onSubmit} className="mt-4 space-y-4">
-          <div className="grid gap-3 md:grid-cols-3">
-            <input value={name} onChange={(e) => { setName(e.target.value); if (!slug) setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-")); }} placeholder="Nama Produk" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-            <input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="slug-produk" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-            <input value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Kode SKU (mis. BCG-REG)" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-            <input value={variantName} onChange={(e) => setVariantName(e.target.value)} placeholder="Nama Varian" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-            <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Harga Jual (Rp)" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-            <select value={mode} onChange={(e) => setMode(e.target.value as FulfillmentMode)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-              <option value="HYBRID">HYBRID</option>
-              <option value="MADE_TO_STOCK">MADE_TO_STOCK</option>
-              <option value="MADE_TO_ORDER_PO">MADE_TO_ORDER_PO</option>
-            </select>
-            <select value={catId || catsQuery.data?.data[0]?.id || ""} onChange={(e) => setCatId(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-              {(catsQuery.data?.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-            <select value={unitId || unitsQuery.data?.data[0]?.id || ""} onChange={(e) => setUnitId(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-              {(unitsQuery.data?.data ?? []).map((u) => <option key={u.id} value={u.id}>{u.code ? `${u.code} — ${u.name}` : u.name}</option>)}
-            </select>
-            <input value={poWeight} onChange={(e) => setPoWeight(e.target.value)} type="number" min={1} placeholder="Bobot Kuota PO" className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
+      <SurfaceCard className="space-y-4">
+        <div>
+          <h2 className="text-base font-bold">Wizard Produk + Resep Atomik</h2>
+          <p className="text-xs text-[var(--text-muted)]">
+            Buat produk baru, varian SKU, deskripsi rich-text, dan resep awal dalam satu transaksi atomik.
+          </p>
+        </div>
+        <form onSubmit={onSubmit} className="space-y-5">
+          <div className="grid gap-3.5 md:grid-cols-3">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[var(--text-muted)]">Nama Produk</label>
+              <input value={name} onChange={(e) => { setName(e.target.value); if (!slug) setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-")); }} placeholder="Contoh: Brownies Panggang" required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[var(--text-muted)]">Slug URL Storefront</label>
+              <input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="brownies-panggang" required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[var(--text-muted)]">Kode SKU Varian</label>
+              <input value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Contoh: BCG-REG" required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[var(--text-muted)]">Nama Varian</label>
+              <input value={variantName} onChange={(e) => setVariantName(e.target.value)} placeholder="Reguler" required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[var(--text-muted)]">Harga Jual (Rp)</label>
+              <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="55000" required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[var(--text-muted)]">Mode Pemenuhan</label>
+              <select value={mode} onChange={(e) => setMode(e.target.value as FulfillmentMode)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm">
+                <option value="HYBRID">Hybrid (Ready + PO)</option>
+                <option value="MADE_TO_STOCK">Ready Stock</option>
+                <option value="MADE_TO_ORDER_PO">Pre-Order Saja</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[var(--text-muted)]">Kategori Produk</label>
+              <select value={catId || catsQuery.data?.data[0]?.id || ""} onChange={(e) => setCatId(e.target.value)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm">
+                {(catsQuery.data?.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[var(--text-muted)]">Satuan Dasar</label>
+              <select value={unitId || unitsQuery.data?.data[0]?.id || ""} onChange={(e) => setUnitId(e.target.value)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm">
+                {(unitsQuery.data?.data ?? []).map((u) => <option key={u.id} value={u.id}>{u.code ? `${u.code} — ${u.name}` : u.name}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[var(--text-muted)]">Bobot Kuota PO</label>
+              <input value={poWeight} onChange={(e) => setPoWeight(e.target.value)} type="number" min={1} placeholder="1" className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm" />
+            </div>
           </div>
 
-          <div>
-            <p className="mb-1 text-xs font-semibold text-[var(--text-muted)]">Deskripsi Produk (CraftEditor — tersanitasi ganda ammonia & DOMPurify)</p>
-            <CraftEditor height={180} initialContent={descHtml} onChange={({ html }) => setDescHtml(html)} />
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold text-[var(--text-muted)]">Deskripsi Produk (CraftEditor — sanitasi ganda ammonia &amp; DOMPurify)</p>
+            <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+              <CraftEditor height={200} initialContent={descHtml} onChange={({ html }) => setDescHtml(html)} />
+            </div>
           </div>
 
-          <div className="space-y-2 rounded-xl border border-[var(--border)] p-3">
-            <p className="text-xs font-semibold">Komponen Resep Awal</p>
+          <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Komponen Resep Awal</p>
             <div className="grid gap-2 sm:grid-cols-3">
               <input value={recName} onChange={(e) => setRecName(e.target.value)} placeholder="Nama resep" className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
               <input value={multiplier} onChange={(e) => setMultiplier(e.target.value)} placeholder="Multiplier (mis. 4)" className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
