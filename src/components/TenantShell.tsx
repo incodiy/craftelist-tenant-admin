@@ -8,6 +8,10 @@ import type { ReactNode } from "react";
 import { useTenantContextStore } from "../stores/tenant-context";
 
 const NAV_ITEMS = [
+  { href: "/pos", label: "Web POS" },
+  { href: "/pos/shifts", label: "Shift Kasir" },
+  { href: "/orders", label: "Pesanan & PO" },
+  { href: "/orders/po-quotas", label: "Kuota PO" },
   { href: "/outlets", label: "Outlet" },
   { href: "/masters", label: "Master Data" },
   { href: "/catalog", label: "Bahan & Katalog" },

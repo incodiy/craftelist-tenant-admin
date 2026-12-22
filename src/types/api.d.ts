@@ -3088,6 +3088,7 @@ export interface components {
             product_variant_id: string;
             qty: components["schemas"]["DecimalString"];
             modifier_ids?: string[];
+            notes?: string;
         };
         CreateOrderRequest: {
             /** Format: uuid */
