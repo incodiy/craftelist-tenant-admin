@@ -1,6 +1,25 @@
 @import "tailwindcss";
 @import "@craftelist/ui/styles/design-tokens.css";
 @source "../../../craftelist-ui/src";
+@source "../../../../packages/cavable/dist";
+
+/* Bridge semantic shadcn-style tokens used inside @incodiy/* to Warm Artisanal Bakery tokens */
+@theme inline {
+  --color-background: var(--canvas);
+  --color-foreground: var(--text);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--text);
+  --color-muted: var(--surface-elevated);
+  --color-muted-foreground: var(--text-muted);
+  --color-secondary: var(--surface-elevated);
+  --color-secondary-foreground: var(--text);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: #FFFFFF;
+  --color-input: var(--border);
+  --color-ring: var(--primary);
+}
 
 @layer base {
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
@@ -20,7 +39,6 @@
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
   }
 
-  /* Override harsh browser autofill yellow background */
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus {
@@ -29,7 +47,6 @@
     transition: background-color 5000s ease-in-out 0s;
   }
 
-  /* Keep @incodiy/cavator menus and toolbars crisp and contained */
   .cavator-editor,
   .cnvtr-shell {
     border-radius: 0.875rem;

@@ -65,7 +65,7 @@ function NavIcon({ d }: { d: string }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.8}
+      strokeWidth={1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
       className="h-4 w-4 shrink-0"
@@ -74,6 +74,22 @@ function NavIcon({ d }: { d: string }) {
       <path d={d} />
     </svg>
   );
+}
+
+function findBreadcrumb(pathname: string): { group: string; label: string } {
+  for (const g of NAV_GROUPS) {
+    for (const item of g.items) {
+      if (pathname === item.href) return { group: g.title, label: item.label };
+    }
+  }
+  for (const g of NAV_GROUPS) {
+    for (const item of g.items) {
+      if (item.href !== "/" && pathname.startsWith(`${item.href}/`)) {
+        return { group: g.title, label: item.label };
+      }
+    }
+  }
+  return { group: "Workspace", label: "Dashboard" };
 }
 
 export interface TenantOption {
@@ -92,6 +108,7 @@ export function TenantShell({
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   const accessToken = useTenantContextStore((s) => s.accessToken);
@@ -102,7 +119,6 @@ export function TenantShell({
   const hydrate = useTenantContextStore((s) => s.hydrate);
   const reset = useTenantContextStore((s) => s.reset);
 
-  // Globally hydrate session on mount so no feature screen gets stuck waiting for sessionStorage.
   useEffect(() => {
     hydrate();
   }, [hydrate]);
@@ -117,15 +133,12 @@ export function TenantShell({
       if (refreshToken) {
         await tenantRequest(
           "/auth/logout",
-          {
-            method: "POST",
-            body: JSON.stringify({ refresh_token: refreshToken }),
-          },
+          { method: "POST", body: JSON.stringify({ refresh_token: refreshToken }) },
           { token: accessToken, tenantId: activeTenantId },
         );
       }
     } catch {
-      // Best-effort server revocation; always clear local session cleanly.
+      // Best-effort revocation; always clear local session.
     } finally {
       reset(() => queryClient.clear());
       setLoggingOut(false);
@@ -144,36 +157,34 @@ export function TenantShell({
     );
   }
 
+  const crumb = findBreadcrumb(pathname);
   const initials = (userEmail ?? "CF").slice(0, 2).toUpperCase();
-
   const isActive = (href: string) =>
     pathname === href || (href !== "/pos" && href !== "/orders" && pathname.startsWith(`${href}/`));
 
-  const sidebarBody = (
+  const renderSidebar = (compact: boolean) => (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between gap-2 pb-4">
-        <Link href="/pos" className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--primary)] text-sm font-bold text-white shadow-sm">
+      <div className={`flex items-center pb-4 ${compact ? "justify-center" : "justify-between gap-2"}`}>
+        <Link href="/pos" className="flex items-center gap-2.5" title="Craftelist">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] text-sm font-bold text-white shadow-sm">
             C
           </span>
-          <div className="leading-tight">
-            <span className="block text-sm font-bold tracking-tight text-[var(--text)]">Craftelist</span>
-            <span className="block text-[10px] font-medium text-[var(--text-muted)]">Tenant Backoffice</span>
-          </div>
+          {!compact ? (
+            <div className="leading-tight">
+              <span className="block text-sm font-bold tracking-tight text-[var(--text)]">Craftelist</span>
+              <span className="block text-[10px] font-medium text-[var(--text-muted)]">Bakery SaaS</span>
+            </div>
+          ) : null}
         </Link>
-        <ThemeToggle />
       </div>
 
-      {tenants.length > 1 ? (
+      {!compact && tenants.length > 1 ? (
         <div className="mb-4">
-          <label htmlFor="tenant-switcher" className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-            Bisnis Aktif
-          </label>
           <select
-            id="tenant-switcher"
+            aria-label="Bisnis Aktif"
             value={activeTenantId ?? ""}
             onChange={(e) => switchTenant(e.target.value, () => queryClient.clear())}
-            className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs font-medium"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs font-medium"
           >
             {tenants.map((t) => (
               <option key={t.id} value={t.id}>
@@ -184,12 +195,14 @@ export function TenantShell({
         </div>
       ) : null}
 
-      <nav className="flex-1 space-y-4 overflow-y-auto pr-1" aria-label="Navigasi Tenant">
+      <nav className="flex-1 space-y-4 overflow-y-auto pr-0.5" aria-label="Navigasi Tenant">
         {NAV_GROUPS.map((group) => (
           <div key={group.title}>
-            <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              {group.title}
-            </p>
+            {!compact ? (
+              <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]/80">
+                {group.title}
+              </p>
+            ) : null}
             <div className="space-y-0.5">
               {group.items.map((item) => {
                 const active = isActive(item.href);
@@ -197,14 +210,17 @@ export function TenantShell({
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] transition ${
+                    title={item.label}
+                    className={`flex items-center rounded-lg text-[13px] transition ${
+                      compact ? "justify-center p-2.5" : "gap-2.5 px-2.5 py-2"
+                    } ${
                       active
-                        ? "bg-[var(--primary)]/12 font-semibold text-[var(--primary)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_25%,transparent)]"
-                        : "font-medium text-[var(--text)] hover:bg-[var(--surface-elevated)]"
+                        ? "bg-[var(--primary)]/10 font-semibold text-[var(--primary)]"
+                        : "font-medium text-[var(--text-muted)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text)]"
                     }`}
                   >
                     <NavIcon d={item.icon} />
-                    <span className="truncate">{item.label}</span>
+                    {!compact ? <span className="truncate">{item.label}</span> : null}
                   </Link>
                 );
               })}
@@ -216,33 +232,36 @@ export function TenantShell({
       <div className="mt-4 border-t border-[var(--border)] pt-3">
         {accessToken ? (
           <div className="space-y-2">
-            <div className="flex items-center gap-2.5 rounded-xl bg-[var(--surface-elevated)] p-2">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)]/15 text-xs font-bold text-[var(--primary)]">
-                {initials}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-[var(--text)]">
-                  {userEmail ?? "Pengguna Aktif"}
-                </p>
-                <p className="text-[10px] text-emerald-600">Sesi aktif</p>
+            {!compact ? (
+              <div className="flex items-center gap-2.5 rounded-xl bg-[var(--surface-elevated)]/70 p-2">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)]/15 text-[11px] font-bold text-[var(--primary)]">
+                  {initials}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-[var(--text)]">
+                    {userEmail ?? "Pengguna Aktif"}
+                  </p>
+                  <p className="text-[10px] text-emerald-600">● Sesi aktif</p>
+                </div>
               </div>
-            </div>
+            ) : null}
             <button
               type="button"
               disabled={loggingOut}
               onClick={() => void handleLogout()}
-              className="flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/5 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/15 disabled:opacity-50"
+              title="Keluar / Logout"
+              className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border border-rose-500/25 bg-rose-500/5 px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/12 disabled:opacity-50"
             >
               <NavIcon d="M17 16l4-4m0 0-4-4m4 4H7m6 4v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1" />
-              <span>{loggingOut ? "Keluar..." : "Keluar / Logout"}</span>
+              {!compact ? <span>{loggingOut ? "Keluar..." : "Logout"}</span> : null}
             </button>
           </div>
         ) : (
           <Link
             href="/login"
-            className="flex min-h-10 w-full items-center justify-center rounded-xl bg-[var(--primary)] px-3 text-xs font-semibold text-white transition hover:opacity-90"
+            className="flex min-h-9 w-full items-center justify-center rounded-lg bg-[var(--primary)] px-2.5 text-xs font-semibold text-white"
           >
-            Masuk ke Akun
+            {compact ? "→" : "Masuk"}
           </Link>
         )}
       </div>
@@ -250,40 +269,86 @@ export function TenantShell({
   );
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
-      {/* Mobile Header */}
-      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface)]/95 px-4 py-3 backdrop-blur md:hidden">
-        <button
-          type="button"
-          onClick={() => setMobileOpen(true)}
-          aria-label="Buka menu navigasi"
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)]"
-        >
-          <NavIcon d="M4 6h16M4 12h16M4 18h16" />
-        </button>
-        <span className="text-sm font-bold text-[var(--primary)]">Craftelist</span>
-        <ThemeToggle />
-      </div>
-
+    <div className="flex min-h-screen bg-[var(--canvas)]">
       {/* Mobile Drawer */}
       {mobileOpen ? (
         <div className="fixed inset-0 z-50 flex md:hidden">
-          <div className="w-64 bg-[var(--surface)] p-4 shadow-2xl">{sidebarBody}</div>
+          <div className="w-64 border-r border-[var(--border)] bg-[var(--surface)] p-4 shadow-2xl">
+            {renderSidebar(false)}
+          </div>
           <button
             type="button"
             aria-label="Tutup menu"
             onClick={() => setMobileOpen(false)}
-            className="flex-1 bg-black/40"
+            className="flex-1 bg-black/40 backdrop-blur-[1px]"
           />
         </div>
       ) : null}
 
-      {/* Desktop Sticky Sidebar */}
-      <aside className="hidden h-screen w-64 shrink-0 border-r border-[var(--border)] bg-[var(--surface)] p-4 md:sticky md:top-0 md:block">
-        {sidebarBody}
+      {/* Desktop Collapsible Sticky Sidebar */}
+      <aside
+        className={`hidden h-screen shrink-0 border-r border-[var(--border)] bg-[var(--surface)] p-3.5 transition-[width] duration-200 md:sticky md:top-0 md:block ${
+          collapsed ? "w-[68px]" : "w-60"
+        }`}
+      >
+        {renderSidebar(collapsed)}
       </aside>
 
-      <main className="min-w-0 flex-1 p-4 sm:p-6">{children}</main>
+      {/* Main Column with Sticky Global Header Bar */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)]/85 px-4 backdrop-blur-md sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Buka menu navigasi"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-elevated)] md:hidden"
+            >
+              <NavIcon d="M4 6h16M4 12h16M4 18h16" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCollapsed((c) => !c)}
+              aria-label={collapsed ? "Lebarkan sidebar" : "Kecilkan sidebar"}
+              className="hidden h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)] transition hover:bg-[var(--surface-elevated)] hover:text-[var(--text)] md:flex"
+            >
+              <NavIcon d="M4 6h16M4 12h10M4 18h16" />
+            </button>
+            <div className="flex min-w-0 items-center gap-2 text-xs">
+              <span className="hidden text-[var(--text-muted)] sm:inline">{crumb.group}</span>
+              <span className="hidden text-[var(--text-muted)]/60 sm:inline">/</span>
+              <span className="truncate text-sm font-semibold text-[var(--text)]">{crumb.label}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link
+              href="/pos"
+              className="hidden min-h-8 items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-[var(--primary-hover)] sm:inline-flex"
+            >
+              + Transaksi POS
+            </Link>
+            <Link
+              href="/inventory"
+              title="Peringatan Stok & Lot FEFO"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)] transition hover:bg-[var(--surface-elevated)] hover:text-[var(--text)]"
+            >
+              <NavIcon d="M15 17h5l-1.405-1.405A2.032 2.032 0 0 1 18 14.158V11a6 6 0 1 0-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 1 1-6 0v-1m6 0H9" />
+            </Link>
+            <ThemeToggle />
+            {accessToken ? (
+              <span
+                title={userEmail ?? "Pengguna Aktif"}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--primary)]/15 text-[11px] font-bold text-[var(--primary)]"
+              >
+                {initials}
+              </span>
+            ) : null}
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">{children}</main>
+      </div>
     </div>
   );
 }

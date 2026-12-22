@@ -1,13 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CraftStatusPill, CraftTable } from "@craftelist/ui";
 import {
-  ActionButton,
   EmptyState,
   ErrorState,
-  SkeletonBlock,
-  StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { tenantRequest } from "@/lib/api-client";
@@ -29,16 +27,16 @@ interface PaymentMethodOption {
   name: string;
 }
 
+type OrderTableRow = OrderRecord & Record<string, unknown>;
+
 function formatRp(val?: string | null): string {
   return `Rp ${Math.round(Number(val ?? 0)).toLocaleString("id-ID")}`;
 }
 
-function statusTone(status: string): "success" | "warning" | "danger" | "info" | "neutral" {
-  if (status === "COMPLETED" || status === "READY") return "success";
-  if (status === "AWAITING_VERIFICATION" || status === "PENDING_PAYMENT") return "warning";
-  if (status === "VOIDED" || status === "REFUNDED" || status === "EXPIRED") return "danger";
-  if (status === "CONFIRMED" || status === "IN_PRODUCTION") return "info";
-  return "neutral";
+function pillTone(status: string): "on" | "wait" | "off" {
+  if (status === "COMPLETED" || status === "READY" || status === "CONFIRMED") return "on";
+  if (status === "AWAITING_VERIFICATION" || status === "PENDING_PAYMENT" || status === "IN_PRODUCTION") return "wait";
+  return "off";
 }
 
 export function OrdersHub() {
@@ -46,7 +44,6 @@ export function OrdersHub() {
   const tenantId = useTenantContextStore((s) => s.activeTenantId);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodOption[]>([]);
-  const [statusFilter, setStatusFilter] = useState("");
   const [settleOrder, setSettleOrder] = useState<OrderRecord | null>(null);
   const [voidOrder, setVoidOrder] = useState<OrderRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -54,14 +51,17 @@ export function OrdersHub() {
   const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    if (!token || !tenantId) return;
+    if (!token || !tenantId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       const auth = { token, tenantId };
       const [oRes, pmRes] = await Promise.all([
-        listOrders(auth, { status: statusFilter || undefined }),
-        tenantRequest<PaymentMethodOption[]>("/masters/payment-methods", { method: "GET" }, auth),
+        listOrders(auth, {}),
+        tenantRequest<PaymentMethodOption[]>("/masters/payment-methods?per_page=50", { method: "GET" }, auth),
       ]);
       setOrders(oRes.data ?? []);
       setPaymentMethods(pmRes.data ?? []);
@@ -70,7 +70,7 @@ export function OrdersHub() {
     } finally {
       setLoading(false);
     }
-  }, [token, tenantId, statusFilter]);
+  }, [token, tenantId]);
 
   useEffect(() => {
     void loadData();
@@ -152,152 +152,251 @@ export function OrdersHub() {
     }
   }
 
+  const metrics = useMemo(() => {
+    const awaiting = orders.filter((o) => o.status === "AWAITING_VERIFICATION" || o.status === "PENDING_PAYMENT").length;
+    const active = orders.filter((o) => o.status === "CONFIRMED" || o.status === "IN_PRODUCTION" || o.status === "READY").length;
+    const outstanding = orders
+      .filter((o) => !["VOIDED", "REFUNDED", "EXPIRED"].includes(o.status))
+      .reduce((acc, o) => acc + Math.max(0, Number(o.balance_due ?? 0)), 0);
+    return { total: orders.length, awaiting, active, outstanding };
+  }, [orders]);
+
+  const rows = orders as OrderTableRow[];
+
+  if (!token || !tenantId) {
+    return (
+      <SurfaceCard className="mx-auto max-w-lg p-6">
+        <EmptyState
+          title="Sesi tenant belum aktif"
+          description="Masuk terlebih dahulu untuk melihat daftar pesanan dan verifikasi pembayaran PO."
+        />
+        <Link
+          href="/login"
+          className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-white"
+        >
+          Masuk ke Craftelist →
+        </Link>
+      </SurfaceCard>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Pesanan &amp; Pre-Order</h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Verifikasi bukti transfer manual, progres produksi PO, pelunasan sisa piutang, dan void/refund (`SP-09`).
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">Pesanan &amp; Pre-Order</h1>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
+            Verifikasi bukti transfer manual, kelola antrean produksi PO, dan pantau sisa piutang pelanggan.
           </p>
         </div>
-        <Link
-          href="/orders/po-quotas"
-          className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-sm font-semibold hover:border-[var(--primary)]"
-        >
-          Atur Kuota Harian PO →
-        </Link>
-      </header>
-
-      <div className="flex flex-wrap gap-2">
-        {[
-          { val: "", label: "Semua" },
-          { val: "AWAITING_VERIFICATION", label: "Menunggu Bukti" },
-          { val: "CONFIRMED", label: "Confirmed" },
-          { val: "IN_PRODUCTION", label: "In Production" },
-          { val: "READY", label: "Siap Ambil" },
-          { val: "COMPLETED", label: "Selesai" },
-          { val: "VOIDED", label: "Void" },
-        ].map((f) => (
-          <ActionButton
-            key={f.val || "all"}
-            type="button"
-            onClick={() => setStatusFilter(f.val)}
-            className={statusFilter === f.val ? "text-xs" : "text-xs opacity-60"}
+        <div className="flex items-center gap-2">
+          <Link
+            href="/orders/po-quotas"
+            className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--text)] shadow-sm transition hover:bg-[var(--surface-elevated)]"
           >
-            {f.label}
-          </ActionButton>
-        ))}
+            Atur Kuota PO
+          </Link>
+          <Link
+            href="/pos"
+            className="inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-[var(--primary-hover)]"
+          >
+            + Pesanan Baru
+          </Link>
+        </div>
+      </div>
+
+      {/* KPI Summary Strip */}
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <SurfaceCard className="p-4">
+          <p className="text-xs font-medium text-[var(--text-muted)]">Total Pesanan</p>
+          <p className="mt-1.5 font-mono text-2xl font-bold tracking-tight tabular-nums">{metrics.total}</p>
+        </SurfaceCard>
+        <SurfaceCard className="p-4">
+          <p className="text-xs font-medium text-[var(--text-muted)]">Menunggu Pembayaran / Bukti</p>
+          <p className="mt-1.5 font-mono text-2xl font-bold tracking-tight text-[var(--warning)] tabular-nums">{metrics.awaiting}</p>
+        </SurfaceCard>
+        <SurfaceCard className="p-4">
+          <p className="text-xs font-medium text-[var(--text-muted)]">Sedang Diproses / Siap</p>
+          <p className="mt-1.5 font-mono text-2xl font-bold tracking-tight text-[var(--info)] tabular-nums">{metrics.active}</p>
+        </SurfaceCard>
+        <SurfaceCard className="p-4">
+          <p className="text-xs font-medium text-[var(--text-muted)]">Total Sisa Piutang PO</p>
+          <p className="mt-1.5 font-mono text-2xl font-bold tracking-tight text-[var(--primary)] tabular-nums">{formatRp(String(metrics.outstanding))}</p>
+        </SurfaceCard>
       </div>
 
       {error ? <ErrorState message={error} onRetry={() => void loadData()} /> : null}
 
-      {loading ? (
-        <SkeletonBlock className="h-48 w-full" />
-      ) : orders.length === 0 ? (
-        <EmptyState
-          title="Belum ada pesanan"
-          description="Buat transaksi baru melalui menu Web POS untuk mulai melihat pesanan di sini."
-        />
-      ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {orders.map((r) => (
-            <SurfaceCard key={r.id} className="space-y-3 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Link
-                  href={`/orders/${r.id}`}
-                  className="font-mono text-sm font-bold text-[var(--primary)] underline"
+      {/* Gold-Standard @incodiy/cavable CraftTable */}
+      <CraftTable<OrderTableRow>
+        tableId="tenant-orders-hub"
+        tier="enterprise"
+        language="id"
+        data={rows}
+        isLoading={loading}
+        searchPlaceholder="Cari nomor pesanan, tipe, atau status..."
+        emptyMessage="Belum ada pesanan. Buat transaksi melalui Web POS atau Storefront publik."
+        enableExport
+        exportFilename="craftelist-orders"
+        enableColumnToggle
+        enableViewModeSwitch
+        enableFilterSwitch
+        onRefresh={() => void loadData()}
+        defaultSort={{ key: "created_at", direction: "desc" }}
+        filterChips={[
+          { id: "awaiting", label_id: "Menunggu Verifikasi", label_en: "Awaiting", filterFn: (r) => r.status === "AWAITING_VERIFICATION" },
+          { id: "confirmed", label_id: "Confirmed", label_en: "Confirmed", filterFn: (r) => r.status === "CONFIRMED" },
+          { id: "in_prod", label_id: "Produksi", label_en: "In Production", filterFn: (r) => r.status === "IN_PRODUCTION" },
+          { id: "ready", label_id: "Siap Ambil", label_en: "Ready", filterFn: (r) => r.status === "READY" },
+          { id: "completed", label_id: "Selesai", label_en: "Completed", filterFn: (r) => r.status === "COMPLETED" },
+        ]}
+        columns={[
+          {
+            key: "order_no",
+            label_id: "No. Pesanan",
+            label_en: "Order No",
+            sortable: true,
+            render: (_val, row) => (
+              <Link
+                href={`/orders/${row.id}`}
+                className="font-mono text-xs font-bold text-[var(--primary)] hover:underline"
+              >
+                {row.order_no}
+              </Link>
+            ),
+          },
+          {
+            key: "order_type",
+            label_id: "Tipe",
+            label_en: "Type",
+            sortable: true,
+            filterType: "select",
+            render: (val) => (
+              <span className="rounded-md bg-[var(--surface-elevated)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                {String(val)}
+              </span>
+            ),
+          },
+          {
+            key: "status",
+            label_id: "Status",
+            label_en: "Status",
+            sortable: true,
+            filterType: "select",
+            render: (val) => (
+              <CraftStatusPill tone={pillTone(String(val))}>
+                {String(val).replaceAll("_", " ")}
+              </CraftStatusPill>
+            ),
+          },
+          {
+            key: "pickup_date",
+            label_id: "Jadwal Ambil",
+            label_en: "Pickup Date",
+            sortable: true,
+            render: (val) => (
+              <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                {val ? String(val) : "Hari ini"}
+              </span>
+            ),
+          },
+          {
+            key: "total_amount",
+            label_id: "Total",
+            label_en: "Total",
+            sortable: true,
+            align: "right",
+            render: (val) => (
+              <span className="font-mono text-xs font-bold tabular-nums">
+                {formatRp(String(val ?? 0))}
+              </span>
+            ),
+          },
+          {
+            key: "balance_due",
+            label_id: "Sisa Piutang",
+            label_en: "Balance Due",
+            sortable: true,
+            align: "right",
+            render: (val) => {
+              const num = Number(val ?? 0);
+              return (
+                <span className={`font-mono text-xs font-semibold tabular-nums ${num > 0 ? "text-[var(--warning)]" : "text-[var(--text-muted)]"}`}>
+                  {num > 0 ? formatRp(String(num)) : "Lunas"}
+                </span>
+              );
+            },
+          },
+        ]}
+        actions={(row) => (
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {row.status === "AWAITING_VERIFICATION" ? (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleVerify(row.id, "APPROVE")}
+                  className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  {r.order_no}
-                </Link>
-                <div className="flex items-center gap-2">
-                  <StatusBadge label={r.order_type} tone="neutral" />
-                  <StatusBadge label={r.status} tone={statusTone(r.status)} />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2 font-mono tabular-nums">
-                <div>
-                  <div className="text-[var(--text-muted)]">Total</div>
-                  <div className="font-semibold">{formatRp(r.total_amount)}</div>
-                </div>
-                <div>
-                  <div className="text-[var(--text-muted)]">Dibayar</div>
-                  <div>{formatRp(r.paid_amount)}</div>
-                  {Number(r.balance_due) > 0 ? (
-                    <div className="text-[var(--warning)]">Sisa {formatRp(r.balance_due)}</div>
-                  ) : null}
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-1.5 border-t border-[var(--border)] pt-2">
-                {r.status === "AWAITING_VERIFICATION" ? (
-                  <>
-                    <ActionButton
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleVerify(r.id, "APPROVE")}
-                      className="text-xs"
-                    >
-                      Setujui
-                    </ActionButton>
-                    <ActionButton
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleVerify(r.id, "REJECT")}
-                      className="text-xs opacity-70"
-                    >
-                      Tolak
-                    </ActionButton>
-                  </>
-                ) : null}
-                {r.status === "CONFIRMED" ? (
-                  <ActionButton
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleAdvance(r.id, "IN_PRODUCTION")}
-                    className="text-xs"
-                  >
-                    Mulai Produksi
-                  </ActionButton>
-                ) : null}
-                {r.status === "IN_PRODUCTION" ? (
-                  <ActionButton
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleAdvance(r.id, "READY")}
-                    className="text-xs"
-                  >
-                    Tandai Siap
-                  </ActionButton>
-                ) : null}
-                {r.status === "READY" ? (
-                  <ActionButton
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      Number(r.balance_due) > 0
-                        ? setSettleOrder(r)
-                        : void handleAdvance(r.id, "COMPLETED")
-                    }
-                    className="text-xs"
-                  >
-                    {Number(r.balance_due) > 0 ? "Lunasi & Serahkan" : "Serahkan"}
-                  </ActionButton>
-                ) : null}
-                {!["VOIDED", "REFUNDED", "EXPIRED"].includes(r.status) ? (
-                  <ActionButton
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setVoidOrder(r)}
-                    className="text-xs opacity-75"
-                  >
-                    Void/Refund
-                  </ActionButton>
-                ) : null}
-              </div>
-            </SurfaceCard>
-          ))}
-        </div>
-      )}
+                  Setujui
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleVerify(row.id, "REJECT")}
+                  className="rounded-lg border border-rose-500/30 px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-500/10 disabled:opacity-50"
+                >
+                  Tolak
+                </button>
+              </>
+            ) : null}
+            {row.status === "CONFIRMED" ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleAdvance(row.id, "IN_PRODUCTION")}
+                className="rounded-lg bg-[var(--primary)] px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
+              >
+                Produksi
+              </button>
+            ) : null}
+            {row.status === "IN_PRODUCTION" ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleAdvance(row.id, "READY")}
+                className="rounded-lg bg-[var(--info)] px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
+              >
+                Siap Ambil
+              </button>
+            ) : null}
+            {row.status === "READY" ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  Number(row.balance_due) > 0
+                    ? setSettleOrder(row)
+                    : void handleAdvance(row.id, "COMPLETED")
+                }
+                className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+              >
+                {Number(row.balance_due) > 0 ? "Lunasi" : "Serahkan"}
+              </button>
+            ) : null}
+            {!["VOIDED", "REFUNDED", "EXPIRED"].includes(row.status) ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setVoidOrder(row)}
+                className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:bg-[var(--surface-elevated)] disabled:opacity-50"
+              >
+                Void
+              </button>
+            ) : null}
+          </div>
+        )}
+      />
 
       {settleOrder ? (
         <SettleBalanceModal
