@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { CraftInspector, CraftInspectTrigger } from "@craftelist/ui";
 import {
   ActionButton,
   EmptyState,
@@ -10,6 +11,7 @@ import {
   SkeletonBlock,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { StorefrontBrandingPreview } from "@/features/settings/StorefrontBrandingPreview";
 import { tenantRequest } from "@/lib/api-client";
 import { useTenantContextStore } from "@/stores/tenant-context";
 
@@ -86,27 +88,41 @@ export function TenantProfileForm() {
   if (query.isError) return <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />;
 
   return (
-    <form
-      onSubmit={(e: FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        updateMutation.mutate();
-      }}
-      className="space-y-3 text-sm"
-    >
-      {msg ? <p className="text-xs text-[var(--text-muted)]">{msg}</p> : null}
-      <input required placeholder="Nama Usaha" value={businessName} onChange={(e) => setBusinessName(e.target.value)} className="w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2" />
-      <input required placeholder="Zona Waktu" value={timezone} onChange={(e) => setTimezone(e.target.value)} className="w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2" />
-      <label className="flex items-center gap-2">
-        <input type="checkbox" checked={taxEnabled} onChange={(e) => setTaxEnabled(e.target.checked)} />
-        <span>Aktifkan Pajak (PB1 / PPN)</span>
-      </label>
-      <div className="grid gap-3 md:grid-cols-2">
-        <input placeholder="Tarif Pajak (%)" value={taxRate} onChange={(e) => setTaxRate(e.target.value)} className="rounded-lg border border-[var(--border-subtle)] px-3 py-2" />
-        <input placeholder="Service Charge (%)" value={servicePct} onChange={(e) => setServicePct(e.target.value)} className="rounded-lg border border-[var(--border-subtle)] px-3 py-2" />
+    <CraftInspector>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <form
+          onSubmit={(e: FormEvent<HTMLFormElement>) => {
+            e.preventDefault();
+            updateMutation.mutate();
+          }}
+          className="space-y-3 text-sm"
+        >
+          {msg ? <p className="text-xs text-[var(--text-muted)]">{msg}</p> : null}
+          <CraftInspectTrigger id="storefront-branding-header">
+            <input required placeholder="Nama Usaha" value={businessName} onChange={(e) => setBusinessName(e.target.value)} className="w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2" />
+          </CraftInspectTrigger>
+          <CraftInspectTrigger id="storefront-branding-header">
+            <input required placeholder="Zona Waktu" value={timezone} onChange={(e) => setTimezone(e.target.value)} className="w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2" />
+          </CraftInspectTrigger>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={taxEnabled} onChange={(e) => setTaxEnabled(e.target.checked)} />
+            <span>Aktifkan Pajak (PB1 / PPN)</span>
+          </label>
+          <div className="grid gap-3 md:grid-cols-2">
+            <input placeholder="Tarif Pajak (%)" value={taxRate} onChange={(e) => setTaxRate(e.target.value)} className="rounded-lg border border-[var(--border-subtle)] px-3 py-2" />
+            <input placeholder="Service Charge (%)" value={servicePct} onChange={(e) => setServicePct(e.target.value)} className="rounded-lg border border-[var(--border-subtle)] px-3 py-2" />
+          </div>
+          <ActionButton type="submit" disabled={updateMutation.isPending}>
+            {updateMutation.isPending ? "Menyimpan..." : "Simpan Profil"}
+          </ActionButton>
+        </form>
+        <StorefrontBrandingPreview
+          businessName={businessName}
+          timezone={timezone}
+          taxEnabled={taxEnabled}
+          taxRatePct={taxRate}
+        />
       </div>
-      <ActionButton type="submit" disabled={updateMutation.isPending}>
-        {updateMutation.isPending ? "Menyimpan..." : "Simpan Profil"}
-      </ActionButton>
-    </form>
+    </CraftInspector>
   );
 }
