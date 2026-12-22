@@ -1,4 +1,5 @@
 import createClient from "openapi-fetch";
+import { useTenantContextStore } from "../stores/tenant-context";
 import type { paths } from "../types/api";
 import { readApiBaseUrl } from "./env";
 
@@ -18,6 +19,9 @@ export interface TenantAuthOptions {
   tenantId?: string | null;
 }
 
+const SKIP_REFRESH_PATHS = new Set(["/auth/login", "/auth/register", "/auth/refresh"]);
+let inflightRefresh: Promise<string | null> | null = null;
+
 export function buildTenantHeaders(
   tenantId: string | null,
   token?: string | null,
@@ -36,22 +40,77 @@ export function createTenantApiClient(tenantId: string | null, baseUrl?: string)
   });
 }
 
+async function refreshAccessToken(resolvedBase: string): Promise<string | null> {
+  if (inflightRefresh) return inflightRefresh;
+  inflightRefresh = (async () => {
+    const store = useTenantContextStore.getState();
+    if (!store.refreshToken) return null;
+    try {
+      const res = await fetch(`${resolvedBase}/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: store.refreshToken }),
+      });
+      const body = (await res.json().catch(() => null)) as ApiEnvelope<{
+        access_token: string;
+        refresh_token?: string;
+      }> | null;
+      if (!res.ok || !body?.success || !body.data?.access_token) {
+        return null;
+      }
+      store.updateTokens({
+        accessToken: body.data.access_token,
+        refreshToken: body.data.refresh_token ?? store.refreshToken,
+      });
+      return body.data.access_token;
+    } catch {
+      return null;
+    } finally {
+      inflightRefresh = null;
+    }
+  })();
+  return inflightRefresh;
+}
+
+function redirectToLoginOnExpiry() {
+  useTenantContextStore.getState().reset();
+  if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+    window.location.replace("/login");
+  }
+}
+
 export async function tenantRequest<T>(
   path: string,
   init: RequestInit = {},
   auth: TenantAuthOptions = {},
   baseUrl?: string,
 ): Promise<ApiEnvelope<T>> {
-  const url = `${(baseUrl ?? readApiBaseUrl()).replace(/\/$/, "")}${path.startsWith("/") ? path : `/${path}`}`;
-  const res = await fetch(url, {
-    ...init,
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...buildTenantHeaders(auth.tenantId ?? null, auth.token ?? null),
-      ...(init.headers as Record<string, string> | undefined),
-    },
-  });
+  const normPath = path.startsWith("/") ? path : `/${path}`;
+  const resolvedBase = (baseUrl ?? readApiBaseUrl()).replace(/\/$/, "");
+  const url = `${resolvedBase}${normPath}`;
+
+  const exec = (token: string | null) =>
+    fetch(url, {
+      ...init,
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...buildTenantHeaders(auth.tenantId ?? null, token),
+        ...(init.headers as Record<string, string> | undefined),
+      },
+    });
+
+  let res = await exec(auth.token ?? null);
+  if (res.status === 401 && !SKIP_REFRESH_PATHS.has(normPath)) {
+    const renewed = await refreshAccessToken(resolvedBase);
+    if (renewed) {
+      res = await exec(renewed);
+    } else {
+      redirectToLoginOnExpiry();
+    }
+  }
+
   const body = (await res.json().catch(() => null)) as ApiEnvelope<T> | null;
   if (!res.ok || !body?.success) {
     throw new Error(body?.message || `Permintaan gagal (HTTP ${res.status})`);

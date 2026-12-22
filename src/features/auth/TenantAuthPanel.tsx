@@ -13,11 +13,12 @@ import { useTenantContextStore } from "@/stores/tenant-context";
 interface RegisterResponse {
   user: { user_id: string; email: string };
   tenant_id: string;
-  tokens: { access_token: string };
+  tokens: { access_token: string; refresh_token?: string };
 }
 
 interface PendingTenantChoice {
   accessToken: string;
+  refreshToken?: string;
   userEmail: string;
   memberships: UserTenantMembership[];
 }
@@ -55,6 +56,7 @@ export function TenantAuthPanel() {
         });
         setSession({
           accessToken: res.data.tokens.access_token,
+          refreshToken: res.data.tokens.refresh_token ?? null,
           userEmail: res.data.user.email,
           tenantId: res.data.tenant_id,
         });
@@ -66,6 +68,7 @@ export function TenantAuthPanel() {
       if (resolved.kind === "single") {
         setSession({
           accessToken: resolved.accessToken,
+          refreshToken: resolved.refreshToken ?? null,
           userEmail: resolved.userEmail,
           tenantId: resolved.tenantId,
         });
@@ -73,6 +76,7 @@ export function TenantAuthPanel() {
       } else if (resolved.kind === "multiple") {
         setPendingChoice({
           accessToken: resolved.accessToken,
+          refreshToken: resolved.refreshToken,
           userEmail: resolved.userEmail,
           memberships: resolved.memberships,
         });
@@ -90,6 +94,7 @@ export function TenantAuthPanel() {
     if (!pendingChoice) return;
     setSession({
       accessToken: pendingChoice.accessToken,
+      refreshToken: pendingChoice.refreshToken ?? null,
       userEmail: pendingChoice.userEmail,
       tenantId,
     });

@@ -4,14 +4,17 @@ const STORAGE_KEY = "craftelist_tenant_session";
 
 export interface TenantContextState {
   accessToken: string | null;
+  refreshToken: string | null;
   userEmail: string | null;
   activeTenantId: string | null;
   activeOutletId: string | null;
   setSession: (payload: {
     accessToken: string;
+    refreshToken?: string | null;
     userEmail: string;
     tenantId: string;
   }) => void;
+  updateTokens: (payload: { accessToken: string; refreshToken?: string | null }) => void;
   switchTenant: (tenantId: string, onResetCache?: () => void) => void;
   setActiveOutlet: (outletId: string | null) => void;
   hydrate: () => void;
@@ -20,6 +23,7 @@ export interface TenantContextState {
 
 function persistSession(next: {
   accessToken: string | null;
+  refreshToken: string | null;
   userEmail: string | null;
   activeTenantId: string | null;
   activeOutletId: string | null;
@@ -34,12 +38,14 @@ function persistSession(next: {
 
 export const useTenantContextStore = create<TenantContextState>((set, get) => ({
   accessToken: null,
+  refreshToken: null,
   userEmail: null,
   activeTenantId: null,
   activeOutletId: null,
-  setSession: ({ accessToken, userEmail, tenantId }) => {
+  setSession: ({ accessToken, refreshToken = null, userEmail, tenantId }) => {
     const next = {
       accessToken,
+      refreshToken,
       userEmail,
       activeTenantId: tenantId,
       activeOutletId: null,
@@ -47,9 +53,22 @@ export const useTenantContextStore = create<TenantContextState>((set, get) => ({
     persistSession(next);
     set(next);
   },
+  updateTokens: ({ accessToken, refreshToken }) => {
+    const cur = get();
+    const next = {
+      accessToken,
+      refreshToken: refreshToken !== undefined ? refreshToken : cur.refreshToken,
+      userEmail: cur.userEmail,
+      activeTenantId: cur.activeTenantId,
+      activeOutletId: cur.activeOutletId,
+    };
+    persistSession(next);
+    set({ accessToken: next.accessToken, refreshToken: next.refreshToken });
+  },
   switchTenant: (tenantId, onResetCache) => {
     const next = {
       accessToken: get().accessToken,
+      refreshToken: get().refreshToken,
       userEmail: get().userEmail,
       activeTenantId: tenantId,
       activeOutletId: null,
@@ -61,6 +80,7 @@ export const useTenantContextStore = create<TenantContextState>((set, get) => ({
   setActiveOutlet: (outletId) => {
     const next = {
       accessToken: get().accessToken,
+      refreshToken: get().refreshToken,
       userEmail: get().userEmail,
       activeTenantId: get().activeTenantId,
       activeOutletId: outletId,
@@ -76,6 +96,7 @@ export const useTenantContextStore = create<TenantContextState>((set, get) => ({
       const parsed = JSON.parse(raw) as Partial<TenantContextState>;
       set({
         accessToken: parsed.accessToken ?? null,
+        refreshToken: parsed.refreshToken ?? null,
         userEmail: parsed.userEmail ?? null,
         activeTenantId: parsed.activeTenantId ?? null,
         activeOutletId: parsed.activeOutletId ?? null,
@@ -94,6 +115,7 @@ export const useTenantContextStore = create<TenantContextState>((set, get) => ({
     }
     set({
       accessToken: null,
+      refreshToken: null,
       userEmail: null,
       activeTenantId: null,
       activeOutletId: null,

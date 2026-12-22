@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildTenantHeaders, tenantRequest } from "../src/lib/api-client";
+import { useTenantContextStore } from "../src/stores/tenant-context";
 
 describe("tenant api-client", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    useTenantContextStore.getState().reset();
   });
 
   it("includes X-Tenant-Id and Bearer token when provided", () => {
@@ -34,5 +36,47 @@ describe("tenant api-client", () => {
         "https://api.example.test/api/v1",
       ),
     ).rejects.toThrow("OWNER aktif terakhir");
+  });
+
+  it("silently refreshes access token on 401 and retries original request", async () => {
+    useTenantContextStore.getState().setSession({
+      accessToken: "expired-jwt",
+      refreshToken: "valid-refresh",
+      userEmail: "owner@demo.local",
+      tenantId: "t-01",
+    });
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        json: async () => ({ success: false, message: "Token kedaluwarsa" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          message: "ok",
+          data: { access_token: "fresh-jwt", refresh_token: "fresh-refresh" },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ success: true, message: "ok", data: [{ id: "u-1" }] }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await tenantRequest<Array<{ id: string }>>(
+      "/masters/units",
+      { method: "GET" },
+      { token: "expired-jwt", tenantId: "t-01" },
+      "https://api.example.test/api/v1",
+    );
+    expect(res.data).toEqual([{ id: "u-1" }]);
+    expect(useTenantContextStore.getState().accessToken).toBe("fresh-jwt");
+    expect(useTenantContextStore.getState().refreshToken).toBe("fresh-refresh");
   });
 });
