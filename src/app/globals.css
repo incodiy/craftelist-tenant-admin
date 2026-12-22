@@ -1,7 +1,12 @@
 @import "tailwindcss";
 @import "@craftelist/ui/styles/design-tokens.css";
 @source "../../../craftelist-ui/src";
-@source "../../../../packages/cavable/dist";
+@source "../../../../../packages/cavable/dist";
+@source "../../../../../packages/cavaform/dist";
+@source "../../../../../packages/cavadia/dist";
+@source "../../../../../packages/cavagate/dist";
+@source "../../../../../packages/cavaloc/dist";
+@source "../../../../../packages/cavains/dist";
 
 /* Bridge semantic shadcn-style tokens used inside @incodiy/* to Warm Artisanal Bakery tokens */
 @theme inline {
