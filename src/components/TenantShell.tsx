@@ -12,6 +12,8 @@ const NAV_ITEMS = [
   { href: "/catalog", label: "Bahan & Katalog" },
   { href: "/recipes", label: "Resep & BOM" },
   { href: "/hpp-simulator", label: "Kalkulator HPP" },
+  { href: "/inventory", label: "Pembelian & Stok" },
+  { href: "/production", label: "Produksi & Shortage" },
   { href: "/onboarding/import", label: "Impor CSV/XLSX" },
   { href: "/settings/profile", label: "Profil & Pajak" },
   { href: "/settings/staff", label: "Staf & RBAC" },
