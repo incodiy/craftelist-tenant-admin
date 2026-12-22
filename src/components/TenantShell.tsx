@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ThemeToggle } from "@craftelist/ui/primitives";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useTenantContextStore } from "../stores/tenant-context";
 
@@ -35,8 +36,20 @@ export function TenantShell({
   tenants?: TenantOption[];
 }) {
   const queryClient = useQueryClient();
+  const pathname = usePathname();
   const activeTenantId = useTenantContextStore((s) => s.activeTenantId);
   const switchTenant = useTenantContextStore((s) => s.switchTenant);
+
+  if (pathname === "/login") {
+    return (
+      <div className="relative flex min-h-screen flex-col items-center justify-center p-6">
+        <div className="absolute right-6 top-6">
+          <ThemeToggle />
+        </div>
+        <main className="w-full max-w-lg">{children}</main>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
