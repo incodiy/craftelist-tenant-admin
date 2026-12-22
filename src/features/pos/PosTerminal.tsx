@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActionButton,
   EmptyState,
   ErrorState,
   SkeletonBlock,
@@ -21,6 +20,7 @@ import {
   type OrderRecord,
 } from "@/lib/f5-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
+import { PosCartPanel, type CartLine } from "./PosCartPanel";
 import {
   PosPaymentSheet,
   PosReceiptPreview,
@@ -46,19 +46,13 @@ interface OutletOption {
   name: string;
 }
 
-interface CartLine {
-  variantId: string;
-  sku: string;
-  name: string;
-  price: number;
-  qty: number;
-  notes: string;
-}
-
 export function PosTerminal() {
   const token = useTenantContextStore((s) => s.accessToken);
   const tenantId = useTenantContextStore((s) => s.activeTenantId);
+  const hydrate = useTenantContextStore((s) => s.hydrate);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  const [hydrated, setHydrated] = useState(false);
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodOption[]>([]);
   const [outlets, setOutlets] = useState<OutletOption[]>([]);
@@ -76,36 +70,44 @@ export function PosTerminal() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    hydrate();
+    setHydrated(true);
+  }, [hydrate]);
+
   const loadData = useCallback(async () => {
-    if (!token || !tenantId) return;
+    if (!hydrated) return;
+    if (!token || !tenantId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       const auth = { token, tenantId };
       const [pRes, pmRes, oRes, sRes] = await Promise.all([
-        tenantRequest<ProductRow[]>("/products", { method: "GET" }, auth),
-        tenantRequest<PaymentMethodOption[]>("/masters/payment-methods", { method: "GET" }, auth),
-        tenantRequest<OutletOption[]>("/outlets", { method: "GET" }, auth),
+        tenantRequest<ProductRow[]>("/products?per_page=100", { method: "GET" }, auth),
+        tenantRequest<PaymentMethodOption[]>("/masters/payment-methods?per_page=50", { method: "GET" }, auth),
+        tenantRequest<OutletOption[]>("/outlets?per_page=50", { method: "GET" }, auth),
         listShifts(auth, { status: "OPEN" }),
       ]);
       setProducts(pRes.data ?? []);
       setPaymentMethods(pmRes.data ?? []);
       const oList = oRes.data ?? [];
       setOutlets(oList);
-      if (!outletId && oList.length > 0) setOutletId(oList[0].id);
+      setOutletId((prev) => prev || oList[0]?.id || "");
       setActiveShift((sRes.data ?? [])[0] ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal memuat katalog POS.");
     } finally {
       setLoading(false);
     }
-  }, [token, tenantId, outletId]);
+  }, [hydrated, token, tenantId]);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
 
-  // Selective keyboard shortcuts (F2 search, F4 checkout, F8 toggle PO)
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -113,7 +115,7 @@ export function PosTerminal() {
       if (e.key === "F2") {
         e.preventDefault();
         searchRef.current?.focus();
-      } else if (e.key === "F4" && cart.length > 0) {
+      } else if (e.key === "F4" && cart.length > 0 && activeShift) {
         e.preventDefault();
         setCheckoutOpen(true);
       } else if (e.key === "F8") {
@@ -123,7 +125,24 @@ export function PosTerminal() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cart.length]);
+  }, [cart.length, activeShift]);
+
+  if (hydrated && (!token || !tenantId)) {
+    return (
+      <SurfaceCard className="mx-auto max-w-lg p-6">
+        <EmptyState
+          title="Sesi kasir belum aktif"
+          description="Silakan masuk terlebih dahulu untuk memuat katalog produk, status shift, dan memproses transaksi POS."
+        />
+        <Link
+          href="/login"
+          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--primary)] px-5 text-sm font-semibold text-white"
+        >
+          Masuk ke Craftelist →
+        </Link>
+      </SurfaceCard>
+    );
+  }
 
   const flatVariants = products.flatMap((p) =>
     (p.variants ?? [])
@@ -141,6 +160,8 @@ export function PosTerminal() {
       v.sku.toLowerCase().includes(search.toLowerCase()),
   );
   const totalAmount = cart.reduce((acc, it) => acc + it.price * it.qty, 0);
+  const totalItems = cart.reduce((acc, it) => acc + it.qty, 0);
+  const qtyByVariant = new Map(cart.map((c) => [c.variantId, c.qty]));
 
   function addToCart(v: { id: string; sku: string; label: string; price: number }) {
     setCart((prev) => {
@@ -203,48 +224,82 @@ export function PosTerminal() {
   }
 
   return (
-    <div className="space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge label="● DARING" tone="success" />
-          {activeShift ? (
-            <StatusBadge label="Shift OPEN" tone="info" />
-          ) : (
-            <Link
-              href="/pos/shifts"
-              className="rounded-full bg-[var(--warning-bg)] px-3 py-1 text-xs font-semibold text-[var(--warning)]"
-            >
-              Shift Belum Dibuka — Buka di Sini →
-            </Link>
-          )}
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-sm">
+        <div>
+          <h1 className="text-lg font-bold tracking-tight">Web POS Kasir</h1>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <StatusBadge label="● DARING" tone="success" />
+            {activeShift ? (
+              <StatusBadge label="Shift Aktif" tone="info" />
+            ) : (
+              <Link
+                href="/pos/shifts"
+                className="rounded-full bg-[var(--warning-bg)] px-3 py-0.5 text-xs font-semibold text-[var(--warning)] transition hover:opacity-85"
+              >
+                Shift Belum Dibuka — Buka di Sini →
+              </Link>
+            )}
+            <span className="text-xs text-[var(--text-muted)]">
+              {flatVariants.length} SKU tersedia
+            </span>
+          </div>
         </div>
-        <select
-          value={outletId}
-          onChange={(e) => setOutletId(e.target.value)}
-          className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm"
-        >
-          {outlets.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-            </option>
-          ))}
-        </select>
+
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Pilih Outlet Aktif"
+            value={outletId}
+            onChange={(e) => setOutletId(e.target.value)}
+            className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm font-medium"
+          >
+            {outlets.length === 0 ? <option value="">Memuat outlet...</option> : null}
+            {outlets.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold transition hover:border-[var(--primary)]"
+          >
+            Muat Ulang
+          </button>
+        </div>
       </header>
 
       {error ? <ErrorState message={error} onRetry={() => void loadData()} /> : null}
 
-      <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-        <SurfaceCard className="space-y-3">
-          <input
-            ref={searchRef}
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="[F2] Cari SKU atau nama produk..."
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm"
-          />
+      <div className="grid gap-5 lg:grid-cols-[1.65fr_1fr]">
+        <SurfaceCard className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={searchRef}
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="[F2] Cari SKU atau nama produk..."
+              className="min-h-11 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3.5 text-sm outline-none transition focus:border-[var(--primary)]"
+            />
+            {search ? (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="min-h-11 rounded-xl border border-[var(--border)] px-3 text-xs font-semibold"
+              >
+                Reset
+              </button>
+            ) : null}
+          </div>
+
           {loading ? (
-            <SkeletonBlock className="h-48 w-full" />
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <SkeletonBlock className="h-28 w-full rounded-2xl" />
+              <SkeletonBlock className="h-28 w-full rounded-2xl" />
+              <SkeletonBlock className="h-28 w-full rounded-2xl" />
+            </div>
           ) : filtered.length === 0 ? (
             <EmptyState
               title="Produk tidak ditemukan"
@@ -252,122 +307,71 @@ export function PosTerminal() {
             />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {filtered.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => addToCart(v)}
-                  className="rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)] p-3 text-left transition hover:border-[var(--primary)]"
-                >
-                  <div className="font-mono text-[11px] text-[var(--text-muted)]">{v.sku}</div>
-                  <div className="mt-1 line-clamp-2 text-sm font-semibold">{v.label}</div>
-                  <div className="mt-2 font-mono text-sm font-bold text-[var(--primary)] tabular-nums">
-                    Rp {Math.round(v.price).toLocaleString("id-ID")}
-                  </div>
-                </button>
-              ))}
+              {filtered.map((v) => {
+                const inCart = qtyByVariant.get(v.id) ?? 0;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => addToCart(v)}
+                    className={`group relative flex flex-col justify-between rounded-2xl border p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-md ${
+                      inCart > 0
+                        ? "border-[var(--primary)] bg-[var(--primary)]/5"
+                        : "border-[var(--border)] bg-[var(--surface-elevated)] hover:border-[var(--primary)]"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="rounded-md bg-[var(--surface)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-muted)]">
+                          {v.sku}
+                        </span>
+                        {inCart > 0 ? (
+                          <span className="rounded-full bg-[var(--primary)] px-2 py-0.5 text-[10px] font-bold text-white">
+                            {inCart}×
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="mt-2 line-clamp-2 text-sm font-semibold leading-snug">
+                        {v.label}
+                      </div>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between">
+                      <span className="font-mono text-sm font-bold text-[var(--primary)] tabular-nums">
+                        Rp {Math.round(v.price).toLocaleString("id-ID")}
+                      </span>
+                      <span className="rounded-lg border border-[var(--border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-muted)] group-hover:border-[var(--primary)] group-hover:text-[var(--primary)]">
+                        + Tambah
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </SurfaceCard>
 
-        <SurfaceCard className="flex flex-col justify-between gap-4">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold">Keranjang ({orderType})</h2>
-              <ActionButton
-                type="button"
-                onClick={() => setOrderType((p) => (p === "WALK_IN" ? "PRE_ORDER" : "WALK_IN"))}
-                className="text-xs"
-              >
-                [F8] {orderType === "WALK_IN" ? "Ganti PO" : "Walk-In"}
-              </ActionButton>
-            </div>
-            {orderType === "PRE_ORDER" ? (
-              <input
-                type="date"
-                value={pickupDate}
-                onChange={(e) => setPickupDate(e.target.value)}
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm"
-              />
-            ) : null}
-            {cart.length === 0 ? (
-              <p className="py-6 text-center text-xs text-[var(--text-muted)]">
-                Tap kartu produk untuk menambahkan ke keranjang.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {cart.map((c, idx) => (
-                  <div
-                    key={c.variantId}
-                    className="rounded-xl border border-[var(--border)] p-2 text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2 font-semibold">
-                      <span className="truncate">{c.name}</span>
-                      <span className="font-mono tabular-nums">
-                        Rp {Math.round(c.price * c.qty).toLocaleString("id-ID")}
-                      </span>
-                    </div>
-                    <div className="mt-1 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCart((prev) =>
-                            c.qty <= 1
-                              ? prev.filter((_, i) => i !== idx)
-                              : prev.map((it, i) => (i === idx ? { ...it, qty: it.qty - 1 } : it)),
-                          )
-                        }
-                        className="rounded border border-[var(--border)] px-2 py-0.5"
-                      >
-                        -
-                      </button>
-                      <span className="font-mono tabular-nums">{c.qty}</span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCart((prev) =>
-                            prev.map((it, i) => (i === idx ? { ...it, qty: it.qty + 1 } : it)),
-                          )
-                        }
-                        className="rounded border border-[var(--border)] px-2 py-0.5"
-                      >
-                        +
-                      </button>
-                      <input
-                        type="text"
-                        placeholder="Catatan..."
-                        value={c.notes}
-                        onChange={(e) =>
-                          setCart((prev) =>
-                            prev.map((it, i) => (i === idx ? { ...it, notes: e.target.value } : it)),
-                          )
-                        }
-                        className="flex-1 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-3 border-t border-[var(--border)] pt-3">
-            <div className="flex items-center justify-between text-sm font-bold">
-              <span>Total</span>
-              <span className="font-mono text-lg tabular-nums">
-                Rp {Math.round(totalAmount).toLocaleString("id-ID")}
-              </span>
-            </div>
-            <ActionButton
-              type="button"
-              disabled={cart.length === 0 || !activeShift}
-              onClick={() => setCheckoutOpen(true)}
-              className="w-full"
-            >
-              [F4] Bayar Sekarang
-            </ActionButton>
-          </div>
-        </SurfaceCard>
+        <PosCartPanel
+          cart={cart}
+          orderType={orderType}
+          pickupDate={pickupDate}
+          totalAmount={totalAmount}
+          totalItems={totalItems}
+          hasActiveShift={Boolean(activeShift)}
+          onOrderTypeChange={setOrderType}
+          onPickupDateChange={setPickupDate}
+          onUpdateQty={(idx, delta) =>
+            setCart((prev) =>
+              prev[idx].qty + delta <= 0
+                ? prev.filter((_, i) => i !== idx)
+                : prev.map((it, i) => (i === idx ? { ...it, qty: it.qty + delta } : it)),
+            )
+          }
+          onUpdateNotes={(idx, notes) =>
+            setCart((prev) => prev.map((it, i) => (i === idx ? { ...it, notes } : it)))
+          }
+          onClear={() => setCart([])}
+          onCheckout={() => setCheckoutOpen(true)}
+        />
       </div>
 
       {checkoutOpen ? (
