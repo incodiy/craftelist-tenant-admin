@@ -3273,6 +3273,12 @@ export interface components {
             success: true;
             message: string;
             data: {
+                /** Format: date */
+                date_from: string;
+                /** Format: date */
+                date_to: string;
+                /** Format: uuid */
+                outlet_id?: string | null;
                 gross_revenue_completed: components["schemas"]["DecimalString"];
                 refund_contra_revenue: components["schemas"]["DecimalString"];
                 net_revenue: components["schemas"]["DecimalString"];
@@ -3282,6 +3288,8 @@ export interface components {
                 waste_spoilage_expense: components["schemas"]["DecimalString"];
                 dp_forfeit_other_income: components["schemas"]["DecimalString"];
                 net_business_profit: components["schemas"]["DecimalString"];
+                personal_cash_out: components["schemas"]["DecimalString"];
+                po_deposit_liability_balance: components["schemas"]["DecimalString"];
             };
         };
         OwnerCockpitEnvelope: {
@@ -6556,6 +6564,11 @@ export interface operations {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
                 allocation?: "BISNIS" | "PRIBADI";
+                direction?: "IN" | "OUT";
+                entry_kind?: "OPERATIONAL_EXPENSE" | "OWNER_DRAW" | "PO_DEPOSIT_LIABILITY" | "ORDER_REVENUE" | "DP_FORFEIT_OTHER_INCOME" | "SUPPLIER_PAYMENT" | "REFUND_OUT" | "CAPITAL_INJECTION" | "CAPEX_OUT";
+                outlet_id?: string;
+                date_from?: string;
+                date_to?: string;
             };
             header?: never;
             path?: never;
