@@ -1,11 +1,24 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ThemeToggle } from "@craftelist/ui/primitives";
+import {
+  AppFooter,
+  CreditCard,
+  resolveThemePreference,
+  ShieldCheck,
+  ThemeToggle,
+  User,
+  UserMenu,
+  Users,
+  type ApiHealthState,
+  type CraftelistTheme,
+  type CraftelistThemePreference,
+} from "@craftelist/ui/primitives";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { tenantRequest } from "../lib/api-client";
+import { readApiBaseUrl } from "../lib/env";
 import { useTenantContextStore } from "../stores/tenant-context";
 
 interface NavItem {
@@ -59,6 +72,12 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+const FOOTER_LINKS = [
+  { label: "Profil & Pajak", href: "/settings/profile" },
+  { label: "Privasi UU PDP", href: "/settings/privacy" },
+  { label: "Langganan", href: "/settings/billing" },
+];
+
 function NavIcon({ d }: { d: string }) {
   return (
     <svg
@@ -100,9 +119,11 @@ export interface TenantOption {
 export function TenantShell({
   children,
   tenants = [],
+  width = "fluid",
 }: {
   children: ReactNode;
   tenants?: TenantOption[];
+  width?: "fluid" | "reading";
 }) {
   const queryClient = useQueryClient();
   const pathname = usePathname();
@@ -110,6 +131,8 @@ export function TenantShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [apiStatus, setApiStatus] = useState<ApiHealthState>("checking");
+  const [themePref, setThemePref] = useState<CraftelistThemePreference>("light");
 
   const accessToken = useTenantContextStore((s) => s.accessToken);
   const refreshToken = useTenantContextStore((s) => s.refreshToken);
@@ -126,6 +149,25 @@ export function TenantShell({
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    let active = true;
+    const ping = async () => {
+      try {
+        const base = readApiBaseUrl().replace(/\/api\/v1\/?$/, "");
+        const res = await fetch(`${base}/health`, { method: "GET" });
+        if (active) setApiStatus(res.ok ? "online" : "offline");
+      } catch {
+        if (active) setApiStatus("offline");
+      }
+    };
+    void ping();
+    const id = window.setInterval(() => void ping(), 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, []);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -146,11 +188,15 @@ export function TenantShell({
     }
   }
 
+  const handleQuickThemeChange = (next: CraftelistTheme) => {
+    setThemePref(next);
+  };
+
   if (pathname === "/login") {
     return (
       <div className="relative flex min-h-screen flex-col items-center justify-center p-6">
         <div className="absolute right-6 top-6">
-          <ThemeToggle />
+          <ThemeToggle initialTheme={resolveThemePreference(themePref)} onChange={handleQuickThemeChange} />
         </div>
         <main className="w-full max-w-lg">{children}</main>
       </div>
@@ -159,6 +205,8 @@ export function TenantShell({
 
   const crumb = findBreadcrumb(pathname);
   const initials = (userEmail ?? "CF").slice(0, 2).toUpperCase();
+  const activeTenantLabel = tenants.find((t) => t.id === activeTenantId)?.name;
+  const appVersion = process.env.NEXT_PUBLIC_APP_VERSION;
   const isActive = (href: string) =>
     pathname === href || (href !== "/pos" && href !== "/orders" && pathname.startsWith(`${href}/`));
 
@@ -166,7 +214,7 @@ export function TenantShell({
     <div className="flex h-full flex-col">
       <div className={`flex items-center pb-4 ${compact ? "justify-center" : "justify-between gap-2"}`}>
         <Link href="/pos" className="flex items-center gap-2.5" title="Craftelist">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] text-sm font-bold text-white shadow-sm">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] text-sm font-bold text-[var(--primary-fg)] shadow-sm">
             C
           </span>
           {!compact ? (
@@ -195,11 +243,11 @@ export function TenantShell({
         </div>
       ) : null}
 
-      <nav className="flex-1 space-y-4 overflow-y-auto pr-0.5" aria-label="Navigasi Tenant">
+      <nav className="scroll-fade flex-1 space-y-4 overflow-y-auto pr-1" aria-label="Navigasi Tenant">
         {NAV_GROUPS.map((group) => (
           <div key={group.title}>
             {!compact ? (
-              <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]/80">
+              <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 {group.title}
               </p>
             ) : null}
@@ -215,7 +263,7 @@ export function TenantShell({
                       compact ? "justify-center p-2.5" : "gap-2.5 px-2.5 py-2"
                     } ${
                       active
-                        ? "bg-[var(--primary)]/10 font-semibold text-[var(--primary)]"
+                        ? "bg-[var(--primary)]/12 font-semibold text-[var(--primary)]"
                         : "font-medium text-[var(--text-muted)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text)]"
                     }`}
                   >
@@ -241,7 +289,7 @@ export function TenantShell({
                   <p className="truncate text-xs font-semibold text-[var(--text)]">
                     {userEmail ?? "Pengguna Aktif"}
                   </p>
-                  <p className="text-[10px] text-emerald-600">● Sesi aktif</p>
+                  <p className="text-[10px] font-medium text-[var(--success-fg)]">● Sesi aktif</p>
                 </div>
               </div>
             ) : null}
@@ -250,7 +298,7 @@ export function TenantShell({
               disabled={loggingOut}
               onClick={() => void handleLogout()}
               title="Keluar / Logout"
-              className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border border-rose-500/25 bg-rose-500/5 px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/12 disabled:opacity-50"
+              className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-bg)]/50 px-2.5 py-1.5 text-xs font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)] disabled:opacity-50"
             >
               <NavIcon d="M17 16l4-4m0 0-4-4m4 4H7m6 4v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1" />
               {!compact ? <span>{loggingOut ? "Keluar..." : "Logout"}</span> : null}
@@ -259,7 +307,7 @@ export function TenantShell({
         ) : (
           <Link
             href="/login"
-            className="flex min-h-9 w-full items-center justify-center rounded-lg bg-[var(--primary)] px-2.5 text-xs font-semibold text-white"
+            className="flex min-h-9 w-full items-center justify-center rounded-lg bg-[var(--primary)] px-2.5 text-xs font-semibold text-[var(--primary-fg)]"
           >
             {compact ? "→" : "Masuk"}
           </Link>
@@ -270,7 +318,6 @@ export function TenantShell({
 
   return (
     <div className="flex min-h-screen bg-[var(--canvas)]">
-      {/* Mobile Drawer */}
       {mobileOpen ? (
         <div className="fixed inset-0 z-50 flex md:hidden">
           <div className="w-64 border-r border-[var(--border)] bg-[var(--surface)] p-4 shadow-2xl">
@@ -285,7 +332,6 @@ export function TenantShell({
         </div>
       ) : null}
 
-      {/* Desktop Collapsible Sticky Sidebar */}
       <aside
         className={`hidden h-screen shrink-0 border-r border-[var(--border)] bg-[var(--surface)] p-3.5 transition-[width] duration-200 md:sticky md:top-0 md:block ${
           collapsed ? "w-[68px]" : "w-60"
@@ -294,15 +340,14 @@ export function TenantShell({
         {renderSidebar(collapsed)}
       </aside>
 
-      {/* Main Column with Sticky Global Header Bar */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)]/85 px-4 backdrop-blur-md sm:px-6">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)]/85 px-[clamp(1rem,2.5vw,3rem)] backdrop-blur-md">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Buka menu navigasi"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-elevated)] md:hidden"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-elevated)] md:hidden"
             >
               <NavIcon d="M4 6h16M4 12h16M4 18h16" />
             </button>
@@ -310,7 +355,7 @@ export function TenantShell({
               type="button"
               onClick={() => setCollapsed((c) => !c)}
               aria-label={collapsed ? "Lebarkan sidebar" : "Kecilkan sidebar"}
-              className="hidden h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)] transition hover:bg-[var(--surface-elevated)] hover:text-[var(--text)] md:flex"
+              className="hidden h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] text-[var(--text)] transition hover:bg-[var(--surface-elevated)] md:flex"
             >
               <NavIcon d="M4 6h16M4 12h10M4 18h16" />
             </button>
@@ -324,30 +369,63 @@ export function TenantShell({
           <div className="flex items-center gap-2">
             <Link
               href="/pos"
-              className="hidden min-h-8 items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-[var(--primary-hover)] sm:inline-flex"
+              className="hidden min-h-9 items-center gap-1.5 rounded-xl bg-[var(--primary)] px-3.5 text-xs font-semibold text-[var(--primary-fg)] shadow-sm transition hover:bg-[var(--primary-hover)] sm:inline-flex"
             >
               + Transaksi POS
             </Link>
             <Link
               href="/inventory"
               title="Peringatan Stok & Lot FEFO"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)] transition hover:bg-[var(--surface-elevated)] hover:text-[var(--text)]"
+              aria-label="Peringatan Stok dan Lot FEFO"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 text-[var(--text)] transition hover:border-[var(--primary)]/50 hover:bg-[var(--surface-elevated)]"
             >
               <NavIcon d="M15 17h5l-1.405-1.405A2.032 2.032 0 0 1 18 14.158V11a6 6 0 1 0-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 1 1-6 0v-1m6 0H9" />
             </Link>
-            <ThemeToggle />
+            <ThemeToggle
+              compact
+              initialTheme={resolveThemePreference(themePref)}
+              onChange={handleQuickThemeChange}
+            />
             {accessToken ? (
-              <span
-                title={userEmail ?? "Pengguna Aktif"}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--primary)]/15 text-[11px] font-bold text-[var(--primary)]"
-              >
-                {initials}
-              </span>
+              <UserMenu
+                initials={initials}
+                email={userEmail ?? "Pengguna Aktif"}
+                roleLabel="TENANT"
+                tenantLabel={activeTenantLabel}
+                themePreference={themePref}
+                onThemeChange={(pref) => setThemePref(pref)}
+                loggingOut={loggingOut}
+                onLogout={() => void handleLogout()}
+                menuItems={[
+                  { id: "profile", label: "Profil & Pajak", icon: <User className="h-3.5 w-3.5" />, onSelect: () => router.push("/settings/profile") },
+                  { id: "staff", label: "Staf & RBAC", icon: <Users className="h-3.5 w-3.5" />, onSelect: () => router.push("/settings/staff") },
+                  { id: "billing", label: "Langganan & Kuota", icon: <CreditCard className="h-3.5 w-3.5" />, onSelect: () => router.push("/settings/billing") },
+                  { id: "privacy", label: "Privasi UU PDP", icon: <ShieldCheck className="h-3.5 w-3.5" />, onSelect: () => router.push("/settings/privacy") },
+                ]}
+              />
             ) : null}
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">{children}</main>
+        <main
+          className={`mx-auto w-full flex-1 px-[clamp(1rem,2.5vw,3rem)] py-5 ${
+            width === "reading" ? "max-w-5xl" : "max-w-[1920px]"
+          }`}
+        >
+          {children}
+        </main>
+
+        <AppFooter
+          appName="Craftelist Tenant Backoffice"
+          version={appVersion}
+          apiStatus={apiStatus}
+          links={FOOTER_LINKS}
+          renderLink={(item, className) => (
+            <Link href={item.href} className={className}>
+              {item.label}
+            </Link>
+          )}
+        />
       </div>
     </div>
   );

@@ -1,12 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CraftStatusPill, CraftTable } from "@craftelist/ui";
+import { CraftTable } from "@craftelist/ui";
 import {
+  Clock,
   EmptyState,
   ErrorState,
+  Flame,
+  ReceiptText,
+  RotateCcw,
+  StatCard,
   SurfaceCard,
+  Wallet,
 } from "@craftelist/ui/primitives";
 import { tenantRequest } from "@/lib/api-client";
 import {
@@ -21,31 +28,30 @@ import {
 } from "@/lib/f5-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { OrderVoidModal, SettleBalanceModal } from "./OrderActionsModals";
+import {
+  buildOrderColumns,
+  formatRp,
+  OrderRowActions,
+  TERMINAL_ORDER_STATUSES,
+  type OrderTableRow,
+} from "./orderColumns";
 
 interface PaymentMethodOption {
   id: string;
   name: string;
 }
 
-type OrderTableRow = OrderRecord & Record<string, unknown>;
-
-function formatRp(val?: string | null): string {
-  return `Rp ${Math.round(Number(val ?? 0)).toLocaleString("id-ID")}`;
-}
-
-function pillTone(status: string): "on" | "wait" | "off" {
-  if (status === "COMPLETED" || status === "READY" || status === "CONFIRMED") return "on";
-  if (status === "AWAITING_VERIFICATION" || status === "PENDING_PAYMENT" || status === "IN_PRODUCTION") return "wait";
-  return "off";
-}
+type KpiFilter = "all" | "awaiting" | "active" | "outstanding";
 
 export function OrdersHub() {
+  const router = useRouter();
   const token = useTenantContextStore((s) => s.accessToken);
   const tenantId = useTenantContextStore((s) => s.activeTenantId);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodOption[]>([]);
   const [settleOrder, setSettleOrder] = useState<OrderRecord | null>(null);
   const [voidOrder, setVoidOrder] = useState<OrderRecord | null>(null);
+  const [kpiFilter, setKpiFilter] = useState<KpiFilter>("all");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -152,16 +158,42 @@ export function OrdersHub() {
     }
   }
 
+  const columns = useMemo(() => buildOrderColumns(), []);
+
   const metrics = useMemo(() => {
-    const awaiting = orders.filter((o) => o.status === "AWAITING_VERIFICATION" || o.status === "PENDING_PAYMENT").length;
-    const active = orders.filter((o) => o.status === "CONFIRMED" || o.status === "IN_PRODUCTION" || o.status === "READY").length;
-    const outstanding = orders
-      .filter((o) => !["VOIDED", "REFUNDED", "EXPIRED"].includes(o.status))
-      .reduce((acc, o) => acc + Math.max(0, Number(o.balance_due ?? 0)), 0);
-    return { total: orders.length, awaiting, active, outstanding };
+    const awaiting = orders.filter(
+      (o) => o.status === "AWAITING_VERIFICATION" || o.status === "PENDING_PAYMENT",
+    ).length;
+    const active = orders.filter(
+      (o) => o.status === "CONFIRMED" || o.status === "IN_PRODUCTION" || o.status === "READY",
+    ).length;
+    const outstandingOrders = orders.filter(
+      (o) => !TERMINAL_ORDER_STATUSES.includes(o.status) && Number(o.balance_due ?? 0) > 0,
+    );
+    const outstanding = outstandingOrders.reduce((acc, o) => acc + Number(o.balance_due ?? 0), 0);
+    return {
+      total: orders.length,
+      awaiting,
+      active,
+      outstanding,
+      outstandingCount: outstandingOrders.length,
+    };
   }, [orders]);
 
-  const rows = orders as OrderTableRow[];
+  const filteredRows = useMemo(() => {
+    const list =
+      kpiFilter === "awaiting"
+        ? orders.filter((o) => o.status === "AWAITING_VERIFICATION" || o.status === "PENDING_PAYMENT")
+        : kpiFilter === "active"
+          ? orders.filter((o) => ["CONFIRMED", "IN_PRODUCTION", "READY"].includes(o.status))
+          : kpiFilter === "outstanding"
+            ? orders.filter((o) => !TERMINAL_ORDER_STATUSES.includes(o.status) && Number(o.balance_due ?? 0) > 0)
+            : orders;
+    return list as OrderTableRow[];
+  }, [orders, kpiFilter]);
+
+  const toggleFilter = (next: KpiFilter) =>
+    setKpiFilter((prev) => (prev === next ? "all" : next));
 
   if (!token || !tenantId) {
     return (
@@ -172,7 +204,7 @@ export function OrdersHub() {
         />
         <Link
           href="/login"
-          className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-white"
+          className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)]"
         >
           Masuk ke Craftelist →
         </Link>
@@ -190,6 +222,16 @@ export function OrdersHub() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {kpiFilter !== "all" ? (
+            <button
+              type="button"
+              onClick={() => setKpiFilter("all")}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Reset Filter
+            </button>
+          ) : null}
           <Link
             href="/orders/po-quotas"
             className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--text)] shadow-sm transition hover:bg-[var(--surface-elevated)]"
@@ -198,44 +240,66 @@ export function OrdersHub() {
           </Link>
           <Link
             href="/pos"
-            className="inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-[var(--primary-hover)]"
+            className="inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-xs font-semibold text-[var(--primary-fg)] shadow-sm transition hover:bg-[var(--primary-hover)]"
           >
             + Pesanan Baru
           </Link>
         </div>
       </div>
 
-      {/* KPI Summary Strip */}
-      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        <SurfaceCard className="p-4">
-          <p className="text-xs font-medium text-[var(--text-muted)]">Total Pesanan</p>
-          <p className="mt-1.5 font-mono text-2xl font-bold tracking-tight tabular-nums">{metrics.total}</p>
-        </SurfaceCard>
-        <SurfaceCard className="p-4">
-          <p className="text-xs font-medium text-[var(--text-muted)]">Menunggu Pembayaran / Bukti</p>
-          <p className="mt-1.5 font-mono text-2xl font-bold tracking-tight text-[var(--warning)] tabular-nums">{metrics.awaiting}</p>
-        </SurfaceCard>
-        <SurfaceCard className="p-4">
-          <p className="text-xs font-medium text-[var(--text-muted)]">Sedang Diproses / Siap</p>
-          <p className="mt-1.5 font-mono text-2xl font-bold tracking-tight text-[var(--info)] tabular-nums">{metrics.active}</p>
-        </SurfaceCard>
-        <SurfaceCard className="p-4">
-          <p className="text-xs font-medium text-[var(--text-muted)]">Total Sisa Piutang PO</p>
-          <p className="mt-1.5 font-mono text-2xl font-bold tracking-tight text-[var(--primary)] tabular-nums">{formatRp(String(metrics.outstanding))}</p>
-        </SurfaceCard>
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Total Pesanan"
+          value={metrics.total}
+          subtitle="Klik untuk tampilkan semua"
+          icon={<ReceiptText className="h-4 w-4" />}
+          tone="neutral"
+          loading={loading}
+          active={kpiFilter === "all"}
+          onClick={() => setKpiFilter("all")}
+        />
+        <StatCard
+          label="Menunggu Pembayaran / Bukti"
+          value={metrics.awaiting}
+          subtitle={metrics.awaiting > 0 ? "Perlu tindak lanjut kasir" : "Tidak ada antrean"}
+          icon={<Clock className="h-4 w-4" />}
+          tone="warning"
+          loading={loading}
+          active={kpiFilter === "awaiting"}
+          onClick={() => toggleFilter("awaiting")}
+        />
+        <StatCard
+          label="Sedang Diproses / Siap"
+          value={metrics.active}
+          subtitle="Confirmed, produksi & siap ambil"
+          icon={<Flame className="h-4 w-4" />}
+          tone="info"
+          loading={loading}
+          active={kpiFilter === "active"}
+          onClick={() => toggleFilter("active")}
+        />
+        <StatCard
+          label="Total Sisa Piutang PO"
+          value={formatRp(String(metrics.outstanding))}
+          subtitle={`${metrics.outstandingCount} pesanan belum lunas`}
+          icon={<Wallet className="h-4 w-4" />}
+          tone="primary"
+          loading={loading}
+          active={kpiFilter === "outstanding"}
+          onClick={() => toggleFilter("outstanding")}
+        />
       </div>
 
       {error ? <ErrorState message={error} onRetry={() => void loadData()} /> : null}
 
-      {/* Gold-Standard @incodiy/cavable CraftTable */}
       <CraftTable<OrderTableRow>
         tableId="tenant-orders-hub"
         tier="enterprise"
         language="id"
-        data={rows}
+        data={filteredRows}
         isLoading={loading}
         searchPlaceholder="Cari nomor pesanan, tipe, atau status..."
-        emptyMessage="Belum ada pesanan. Buat transaksi melalui Web POS atau Storefront publik."
+        emptyMessage="Belum ada pesanan yang cocok dengan filter ini."
         enableExport
         exportFilename="craftelist-orders"
         enableColumnToggle
@@ -245,156 +309,22 @@ export function OrdersHub() {
         defaultSort={{ key: "created_at", direction: "desc" }}
         filterChips={[
           { id: "awaiting", label_id: "Menunggu Verifikasi", label_en: "Awaiting", filterFn: (r) => r.status === "AWAITING_VERIFICATION" },
-          { id: "confirmed", label_id: "Confirmed", label_en: "Confirmed", filterFn: (r) => r.status === "CONFIRMED" },
+          { id: "confirmed", label_id: "Dikonfirmasi", label_en: "Confirmed", filterFn: (r) => r.status === "CONFIRMED" },
           { id: "in_prod", label_id: "Produksi", label_en: "In Production", filterFn: (r) => r.status === "IN_PRODUCTION" },
           { id: "ready", label_id: "Siap Ambil", label_en: "Ready", filterFn: (r) => r.status === "READY" },
           { id: "completed", label_id: "Selesai", label_en: "Completed", filterFn: (r) => r.status === "COMPLETED" },
         ]}
-        columns={[
-          {
-            key: "order_no",
-            label_id: "No. Pesanan",
-            label_en: "Order No",
-            sortable: true,
-            render: (_val, row) => (
-              <Link
-                href={`/orders/${row.id}`}
-                className="font-mono text-xs font-bold text-[var(--primary)] hover:underline"
-              >
-                {row.order_no}
-              </Link>
-            ),
-          },
-          {
-            key: "order_type",
-            label_id: "Tipe",
-            label_en: "Type",
-            sortable: true,
-            filterType: "select",
-            render: (val) => (
-              <span className="rounded-md bg-[var(--surface-elevated)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
-                {String(val)}
-              </span>
-            ),
-          },
-          {
-            key: "status",
-            label_id: "Status",
-            label_en: "Status",
-            sortable: true,
-            filterType: "select",
-            render: (val) => (
-              <CraftStatusPill tone={pillTone(String(val))}>
-                {String(val).replaceAll("_", " ")}
-              </CraftStatusPill>
-            ),
-          },
-          {
-            key: "pickup_date",
-            label_id: "Jadwal Ambil",
-            label_en: "Pickup Date",
-            sortable: true,
-            render: (val) => (
-              <span className="text-xs text-[var(--text-muted)] tabular-nums">
-                {val ? String(val) : "Hari ini"}
-              </span>
-            ),
-          },
-          {
-            key: "total_amount",
-            label_id: "Total",
-            label_en: "Total",
-            sortable: true,
-            align: "right",
-            render: (val) => (
-              <span className="font-mono text-xs font-bold tabular-nums">
-                {formatRp(String(val ?? 0))}
-              </span>
-            ),
-          },
-          {
-            key: "balance_due",
-            label_id: "Sisa Piutang",
-            label_en: "Balance Due",
-            sortable: true,
-            align: "right",
-            render: (val) => {
-              const num = Number(val ?? 0);
-              return (
-                <span className={`font-mono text-xs font-semibold tabular-nums ${num > 0 ? "text-[var(--warning)]" : "text-[var(--text-muted)]"}`}>
-                  {num > 0 ? formatRp(String(num)) : "Lunas"}
-                </span>
-              );
-            },
-          },
-        ]}
+        columns={columns}
         actions={(row) => (
-          <div className="flex flex-wrap items-center justify-end gap-1.5">
-            {row.status === "AWAITING_VERIFICATION" ? (
-              <>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleVerify(row.id, "APPROVE")}
-                  className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  Setujui
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleVerify(row.id, "REJECT")}
-                  className="rounded-lg border border-rose-500/30 px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-500/10 disabled:opacity-50"
-                >
-                  Tolak
-                </button>
-              </>
-            ) : null}
-            {row.status === "CONFIRMED" ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleAdvance(row.id, "IN_PRODUCTION")}
-                className="rounded-lg bg-[var(--primary)] px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
-              >
-                Produksi
-              </button>
-            ) : null}
-            {row.status === "IN_PRODUCTION" ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleAdvance(row.id, "READY")}
-                className="rounded-lg bg-[var(--info)] px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
-              >
-                Siap Ambil
-              </button>
-            ) : null}
-            {row.status === "READY" ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  Number(row.balance_due) > 0
-                    ? setSettleOrder(row)
-                    : void handleAdvance(row.id, "COMPLETED")
-                }
-                className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-              >
-                {Number(row.balance_due) > 0 ? "Lunasi" : "Serahkan"}
-              </button>
-            ) : null}
-            {!["VOIDED", "REFUNDED", "EXPIRED"].includes(row.status) ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setVoidOrder(row)}
-                className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:bg-[var(--surface-elevated)] disabled:opacity-50"
-              >
-                Void
-              </button>
-            ) : null}
-          </div>
+          <OrderRowActions
+            row={row}
+            busy={busy}
+            onNavigate={(id) => router.push(`/orders/${id}`)}
+            onVerify={(id, dec) => void handleVerify(id, dec)}
+            onAdvance={(id, target) => void handleAdvance(id, target)}
+            onSettle={(r) => setSettleOrder(r)}
+            onVoid={(r) => setVoidOrder(r)}
+          />
         )}
       />
 
