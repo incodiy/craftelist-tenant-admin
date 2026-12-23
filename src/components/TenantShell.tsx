@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AppFooter,
   CreditCard,
@@ -203,16 +203,35 @@ export function TenantShell({
     );
   }
 
+  const profileQuery = useQuery({
+    queryKey: ["tenant", "profile", activeTenantId],
+    queryFn: () =>
+      tenantRequest<{ business_name: string }>(
+        "/tenant/profile",
+        { method: "GET" },
+        { token: accessToken, tenantId: activeTenantId },
+      ),
+    enabled: Boolean(accessToken && activeTenantId && pathname !== "/login"),
+    staleTime: 5 * 60_000,
+  });
+
   const crumb = findBreadcrumb(pathname);
+  const businessName = profileQuery.data?.data?.business_name?.trim();
   const displayName = (() => {
+    if (businessName) return businessName;
     if (!userEmail) return "Pengguna Aktif";
     const local = userEmail.split("@")[0] ?? userEmail;
     return local
       .replace(/[._-]+/g, " ")
       .replace(/\b\w/g, (ch) => ch.toUpperCase());
   })();
-  const initials = displayName.slice(0, 2).toUpperCase();
-  const activeTenantLabel = tenants.find((t) => t.id === activeTenantId)?.name;
+  const initials = displayName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0] ?? "")
+    .join("")
+    .toUpperCase();
+  const activeTenantLabel = businessName || tenants.find((t) => t.id === activeTenantId)?.name;
   const footerLabel = activeTenantLabel || displayName;
   const appVersion = process.env.NEXT_PUBLIC_APP_VERSION;
   const isActive = (href: string) =>
