@@ -204,15 +204,27 @@ export function TenantShell({
   }
 
   const crumb = findBreadcrumb(pathname);
-  const initials = (userEmail ?? "CF").slice(0, 2).toUpperCase();
+  const displayName = (() => {
+    if (!userEmail) return "Pengguna Aktif";
+    const local = userEmail.split("@")[0] ?? userEmail;
+    return local
+      .replace(/[._-]+/g, " ")
+      .replace(/\b\w/g, (ch) => ch.toUpperCase());
+  })();
+  const initials = displayName.slice(0, 2).toUpperCase();
   const activeTenantLabel = tenants.find((t) => t.id === activeTenantId)?.name;
+  const footerLabel = activeTenantLabel || displayName;
   const appVersion = process.env.NEXT_PUBLIC_APP_VERSION;
   const isActive = (href: string) =>
     pathname === href || (href !== "/pos" && href !== "/orders" && pathname.startsWith(`${href}/`));
 
   const renderSidebar = (compact: boolean) => (
     <div className="flex h-full flex-col">
-      <div className={`flex items-center pb-4 ${compact ? "justify-center" : "justify-between gap-2"}`}>
+      <div
+        className={`mb-3 flex items-center border-b border-[var(--border)] pb-3.5 ${
+          compact ? "justify-center" : "justify-between gap-2"
+        }`}
+      >
         <Link href="/pos" className="flex items-center gap-2.5" title="Craftelist">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] text-sm font-bold text-[var(--primary-fg)] shadow-sm">
             C
@@ -243,7 +255,7 @@ export function TenantShell({
         </div>
       ) : null}
 
-      <nav className="scroll-fade flex-1 space-y-4 overflow-y-auto pr-1" aria-label="Navigasi Tenant">
+      <nav className="flex-1 space-y-4 overflow-y-auto pr-1 pt-1 pb-2" aria-label="Navigasi Tenant">
         {NAV_GROUPS.map((group) => (
           <div key={group.title}>
             {!compact ? (
@@ -277,33 +289,25 @@ export function TenantShell({
         ))}
       </nav>
 
-      <div className="mt-4 border-t border-[var(--border)] pt-3">
+      <div className="mt-3 border-t border-[var(--border)] pt-3">
         {accessToken ? (
-          <div className="space-y-2">
-            {!compact ? (
-              <div className="flex items-center gap-2.5 rounded-xl bg-[var(--surface-elevated)]/70 p-2">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)]/15 text-[11px] font-bold text-[var(--primary)]">
-                  {initials}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold text-[var(--text)]">
-                    {userEmail ?? "Pengguna Aktif"}
-                  </p>
-                  <p className="text-[10px] font-medium text-[var(--success-fg)]">● Sesi aktif</p>
-                </div>
+          compact ? (
+            <div className="flex justify-center" title={footerLabel}>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)]/15 text-[11px] font-bold text-[var(--primary)]">
+                {initials}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2.5 rounded-xl bg-[var(--surface-elevated)]/70 p-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)]/15 text-[11px] font-bold text-[var(--primary)]">
+                {initials}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-[var(--text)]">{footerLabel}</p>
+                <p className="text-[10px] font-medium text-[var(--success-fg)]">● Sesi aktif</p>
               </div>
-            ) : null}
-            <button
-              type="button"
-              disabled={loggingOut}
-              onClick={() => void handleLogout()}
-              title="Keluar / Logout"
-              className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-bg)]/50 px-2.5 py-1.5 text-xs font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)] disabled:opacity-50"
-            >
-              <NavIcon d="M17 16l4-4m0 0-4-4m4 4H7m6 4v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1" />
-              {!compact ? <span>{loggingOut ? "Keluar..." : "Logout"}</span> : null}
-            </button>
-          </div>
+            </div>
+          )
         ) : (
           <Link
             href="/login"
@@ -390,6 +394,7 @@ export function TenantShell({
               <UserMenu
                 initials={initials}
                 email={userEmail ?? "Pengguna Aktif"}
+                displayName={displayName}
                 roleLabel="TENANT"
                 tenantLabel={activeTenantLabel}
                 themePreference={themePref}
