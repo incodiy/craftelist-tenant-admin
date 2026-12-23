@@ -382,10 +382,22 @@ export function TenantShell({
             >
               <NavIcon d="M4 6h16M4 12h10M4 18h16" />
             </button>
-            <div className="flex min-w-0 items-center gap-2 text-xs">
-              <span className="hidden text-[var(--text-muted)] sm:inline">{crumb.group}</span>
-              <span className="hidden text-[var(--text-muted)]/60 sm:inline">/</span>
-              <span className="truncate text-sm font-semibold text-[var(--text)]">{crumb.label}</span>
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 px-2.5 py-1.5 text-xs">
+                <span className="hidden truncate font-medium text-[var(--text-muted)] sm:inline">
+                  {crumb.group}
+                </span>
+                <span className="hidden text-[var(--text-muted)]/60 sm:inline" aria-hidden="true">
+                  ›
+                </span>
+                <span className="truncate font-bold text-[var(--text)]">{crumb.label}</span>
+              </div>
+              {businessName ? (
+                <span className="hidden items-center gap-1.5 rounded-full border border-[var(--primary)]/25 bg-[var(--primary)]/8 px-2.5 py-1 text-[11px] font-semibold text-[var(--primary)] lg:inline-flex">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" aria-hidden="true" />
+                  {businessName}
+                </span>
+              ) : null}
             </div>
           </div>
 

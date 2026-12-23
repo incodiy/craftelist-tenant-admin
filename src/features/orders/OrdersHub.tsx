@@ -5,15 +5,10 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CraftTable } from "@craftelist/ui";
 import {
-  Clock,
   EmptyState,
   ErrorState,
-  Flame,
-  ReceiptText,
   RotateCcw,
-  StatCard,
   SurfaceCard,
-  Wallet,
 } from "@craftelist/ui/primitives";
 import { tenantRequest } from "@/lib/api-client";
 import {
@@ -30,18 +25,16 @@ import { useTenantContextStore } from "@/stores/tenant-context";
 import { OrderVoidModal, SettleBalanceModal } from "./OrderActionsModals";
 import {
   buildOrderColumns,
-  formatRp,
   OrderRowActions,
   TERMINAL_ORDER_STATUSES,
   type OrderTableRow,
 } from "./orderColumns";
+import { OrderSummaryStrip, type KpiFilter } from "./OrderSummaryStrip";
 
 interface PaymentMethodOption {
   id: string;
   name: string;
 }
-
-type KpiFilter = "all" | "awaiting" | "active" | "outstanding";
 
 export function OrdersHub() {
   const router = useRouter();
@@ -160,26 +153,6 @@ export function OrdersHub() {
 
   const columns = useMemo(() => buildOrderColumns(), []);
 
-  const metrics = useMemo(() => {
-    const awaiting = orders.filter(
-      (o) => o.status === "AWAITING_VERIFICATION" || o.status === "PENDING_PAYMENT",
-    ).length;
-    const active = orders.filter(
-      (o) => o.status === "CONFIRMED" || o.status === "IN_PRODUCTION" || o.status === "READY",
-    ).length;
-    const outstandingOrders = orders.filter(
-      (o) => !TERMINAL_ORDER_STATUSES.includes(o.status) && Number(o.balance_due ?? 0) > 0,
-    );
-    const outstanding = outstandingOrders.reduce((acc, o) => acc + Number(o.balance_due ?? 0), 0);
-    return {
-      total: orders.length,
-      awaiting,
-      active,
-      outstanding,
-      outstandingCount: outstandingOrders.length,
-    };
-  }, [orders]);
-
   const filteredRows = useMemo(() => {
     const list =
       kpiFilter === "awaiting"
@@ -191,9 +164,6 @@ export function OrdersHub() {
             : orders;
     return list as OrderTableRow[];
   }, [orders, kpiFilter]);
-
-  const toggleFilter = (next: KpiFilter) =>
-    setKpiFilter((prev) => (prev === next ? "all" : next));
 
   if (!token || !tenantId) {
     return (
@@ -247,48 +217,12 @@ export function OrdersHub() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Total Pesanan"
-          value={metrics.total}
-          subtitle="Klik untuk tampilkan semua"
-          icon={<ReceiptText className="h-4 w-4" />}
-          tone="neutral"
-          loading={loading}
-          active={kpiFilter === "all"}
-          onClick={() => setKpiFilter("all")}
-        />
-        <StatCard
-          label="Menunggu Pembayaran / Bukti"
-          value={metrics.awaiting}
-          subtitle={metrics.awaiting > 0 ? "Perlu tindak lanjut kasir" : "Tidak ada antrean"}
-          icon={<Clock className="h-4 w-4" />}
-          tone="warning"
-          loading={loading}
-          active={kpiFilter === "awaiting"}
-          onClick={() => toggleFilter("awaiting")}
-        />
-        <StatCard
-          label="Sedang Diproses / Siap"
-          value={metrics.active}
-          subtitle="Confirmed, produksi & siap ambil"
-          icon={<Flame className="h-4 w-4" />}
-          tone="info"
-          loading={loading}
-          active={kpiFilter === "active"}
-          onClick={() => toggleFilter("active")}
-        />
-        <StatCard
-          label="Total Sisa Piutang PO"
-          value={formatRp(String(metrics.outstanding))}
-          subtitle={`${metrics.outstandingCount} pesanan belum lunas`}
-          icon={<Wallet className="h-4 w-4" />}
-          tone="primary"
-          loading={loading}
-          active={kpiFilter === "outstanding"}
-          onClick={() => toggleFilter("outstanding")}
-        />
-      </div>
+      <OrderSummaryStrip
+        orders={orders}
+        loading={loading}
+        activeFilter={kpiFilter}
+        onSelectFilter={setKpiFilter}
+      />
 
       {error ? <ErrorState message={error} onRetry={() => void loadData()} /> : null}
 
