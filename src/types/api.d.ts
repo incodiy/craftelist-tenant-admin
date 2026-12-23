@@ -2988,6 +2988,7 @@ export interface components {
             outlet_id: string;
             /** Format: uuid */
             cashier_user_id: string;
+            device_id?: string | null;
             /** Format: date-time */
             opened_at: string;
             opening_cash: components["schemas"]["DecimalString"];
@@ -3069,6 +3070,7 @@ export interface components {
             id: string;
             quota_reserved: number;
             quota_confirmed: number;
+            quota_available: number;
         };
         PoQuotaEnvelope: {
             /** @constant */
@@ -3082,6 +3084,30 @@ export interface components {
             message: string;
             data: components["schemas"]["PoQuotaDto"][];
             meta: components["schemas"]["PaginatedMeta"];
+        };
+        OrderItemModifierDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            product_modifier_id: string;
+            modifier_name: string;
+            price_delta: components["schemas"]["DecimalString"];
+            /** Format: date-time */
+            stock_deducted_at?: string | null;
+        };
+        OrderItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            product_variant_id: string;
+            sku_snapshot: string;
+            name_snapshot: string;
+            qty: components["schemas"]["DecimalString"];
+            po_quota_weight_snapshot: number;
+            unit_price_snapshot: components["schemas"]["DecimalString"];
+            line_total: components["schemas"]["DecimalString"];
+            notes?: string | null;
+            modifiers: components["schemas"]["OrderItemModifierDto"][];
         };
         OrderItemInput: {
             /** Format: uuid */
@@ -3099,6 +3125,8 @@ export interface components {
             cashier_shift_id?: string;
             /** Format: uuid */
             customer_id?: string;
+            /** Format: uuid */
+            delivery_zone_id?: string;
             /** @enum {string} */
             channel: "WEB_POS" | "DESKTOP_POS" | "MOBILE_POS" | "STOREFRONT_WEB" | "CUSTOMER_APP";
             /** @enum {string} */
@@ -3107,6 +3135,8 @@ export interface components {
             fulfillment_type: "PICKUP" | "DELIVERY";
             /** Format: date */
             pickup_date?: string;
+            delivery_address?: string;
+            notes?: string;
             items: components["schemas"]["OrderItemInput"][];
         };
         OrderDto: {
@@ -3115,23 +3145,42 @@ export interface components {
             order_no: string;
             /** Format: uuid */
             outlet_id: string;
+            /** Format: uuid */
+            cashier_shift_id?: string | null;
             /** @enum {string} */
             channel: "WEB_POS" | "DESKTOP_POS" | "MOBILE_POS" | "STOREFRONT_WEB" | "CUSTOMER_APP";
             /** @enum {string} */
             order_type: "WALK_IN" | "PRE_ORDER";
             /** @enum {string} */
+            fulfillment_type: "PICKUP" | "DELIVERY";
+            /** @enum {string} */
             status: "PENDING_PAYMENT" | "AWAITING_VERIFICATION" | "CONFIRMED" | "IN_PRODUCTION" | "READY" | "COMPLETED" | "EXPIRED" | "VOIDED" | "REFUNDED";
             /** Format: date */
-            pickup_date?: string;
+            pickup_date?: string | null;
+            /** Format: date-time */
+            reservation_expires_at?: string | null;
+            subtotal_amount: components["schemas"]["DecimalString"];
+            tax_amount: components["schemas"]["DecimalString"];
+            service_charge_amount: components["schemas"]["DecimalString"];
+            delivery_fee_amount: components["schemas"]["DecimalString"];
             total_amount: components["schemas"]["DecimalString"];
             paid_amount: components["schemas"]["DecimalString"];
+            balance_due: components["schemas"]["DecimalString"];
             deposit_liability_amount: components["schemas"]["DecimalString"];
             total_direct_cogs_snapshot: components["schemas"]["DecimalString"];
-            /** @enum {string} */
-            void_reason_kind?: "INPUT_ERROR_UNHANDLED" | "DAMAGED_FOOD_RETURN" | "CUSTOMER_CANCEL_PO";
+            customer_name?: string | null;
+            customer_phone?: string | null;
+            delivery_address?: string | null;
+            /** @enum {string|null} */
+            void_reason_kind?: "INPUT_ERROR_UNHANDLED" | "DAMAGED_FOOD_RETURN" | "CUSTOMER_CANCEL_PO" | null;
             offline_stock_conflict: boolean;
+            notes?: string | null;
             /** Format: date-time */
-            completed_at?: string;
+            completed_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            items?: components["schemas"]["OrderItemDto"][];
+            payments?: components["schemas"]["OrderPaymentDto"][];
         };
         OrderEnvelope: {
             /** @constant */
@@ -6268,6 +6317,9 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                outlet_id?: string;
+                date_from?: string;
+                date_to?: string;
             };
             header?: never;
             path?: never;
@@ -6315,8 +6367,10 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                outlet_id?: string;
                 status?: string;
                 order_type?: "WALK_IN" | "PRE_ORDER";
+                pickup_date?: string;
             };
             header?: never;
             path?: never;

@@ -1,9 +1,9 @@
 "use client";
 
-import { Clock, Flame, ReceiptText, StatCard, Wallet } from "@craftelist/ui/primitives";
+import { Clock, Flame, formatIdr, ReceiptText, StatCard, Wallet } from "@craftelist/ui/primitives";
 import { useMemo } from "react";
 import type { OrderRecord } from "@/lib/f5-api";
-import { formatRp, TERMINAL_ORDER_STATUSES } from "./orderColumns";
+import { TERMINAL_ORDER_STATUSES } from "./orderColumns";
 
 export type KpiFilter = "all" | "awaiting" | "active" | "outstanding";
 
@@ -132,13 +132,13 @@ export function OrderSummaryStrip({
         />
         <StatCard
           label="Total Sisa Piutang PO"
-          value={formatRp(String(stats.outstanding))}
+          value={formatIdr(String(stats.outstanding))}
           subtitle={`${stats.outstandingCount} pesanan belum lunas`}
           icon={<Wallet className="h-4 w-4" />}
           tone="primary"
           loading={loading}
           progress={stats.paidPct}
-          progressLabel={`Terbayar ${stats.paidPct}% · ${formatRp(String(stats.totalPaid))} masuk`}
+          progressLabel={`Terbayar ${stats.paidPct}% · ${formatIdr(String(stats.totalPaid))} masuk`}
           active={activeFilter === "outstanding"}
           onClick={() => toggle("outstanding")}
         />

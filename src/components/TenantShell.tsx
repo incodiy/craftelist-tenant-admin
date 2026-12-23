@@ -138,6 +138,8 @@ export function TenantShell({
   const refreshToken = useTenantContextStore((s) => s.refreshToken);
   const userEmail = useTenantContextStore((s) => s.userEmail);
   const activeTenantId = useTenantContextStore((s) => s.activeTenantId);
+  const activeRole = useTenantContextStore((s) => s.activeRole);
+  const setActiveRole = useTenantContextStore((s) => s.setActiveRole);
   const switchTenant = useTenantContextStore((s) => s.switchTenant);
   const hydrate = useTenantContextStore((s) => s.hydrate);
   const reset = useTenantContextStore((s) => s.reset);
@@ -155,7 +157,7 @@ export function TenantShell({
     const ping = async () => {
       try {
         const base = readApiBaseUrl().replace(/\/api\/v1\/?$/, "");
-        const res = await fetch(`${base}/health`, { method: "GET" });
+        const res = await fetch(`${base}/health/live`, { method: "GET" });
         if (active) setApiStatus(res.ok ? "online" : "offline");
       } catch {
         if (active) setApiStatus("offline");
@@ -214,6 +216,24 @@ export function TenantShell({
     enabled: Boolean(accessToken && activeTenantId && pathname !== "/login"),
     staleTime: 5 * 60_000,
   });
+
+  const meQuery = useQuery({
+    queryKey: ["auth", "me", activeTenantId],
+    queryFn: () =>
+      tenantRequest<{
+        memberships?: Array<{ tenant_id: string; role: string }>;
+      }>("/auth/me", { method: "GET" }, { token: accessToken, tenantId: activeTenantId }),
+    enabled: Boolean(accessToken && activeTenantId && pathname !== "/login"),
+    staleTime: 5 * 60_000,
+  });
+
+  useEffect(() => {
+    const memberships = meQuery.data?.data?.memberships ?? [];
+    const matched = memberships.find((m) => m.tenant_id === activeTenantId);
+    if (matched?.role && matched.role !== activeRole) {
+      setActiveRole(matched.role);
+    }
+  }, [meQuery.data, activeTenantId, activeRole, setActiveRole]);
 
   const crumb = findBreadcrumb(pathname);
   const businessName = profileQuery.data?.data?.business_name?.trim();
@@ -426,7 +446,7 @@ export function TenantShell({
                 initials={initials}
                 email={userEmail ?? "Pengguna Aktif"}
                 displayName={displayName}
-                roleLabel="TENANT"
+                roleLabel={activeRole ?? "TENANT"}
                 tenantLabel={activeTenantLabel}
                 themePreference={themePref}
                 onThemeChange={(pref) => setThemePref(pref)}

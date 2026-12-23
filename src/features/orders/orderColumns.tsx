@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   Check,
   Flame,
+  formatIdr,
   PackageCheck,
   RowActions,
   ShieldAlert,
@@ -29,8 +30,15 @@ export const ORDER_STATUS_META: Record<string, { label: string; tone: StatusTone
   EXPIRED: { label: "Kedaluwarsa", tone: "neutral" },
 };
 
-export function formatRp(val?: string | null): string {
-  return `Rp ${Math.round(Number(val ?? 0)).toLocaleString("id-ID")}`;
+export const formatRp = formatIdr;
+
+export function getOrderRoleFlags(role: string | null) {
+  const r = (role ?? "").toUpperCase();
+  const isOwnerOrAdmin = !r || r === "OWNER" || r === "ADMIN_OUTLET";
+  const canVerifyOrSettle = isOwnerOrAdmin || r === "CASHIER";
+  const canAdvanceKitchen = isOwnerOrAdmin || r === "KITCHEN_WAREHOUSE" || r === "CASHIER";
+  const canVoidOrRefund = isOwnerOrAdmin;
+  return { isOwnerOrAdmin, canVerifyOrSettle, canAdvanceKitchen, canVoidOrRefund };
 }
 
 export function buildOrderColumns() {
@@ -41,12 +49,17 @@ export function buildOrderColumns() {
       label_en: "Order No",
       sortable: true,
       render: (_val: unknown, row: OrderTableRow) => (
-        <Link
-          href={`/orders/${row.id}`}
-          className="font-mono text-xs font-bold text-[var(--primary)] hover:underline"
-        >
-          {row.order_no}
-        </Link>
+        <div className="space-y-0.5">
+          <Link
+            href={`/orders/${row.id}`}
+            className="font-mono text-xs font-bold text-[var(--primary)] hover:underline"
+          >
+            {row.order_no}
+          </Link>
+          {row.customer_name ? (
+            <p className="text-[11px] text-[var(--text-muted)]">{String(row.customer_name)}</p>
+          ) : null}
+        </div>
       ),
     },
     {
@@ -95,7 +108,7 @@ export function buildOrderColumns() {
       align: "right" as const,
       render: (val: unknown) => (
         <span className="font-mono text-xs font-bold text-[var(--text)] tabular-nums">
-          {formatRp(String(val ?? 0))}
+          {formatIdr(String(val ?? "0"))}
         </span>
       ),
     },
@@ -106,14 +119,15 @@ export function buildOrderColumns() {
       sortable: true,
       align: "right" as const,
       render: (val: unknown) => {
-        const num = Number(val ?? 0);
+        const raw = String(val ?? "0");
+        const num = Number(raw);
         return (
           <span
             className={`font-mono text-xs font-semibold tabular-nums ${
               num > 0 ? "text-[var(--warning-fg)]" : "text-[var(--text-muted)]"
             }`}
           >
-            {num > 0 ? formatRp(String(num)) : "Lunas"}
+            {num > 0 ? formatIdr(raw) : "Lunas"}
           </span>
         );
       },
@@ -124,7 +138,9 @@ export function buildOrderColumns() {
 export function OrderRowActions({
   row,
   busy,
+  activeRole,
   onNavigate,
+  onViewProof,
   onVerify,
   onAdvance,
   onSettle,
@@ -132,15 +148,20 @@ export function OrderRowActions({
 }: {
   row: OrderTableRow;
   busy: boolean;
+  activeRole: string | null;
   onNavigate: (id: string) => void;
+  onViewProof: (order: OrderRecord) => void;
   onVerify: (id: string, decision: "APPROVE" | "REJECT") => void;
   onAdvance: (id: string, target: "IN_PRODUCTION" | "READY" | "COMPLETED") => void;
   onSettle: (row: OrderRecord) => void;
   onVoid: (row: OrderRecord) => void;
 }) {
   const isTerminal = TERMINAL_ORDER_STATUSES.includes(row.status);
+  const { canVerifyOrSettle, canAdvanceKitchen, canVoidOrRefund } = getOrderRoleFlags(activeRole);
+  const balancePositive = Number(row.balance_due ?? 0) > 0;
+
   const primaryBtn =
-    row.status === "AWAITING_VERIFICATION" ? (
+    row.status === "AWAITING_VERIFICATION" && canVerifyOrSettle ? (
       <button
         type="button"
         disabled={busy}
@@ -150,7 +171,7 @@ export function OrderRowActions({
         <Check className="h-3.5 w-3.5" aria-hidden="true" />
         Setujui
       </button>
-    ) : row.status === "CONFIRMED" ? (
+    ) : row.status === "CONFIRMED" && canAdvanceKitchen ? (
       <button
         type="button"
         disabled={busy}
@@ -160,7 +181,7 @@ export function OrderRowActions({
         <Flame className="h-3.5 w-3.5" aria-hidden="true" />
         Produksi
       </button>
-    ) : row.status === "IN_PRODUCTION" ? (
+    ) : row.status === "IN_PRODUCTION" && canAdvanceKitchen ? (
       <button
         type="button"
         disabled={busy}
@@ -170,23 +191,27 @@ export function OrderRowActions({
         <PackageCheck className="h-3.5 w-3.5" aria-hidden="true" />
         Siap
       </button>
-    ) : row.status === "READY" ? (
+    ) : row.status === "READY" && canVerifyOrSettle ? (
       <button
         type="button"
         disabled={busy}
-        onClick={() =>
-          Number(row.balance_due) > 0 ? onSettle(row) : onAdvance(row.id, "COMPLETED")
-        }
+        onClick={() => (balancePositive ? onSettle(row) : onAdvance(row.id, "COMPLETED"))}
         className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--success)] px-2.5 text-[11px] font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
       >
         <Check className="h-3.5 w-3.5" aria-hidden="true" />
-        {Number(row.balance_due) > 0 ? "Lunasi" : "Serahkan"}
+        {balancePositive ? "Lunasi" : "Serahkan"}
       </button>
     ) : undefined;
 
   const overflow = [
-    ...(row.status === "AWAITING_VERIFICATION"
+    ...(row.status === "AWAITING_VERIFICATION" && canVerifyOrSettle
       ? [
+          {
+            id: "view-proof",
+            label: "Lihat Bukti Bayar",
+            disabled: busy,
+            onSelect: () => onViewProof(row),
+          },
           {
             id: "reject",
             label: "Tolak Bukti Transfer",
@@ -197,7 +222,7 @@ export function OrderRowActions({
           },
         ]
       : []),
-    ...(!isTerminal
+    ...(!isTerminal && canVoidOrRefund
       ? [
           {
             id: "void",
@@ -217,7 +242,7 @@ export function OrderRowActions({
       onView={() => onNavigate(row.id)}
       viewLabel="Lihat detail pesanan"
       onEdit={() => onNavigate(row.id)}
-      editLabel="Edit & kelola pesanan"
+      editLabel="Kelola pesanan"
       editDisabled={isTerminal}
       editDisabledReason="Pesanan sudah dibatalkan/refund/kedaluwarsa"
       overflowItems={overflow}

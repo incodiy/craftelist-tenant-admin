@@ -8,15 +8,18 @@ export interface TenantContextState {
   userEmail: string | null;
   activeTenantId: string | null;
   activeOutletId: string | null;
+  activeRole: string | null;
   setSession: (payload: {
     accessToken: string;
     refreshToken?: string | null;
     userEmail: string;
     tenantId: string;
+    role?: string | null;
   }) => void;
   updateTokens: (payload: { accessToken: string; refreshToken?: string | null }) => void;
   switchTenant: (tenantId: string, onResetCache?: () => void) => void;
   setActiveOutlet: (outletId: string | null) => void;
+  setActiveRole: (role: string | null) => void;
   hydrate: () => void;
   reset: (onResetCache?: () => void) => void;
 }
@@ -27,6 +30,7 @@ function persistSession(next: {
   userEmail: string | null;
   activeTenantId: string | null;
   activeOutletId: string | null;
+  activeRole: string | null;
 }) {
   if (typeof window === "undefined") return;
   try {
@@ -42,13 +46,15 @@ export const useTenantContextStore = create<TenantContextState>((set, get) => ({
   userEmail: null,
   activeTenantId: null,
   activeOutletId: null,
-  setSession: ({ accessToken, refreshToken = null, userEmail, tenantId }) => {
+  activeRole: null,
+  setSession: ({ accessToken, refreshToken = null, userEmail, tenantId, role = null }) => {
     const next = {
       accessToken,
       refreshToken,
       userEmail,
       activeTenantId: tenantId,
       activeOutletId: null,
+      activeRole: role,
     };
     persistSession(next);
     set(next);
@@ -61,6 +67,7 @@ export const useTenantContextStore = create<TenantContextState>((set, get) => ({
       userEmail: cur.userEmail,
       activeTenantId: cur.activeTenantId,
       activeOutletId: cur.activeOutletId,
+      activeRole: cur.activeRole,
     };
     persistSession(next);
     set({ accessToken: next.accessToken, refreshToken: next.refreshToken });
@@ -72,21 +79,37 @@ export const useTenantContextStore = create<TenantContextState>((set, get) => ({
       userEmail: get().userEmail,
       activeTenantId: tenantId,
       activeOutletId: null,
+      activeRole: null,
     };
     persistSession(next);
     set(next);
     onResetCache?.();
   },
   setActiveOutlet: (outletId) => {
+    const cur = get();
     const next = {
-      accessToken: get().accessToken,
-      refreshToken: get().refreshToken,
-      userEmail: get().userEmail,
-      activeTenantId: get().activeTenantId,
+      accessToken: cur.accessToken,
+      refreshToken: cur.refreshToken,
+      userEmail: cur.userEmail,
+      activeTenantId: cur.activeTenantId,
       activeOutletId: outletId,
+      activeRole: cur.activeRole,
     };
     persistSession(next);
     set({ activeOutletId: outletId });
+  },
+  setActiveRole: (role) => {
+    const cur = get();
+    const next = {
+      accessToken: cur.accessToken,
+      refreshToken: cur.refreshToken,
+      userEmail: cur.userEmail,
+      activeTenantId: cur.activeTenantId,
+      activeOutletId: cur.activeOutletId,
+      activeRole: role,
+    };
+    persistSession(next);
+    set({ activeRole: role });
   },
   hydrate: () => {
     if (typeof window === "undefined") return;
@@ -100,6 +123,7 @@ export const useTenantContextStore = create<TenantContextState>((set, get) => ({
         userEmail: parsed.userEmail ?? null,
         activeTenantId: parsed.activeTenantId ?? null,
         activeOutletId: parsed.activeOutletId ?? null,
+        activeRole: parsed.activeRole ?? null,
       });
     } catch {
       // Ignore invalid JSON.
@@ -119,6 +143,7 @@ export const useTenantContextStore = create<TenantContextState>((set, get) => ({
       userEmail: null,
       activeTenantId: null,
       activeOutletId: null,
+      activeRole: null,
     });
     onResetCache?.();
   },
