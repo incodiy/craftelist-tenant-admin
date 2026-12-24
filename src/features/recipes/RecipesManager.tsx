@@ -3,12 +3,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { CraftTable } from "@craftelist/ui/table";
 import {
   ActionButton,
+  CraftSelect,
   EmptyState,
   ErrorState,
-  MoneyText,
-  SkeletonBlock,
+  StatCard,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
@@ -17,9 +18,12 @@ import {
   createRecipe,
   listInventoryItems,
   listRecipes,
+  type RecipeDto,
   type RecipeIngredientInput,
 } from "@/lib/f3-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
+
+type RecipeRow = RecipeDto & Record<string, unknown>;
 
 export function RecipesManager() {
   const qc = useQueryClient();
@@ -63,7 +67,7 @@ export function RecipesManager() {
       }),
     onSuccess: () => {
       setName("");
-      setMsg("Resep BOM berhasil disimpan.");
+      setMsg("Resep berhasil disimpan.");
       void qc.invalidateQueries({ queryKey: ["tenant", "recipes"] });
     },
     onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal membuat resep."),
@@ -78,18 +82,19 @@ export function RecipesManager() {
     onSuccess: () => {
       setCloneSourceId(null);
       setCloneName("");
-      setMsg("Resep berhasil dikloning.");
+      setMsg("Resep berhasil diduplikasi.");
       void qc.invalidateQueries({ queryKey: ["tenant", "recipes"] });
     },
-    onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal mengkloning resep."),
+    onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal menduplikasi resep."),
   });
 
   if (!accessToken || !activeTenantId) {
     return (
-      <SurfaceCard>
-        <p className="text-sm">
-          Silakan <Link href="/login" className="font-semibold text-[var(--primary)] underline">masuk terlebih dahulu</Link> untuk mengelola resep BOM.
-        </p>
+      <SurfaceCard className="mx-auto max-w-lg p-6">
+        <EmptyState title="Sesi tenant belum aktif" description="Masuk terlebih dahulu untuk mengelola resep & BOM." />
+        <Link href="/login" className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)]">
+          Masuk ke Craftelist →
+        </Link>
       </SurfaceCard>
     );
   }
@@ -99,40 +104,77 @@ export function RecipesManager() {
   }
 
   const allItems = itemsQuery.data?.data ?? [];
+  const itemOptions = allItems.map((it) => ({
+    value: it.id,
+    label: `${it.sku_code} — ${it.name}`,
+  }));
+  const recipes = recipesQuery.data?.data ?? [];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold">Resep & BOM (1-Level Sub-Recipe)</h1>
-        <p className="text-sm text-[var(--text-muted)]">
-          Susun resep produksi, sub-recipe 1 level, dan kloning resep untuk varian baru secara aman.
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">Resep &amp; BOM</h1>
+        <p className="mt-1 text-sm text-[var(--text-muted)]">
+          Susun komposisi resep, sub-resep, dan duplikasi resep untuk varian baru secara aman.
         </p>
       </div>
 
-      <SurfaceCard>
-        <h2 className="text-base font-semibold">Buat Resep Baru</h2>
-        <form onSubmit={(e: FormEvent) => { e.preventDefault(); setMsg(null); createMut.mutate(); }} className="mt-3 space-y-3">
-          <div className="grid gap-3 md:grid-cols-4">
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama resep" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-            <select value={outputId || allItems[0]?.id || ""} onChange={(e) => setOutputId(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-              {allItems.map((it) => <option key={it.id} value={it.id}>{it.sku_code} — {it.name} ({it.item_type})</option>)}
-            </select>
-            <input value={mult} onChange={(e) => setMult(e.target.value)} placeholder="Multiplier (mis. 4)" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-            <input value={yieldQty} onChange={(e) => setYieldQty(e.target.value)} placeholder="Yield (mis. 5)" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-          </div>
-          {ings.map((ing, idx) => (
-            <div key={idx} className="flex flex-wrap items-center gap-2">
-              <select value={ing.inventory_item_id} onChange={(e) => updateIng(idx, { inventory_item_id: e.target.value })} required className="min-w-52 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs">
-                <option value="">Pilih bahan / sub-recipe...</option>
-                {allItems.map((it) => <option key={it.id} value={it.id}>{it.sku_code} — {it.name} ({it.item_type})</option>)}
-              </select>
-              <input value={ing.qty_per_base_recipe} onChange={(e) => updateIng(idx, { qty_per_base_recipe: e.target.value })} placeholder="Qty" required className="w-24 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs" />
-              <label className="flex items-center gap-1 text-xs">
-                <input type="checkbox" checked={ing.is_packaging} onChange={(e) => updateIng(idx, { is_packaging: e.target.checked, scales_with_yield: !e.target.checked })} />
-                Kemasan
-              </label>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <StatCard label="Total Resep Aktif" value={recipes.length} tone="neutral" loading={recipesQuery.isLoading} />
+        <StatCard
+          label="Resep dengan Sub-Resep"
+          value={recipes.filter((r) => r.ingredients.some((i) => i.item_type === "SUB_RECIPE")).length}
+          tone="warning"
+          loading={recipesQuery.isLoading}
+        />
+        <StatCard label="Bahan Tersedia" value={allItems.length} tone="info" loading={itemsQuery.isLoading} />
+      </div>
+
+      <SurfaceCard className="space-y-3">
+        <h2 className="text-base font-bold text-[var(--text)]">Buat Resep Baru</h2>
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            setMsg(null);
+            createMut.mutate();
+          }}
+          className="space-y-3"
+        >
+          <div className="grid gap-3 md:grid-cols-4 md:items-end">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[var(--text)]">Nama Resep</label>
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Contoh: Brownies Klasik" required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
             </div>
-          ))}
+            <CraftSelect id="recipe-output" label="Item Output" value={outputId || allItems[0]?.id || ""} onChange={setOutputId} options={itemOptions} />
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[var(--text)]">Skala (x)</label>
+              <input value={mult} onChange={(e) => setMult(e.target.value)} required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[var(--text)]">Hasil (Yield)</label>
+              <input value={yieldQty} onChange={(e) => setYieldQty(e.target.value)} required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {ings.map((ing, idx) => (
+              <div key={idx} className="flex flex-wrap items-center gap-2">
+                <CraftSelect
+                  value={ing.inventory_item_id}
+                  onChange={(v) => updateIng(idx, { inventory_item_id: v })}
+                  placeholder="Pilih bahan / sub-resep..."
+                  className="min-w-60 flex-1"
+                  options={itemOptions}
+                />
+                <input value={ing.qty_per_base_recipe} onChange={(e) => updateIng(idx, { qty_per_base_recipe: e.target.value })} placeholder="Qty" required className="min-h-10 w-24 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+                <label className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 px-3 text-xs font-medium">
+                  <input type="checkbox" checked={ing.is_packaging} onChange={(e) => updateIng(idx, { is_packaging: e.target.checked, scales_with_yield: !e.target.checked })} className="accent-[var(--primary)]" />
+                  Kemasan
+                </label>
+              </div>
+            ))}
+          </div>
+
           <div className="flex flex-wrap gap-2">
             <ActionButton type="button" variant="secondary" onClick={() => setIngs((p) => [...p, { inventory_item_id: "", qty_per_base_recipe: "1", scales_with_yield: true, is_packaging: false }])}>
               + Tambah Bahan
@@ -140,64 +182,97 @@ export function RecipesManager() {
             <ActionButton type="submit" disabled={createMut.isPending}>Simpan Resep</ActionButton>
           </div>
         </form>
-        {msg ? <p className="mt-3 text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
+        {msg ? <p className="text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
       </SurfaceCard>
 
       {cloneSourceId ? (
-        <SurfaceCard>
-          <h3 className="text-sm font-semibold">Clone Resep</h3>
-          <form onSubmit={(e: FormEvent) => { e.preventDefault(); cloneMut.mutate(); }} className="mt-3 flex flex-wrap gap-2">
-            <input value={cloneName} onChange={(e) => setCloneName(e.target.value)} placeholder="Nama resep hasil clone" required className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-            <select value={cloneTarget || allItems[0]?.id || ""} onChange={(e) => setCloneTarget(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-              {allItems.map((it) => <option key={it.id} value={it.id}>{it.sku_code} — {it.name}</option>)}
-            </select>
-            <ActionButton type="submit" disabled={cloneMut.isPending}>Konfirmasi Clone</ActionButton>
-            <ActionButton type="button" variant="secondary" onClick={() => setCloneSourceId(null)}>Batal</ActionButton>
+        <SurfaceCard className="space-y-3 border-[var(--primary)]/35">
+          <h3 className="text-sm font-bold">Duplikasi Resep</h3>
+          <form onSubmit={(e: FormEvent) => { e.preventDefault(); cloneMut.mutate(); }} className="flex flex-wrap items-end gap-2">
+            <input value={cloneName} onChange={(e) => setCloneName(e.target.value)} placeholder="Nama resep baru" required className="min-h-10 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+            <CraftSelect value={cloneTarget || allItems[0]?.id || ""} onChange={setCloneTarget} className="w-60" options={itemOptions} />
+            <ActionButton type="submit" disabled={cloneMut.isPending} className="min-h-10">Duplikasi</ActionButton>
+            <ActionButton type="button" variant="secondary" onClick={() => setCloneSourceId(null)} className="min-h-10">Batal</ActionButton>
           </form>
         </SurfaceCard>
       ) : null}
 
-      {recipesQuery.isLoading ? <SkeletonBlock className="h-32 w-full" /> : null}
       {recipesQuery.isError ? <ErrorState message={recipesQuery.error.message} onRetry={() => void recipesQuery.refetch()} /> : null}
-      {!recipesQuery.isLoading && !recipesQuery.isError && (recipesQuery.data?.data.length ?? 0) === 0 ? (
-        <EmptyState title="Belum ada resep" description="Buat resep baru atau gunakan Wizard Produk + Resep di halaman Katalog." />
-      ) : null}
-      <div className="grid gap-4 md:grid-cols-2">
-        {(recipesQuery.data?.data ?? []).map((r) => (
-          <SurfaceCard key={r.id}>
-            <div className="flex items-start justify-between gap-2">
+
+      <CraftTable<RecipeRow>
+        tableId="tenant-recipes-table"
+        tier="enterprise"
+        language="id"
+        data={recipes as RecipeRow[]}
+        isLoading={recipesQuery.isLoading}
+        searchPlaceholder="Cari nama resep..."
+        emptyMessage="Belum ada resep. Buat resep baru melalui formulir di atas."
+        enableExport
+        exportFilename="craftelist-recipes"
+        enableColumnToggle
+        onRefresh={() => void recipesQuery.refetch()}
+        columns={[
+          {
+            key: "name",
+            label_id: "Nama Resep",
+            label_en: "Recipe Name",
+            sortable: true,
+            render: (_v, row) => (
               <div>
-                <h3 className="font-semibold">{r.name}</h3>
-                <p className="text-xs text-[var(--text-muted)]">v{r.version} · {r.base_recipe_multiplier}x → Yield {r.expected_yield_qty}</p>
+                <p className="text-xs font-bold text-[var(--text)]">{row.name}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">Versi {row.version} · {row.ingredients.length} komponen bahan</p>
               </div>
-              <div className="flex gap-2">
-                <ActionButton variant="secondary" onClick={() => { setCloneSourceId(r.id); setCloneName(`${r.name} (Clone)`); }}>
-                  Clone
-                </ActionButton>
-                <Link href={`/hpp-simulator?recipeId=${r.id}`} className="rounded-xl bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-white">
-                  Simulasi HPP
-                </Link>
+            ),
+          },
+          {
+            key: "base_recipe_multiplier",
+            label_id: "Skala / Hasil",
+            label_en: "Scale / Yield",
+            render: (_v, row) => (
+              <span className="font-mono text-xs tabular-nums">
+                {row.base_recipe_multiplier}x → {row.expected_yield_qty}
+              </span>
+            ),
+          },
+          {
+            key: "ingredients",
+            label_id: "Jenis Komponen",
+            label_en: "Components",
+            render: (_v, row) => (
+              <div className="flex flex-wrap gap-1">
+                {row.ingredients.some((i) => i.item_type === "SUB_RECIPE") ? (
+                  <StatusBadge label="Sub-Resep" tone="warning" dot />
+                ) : null}
+                {row.ingredients.some((i) => i.is_packaging) ? (
+                  <StatusBadge label="Kemasan" tone="neutral" />
+                ) : (
+                  <StatusBadge label="Bahan Baku" tone="info" />
+                )}
               </div>
-            </div>
-            <div className="mt-3 space-y-1 text-xs">
-              {r.ingredients.map((i) => (
-                <div key={i.inventory_item_id} className="flex items-center justify-between rounded-lg bg-[var(--surface-elevated)] px-2.5 py-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">{i.sku_code}</span>
-                    <span>{i.item_name}</span>
-                    {i.item_type === "SUB_RECIPE" ? <StatusBadge label="SUB" tone="warning" /> : null}
-                    {i.is_packaging ? <StatusBadge label="KEMASAN" tone="neutral" /> : null}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span>{i.qty_per_base_recipe}</span>
-                    <MoneyText value={i.reference_unit_cost} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </SurfaceCard>
-        ))}
-      </div>
+            ),
+          },
+        ]}
+        actions={(row) => (
+          <div className="flex flex-nowrap items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setCloneSourceId(row.id);
+                setCloneName(`${row.name} (Salinan)`);
+              }}
+              className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold hover:bg-[var(--surface-elevated)]"
+            >
+              Duplikasi
+            </button>
+            <Link
+              href={`/hpp-simulator?recipeId=${row.id}`}
+              className="inline-flex h-8 items-center rounded-lg bg-[var(--primary)] px-2.5 text-[11px] font-semibold text-[var(--primary-fg)] hover:bg-[var(--primary-hover)]"
+            >
+              Simulasi HPP
+            </Link>
+          </div>
+        )}
+      />
     </div>
   );
 }

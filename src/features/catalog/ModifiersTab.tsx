@@ -2,12 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { CraftTable } from "@craftelist/ui/table";
 import {
   ActionButton,
-  EmptyState,
+  CraftSelect,
   ErrorState,
   MoneyText,
-  SkeletonBlock,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
@@ -19,8 +19,26 @@ import {
   listModifierGroups,
   listModifiers,
   type DeductionTrigger,
+  type ModifierDto,
   type SelectionMode,
 } from "@/lib/f3-api";
+
+type ModifierRow = ModifierDto & Record<string, unknown>;
+
+const MODE_OPTIONS = [
+  { value: "SINGLE", label: "Pilih Satu" },
+  { value: "MULTI", label: "Pilih Banyak" },
+];
+
+const TRIGGER_OPTIONS = [
+  { value: "ON_PRODUCTION", label: "Saat Produksi" },
+  { value: "ON_SALE_FULFILLMENT", label: "Saat Penjualan" },
+];
+
+const TRIGGER_LABELS: Record<string, string> = {
+  ON_PRODUCTION: "Saat Produksi",
+  ON_SALE_FULFILLMENT: "Saat Penjualan",
+};
 
 export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
   const qc = useQueryClient();
@@ -61,7 +79,7 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
       }),
     onSuccess: () => {
       setGName("");
-      setMsg("Grup modifier dibuat.");
+      setMsg("Grup modifier berhasil dibuat.");
       void qc.invalidateQueries({ queryKey: ["tenant", "modifier-groups"] });
     },
     onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal membuat grup."),
@@ -75,7 +93,7 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
         price_delta: priceDelta.trim() || "0",
         linked_inventory_item_id: linkItem || null,
         linked_qty_base: linkItem ? linkQty.trim() : null,
-        deduction_trigger: linkItem ? (trigger || null) : null,
+        deduction_trigger: linkItem ? trigger || null : null,
       }),
     onSuccess: () => {
       setMName("");
@@ -83,66 +101,72 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
       setLinkItem("");
       setLinkQty("");
       setTrigger("");
-      setMsg("Modifier ditambahkan.");
+      setMsg("Modifier berhasil ditambahkan.");
       void qc.invalidateQueries({ queryKey: ["tenant", "modifiers"] });
     },
     onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal membuat modifier."),
   });
 
-  function submitGroup(e: FormEvent) {
-    e.preventDefault();
-    setMsg(null);
-    addGroupMut.mutate();
-  }
-
-  function submitMod(e: FormEvent) {
-    e.preventDefault();
-    setMsg(null);
-    addModMut.mutate();
-  }
+  const modifiers = modsQuery.data?.data ?? [];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-2">
-        <SurfaceCard>
-          <h2 className="text-base font-semibold">Tambah Grup Modifier</h2>
-          <form onSubmit={submitGroup} className="mt-3 flex flex-wrap gap-2">
-            <input value={gName} onChange={(e) => setGName(e.target.value)} placeholder="Nama grup (mis. Topping Ekstra)" required className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-            <select value={mode} onChange={(e) => setMode(e.target.value as SelectionMode)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-              <option value="SINGLE">SINGLE</option>
-              <option value="MULTI">MULTI</option>
-            </select>
-            <ActionButton type="submit" disabled={addGroupMut.isPending}>Tambah Grup</ActionButton>
+        <SurfaceCard className="space-y-3">
+          <h2 className="text-base font-bold text-[var(--text)]">Tambah Grup Modifier</h2>
+          <form
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              setMsg(null);
+              addGroupMut.mutate();
+            }}
+            className="flex flex-wrap items-end gap-2"
+          >
+            <input value={gName} onChange={(e) => setGName(e.target.value)} placeholder="Nama grup (mis. Topping Ekstra)" required className="min-h-10 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+            <CraftSelect value={mode} onChange={(v) => setMode(v as SelectionMode)} className="w-36" options={MODE_OPTIONS} />
+            <ActionButton type="submit" disabled={addGroupMut.isPending} className="min-h-10">+ Tambah Grup</ActionButton>
           </form>
         </SurfaceCard>
 
-        <SurfaceCard>
-          <h2 className="text-base font-semibold">Tambah Item Modifier</h2>
-          <form onSubmit={submitMod} className="mt-3 grid gap-2 sm:grid-cols-2">
-            <select value={mGroup || groupsQuery.data?.data[0]?.id || ""} onChange={(e) => setMGroup(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-              {(groupsQuery.data?.data ?? []).map((g) => (
-                <option key={g.id} value={g.id}>{g.name}</option>
-              ))}
-            </select>
-            <input value={mName} onChange={(e) => setMName(e.target.value)} placeholder="Nama modifier" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-            <input value={priceDelta} onChange={(e) => setPriceDelta(e.target.value)} placeholder="Tambahan harga (Rp)" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-            <select value={linkItem} onChange={(e) => setLinkItem(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-              <option value="">Tanpa tautan stok</option>
-              {(itemsQuery.data?.data ?? []).map((i) => (
-                <option key={i.id} value={i.id}>{i.sku_code} — {i.name}</option>
-              ))}
-            </select>
+        <SurfaceCard className="space-y-3">
+          <h2 className="text-base font-bold text-[var(--text)]">Tambah Opsi Modifier</h2>
+          <form
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              setMsg(null);
+              addModMut.mutate();
+            }}
+            className="grid gap-2.5 sm:grid-cols-2"
+          >
+            <CraftSelect
+              value={mGroup || groupsQuery.data?.data[0]?.id || ""}
+              onChange={setMGroup}
+              placeholder="Pilih grup"
+              options={(groupsQuery.data?.data ?? []).map((g) => ({ value: g.id, label: g.name }))}
+            />
+            <input value={mName} onChange={(e) => setMName(e.target.value)} placeholder="Nama modifier" required className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+            <input value={priceDelta} onChange={(e) => setPriceDelta(e.target.value)} placeholder="Tambahan harga (Rp)" required className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+            <CraftSelect
+              value={linkItem}
+              onChange={setLinkItem}
+              placeholder="Tanpa tautan stok"
+              options={[
+                { value: "", label: "Tanpa tautan stok" },
+                ...(itemsQuery.data?.data ?? []).map((i) => ({ value: i.id, label: `${i.sku_code} — ${i.name}` })),
+              ]}
+            />
             {linkItem ? (
               <>
-                <input value={linkQty} onChange={(e) => setLinkQty(e.target.value)} placeholder="Qty potong stok (>0)" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-                <select value={trigger} onChange={(e) => setTrigger(e.target.value as DeductionTrigger)} required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-                  <option value="">Pilih deduction trigger</option>
-                  <option value="ON_PRODUCTION">ON_PRODUCTION</option>
-                  <option value="ON_SALE_FULFILLMENT">ON_SALE_FULFILLMENT</option>
-                </select>
+                <input value={linkQty} onChange={(e) => setLinkQty(e.target.value)} placeholder="Qty potong stok (>0)" required className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+                <CraftSelect
+                  value={trigger}
+                  onChange={(v) => setTrigger(v as DeductionTrigger)}
+                  placeholder="Waktu potong stok"
+                  options={TRIGGER_OPTIONS}
+                />
               </>
             ) : null}
-            <ActionButton type="submit" disabled={addModMut.isPending || (groupsQuery.data?.data.length ?? 0) === 0}>
+            <ActionButton type="submit" disabled={addModMut.isPending || (groupsQuery.data?.data.length ?? 0) === 0} className="min-h-10 sm:col-span-2">
               Simpan Modifier
             </ActionButton>
           </form>
@@ -150,27 +174,59 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
       </div>
       {msg ? <p className="text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
 
-      {modsQuery.isLoading ? <SkeletonBlock className="h-28 w-full" /> : null}
       {modsQuery.isError ? <ErrorState message={modsQuery.error.message} onRetry={() => void modsQuery.refetch()} /> : null}
-      {!modsQuery.isLoading && !modsQuery.isError && (modsQuery.data?.data.length ?? 0) === 0 ? (
-        <EmptyState title="Belum ada modifier" description="Buat grup modifier lalu tambahkan opsi tambahan/topping." />
-      ) : null}
-      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {(modsQuery.data?.data ?? []).map((m) => (
-          <SurfaceCard key={m.id}>
-            <div className="flex items-start justify-between">
-              <p className="font-semibold">{m.name}</p>
-              <MoneyText value={m.price_delta} />
-            </div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <StatusBadge label={m.deduction_trigger ?? "TANPA POTONG STOK"} tone={m.deduction_trigger ? "success" : "neutral"} />
-              {m.linked_qty_base ? (
-                <span className="text-xs text-[var(--text-muted)]">Qty: {m.linked_qty_base}</span>
-              ) : null}
-            </div>
-          </SurfaceCard>
-        ))}
-      </div>
+
+      <CraftTable<ModifierRow>
+        tableId="tenant-modifiers-table"
+        tier="enterprise"
+        language="id"
+        data={modifiers as ModifierRow[]}
+        isLoading={modsQuery.isLoading}
+        searchPlaceholder="Cari nama modifier..."
+        emptyMessage="Belum ada modifier. Buat grup modifier lalu tambahkan opsi tambahan."
+        enableColumnToggle
+        onRefresh={() => void modsQuery.refetch()}
+        columns={[
+          {
+            key: "name",
+            label_id: "Nama Opsi",
+            label_en: "Option Name",
+            sortable: true,
+            render: (v) => <span className="text-xs font-semibold text-[var(--text)]">{String(v)}</span>,
+          },
+          {
+            key: "deduction_trigger",
+            label_id: "Pemotongan Stok",
+            label_en: "Stock Trigger",
+            sortable: true,
+            render: (v) => {
+              const key = v ? String(v) : "";
+              return (
+                <StatusBadge
+                  label={key ? (TRIGGER_LABELS[key] ?? key) : "Tanpa Potong Stok"}
+                  tone={key ? "success" : "neutral"}
+                  dot={Boolean(key)}
+                />
+              );
+            },
+          },
+          {
+            key: "linked_qty_base",
+            label_id: "Qty Potong",
+            label_en: "Qty",
+            align: "right",
+            render: (v) => <span className="font-mono text-xs tabular-nums">{v ? String(v) : "—"}</span>,
+          },
+          {
+            key: "price_delta",
+            label_id: "Tambahan Harga",
+            label_en: "Price Delta",
+            align: "right",
+            sortable: true,
+            render: (v) => <MoneyText value={String(v ?? "0")} />,
+          },
+        ]}
+      />
     </div>
   );
 }

@@ -2,14 +2,16 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { CraftTable } from "@craftelist/ui/table";
 import {
   ActionButton,
-  EmptyState,
+  CraftSelect,
   ErrorState,
   MoneyText,
-  SkeletonBlock,
+  StatCard,
   StatusBadge,
   SurfaceCard,
+  type StatusTone,
 } from "@craftelist/ui/primitives";
 import { tenantRequest, type TenantAuthOptions } from "@/lib/api-client";
 import type { MasterRefItem } from "@/lib/f3-api";
@@ -19,6 +21,22 @@ import {
   type InventoryLotDto,
   type WriteOffSourceContext,
 } from "@/lib/f4-api";
+
+type LotRow = InventoryLotDto & Record<string, unknown>;
+
+const SOURCE_LABELS: Record<string, { label: string; tone: StatusTone }> = {
+  PURCHASE: { label: "Pembelian", tone: "info" },
+  PRODUCTION: { label: "Produksi", tone: "success" },
+  TRANSFER_IN: { label: "Transfer Masuk", tone: "info" },
+  OPNAME_ADJUST: { label: "Opname", tone: "warning" },
+};
+
+const WRITEOFF_OPTIONS = [
+  { value: "SPOILAGE", label: "Basi / Rusak Penyimpanan" },
+  { value: "EXPIRED", label: "Kedaluwarsa" },
+  { value: "DAMAGED_RETURN", label: "Retur Rusak" },
+  { value: "MANUAL", label: "Penyesuaian Manual" },
+];
 
 export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
   const qc = useQueryClient();
@@ -64,82 +82,181 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
       setWoTarget(null);
       setWoQty("");
       setWoNotes("");
-      setMsg("Write-off lot berhasil dicatat.");
+      setMsg("Penghapusan stok (write-off) berhasil dicatat.");
       void qc.invalidateQueries({ queryKey: ["tenant", "inventory-lots"] });
       void qc.invalidateQueries({ queryKey: ["tenant", "inventory-alerts"] });
     },
-    onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal melakukan write-off."),
+    onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal mencatat write-off."),
   });
 
-  function submitWriteOff(e: FormEvent) {
-    e.preventDefault();
-    setMsg(null);
-    woMut.mutate();
-  }
+  const lots = lotsQ.data?.data ?? [];
+  const totalValue = lots.reduce((sum, l) => sum + Number(l.remaining_value ?? 0), 0);
+  const conflictCount = lots.filter((l) => l.has_negative_conflict).length;
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <select value={outletFilter} onChange={(e) => setOutletFilter(e.target.value)} aria-label="Filter outlet" className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs">
-          <option value="">Semua Outlet</option>
-          {(outletsQ.data?.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-        </select>
-        <input value={expDays} onChange={(e) => setExpDays(e.target.value)} type="number" min={0} placeholder="Exp ≤ N hari" className="w-36 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <StatCard label="Total Lot Aktif" value={lots.length} tone="neutral" loading={lotsQ.isLoading} />
+        <StatCard
+          label="Total Nilai Stok"
+          value={`Rp ${Math.round(totalValue).toLocaleString("id-ID")}`}
+          tone="primary"
+          loading={lotsQ.isLoading}
+        />
+        <StatCard
+          label="Lot Konflik / Perlu Cek"
+          value={conflictCount}
+          tone={conflictCount > 0 ? "danger" : "success"}
+          pulse={conflictCount > 0}
+          loading={lotsQ.isLoading}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-end gap-3">
+        <CraftSelect
+          id="lot-outlet-filter"
+          label="Filter Outlet"
+          value={outletFilter}
+          onChange={setOutletFilter}
+          className="w-56"
+          options={[
+            { value: "", label: "Semua Outlet" },
+            ...(outletsQ.data?.data ?? []).map((o) => ({ value: o.id, label: o.name })),
+          ]}
+        />
+        <div className="space-y-1.5">
+          <label htmlFor="lot-exp-days" className="block text-xs font-semibold text-[var(--text)]">Kedaluwarsa ≤ N Hari</label>
+          <input
+            id="lot-exp-days"
+            value={expDays}
+            onChange={(e) => setExpDays(e.target.value)}
+            type="number"
+            min={0}
+            placeholder="Mis. 7"
+            className="min-h-10 w-36 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs"
+          />
+        </div>
       </div>
 
       {woTarget ? (
-        <SurfaceCard>
-          <h3 className="text-sm font-semibold">Write-Off Lot: {woTarget.lot_code} ({woTarget.item_name})</h3>
-          <form onSubmit={submitWriteOff} className="mt-3 grid gap-2 md:grid-cols-4">
-            <input value={woQty} onChange={(e) => setWoQty(e.target.value)} placeholder={`Qty (maks ${woTarget.qty_remaining})`} required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs" />
-            <select value={woReasonId || reasonsQ.data?.data[0]?.id || ""} onChange={(e) => setWoReasonId(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs">
-              {(reasonsQ.data?.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-            </select>
-            <select value={woCtx} onChange={(e) => setWoCtx(e.target.value as WriteOffSourceContext)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs">
-              <option value="EXPIRED">EXPIRED</option>
-              <option value="SPOILAGE">SPOILAGE</option>
-              <option value="DAMAGED_RETURN">DAMAGED_RETURN</option>
-              <option value="MANUAL">MANUAL</option>
-            </select>
-            <input value={woNotes} onChange={(e) => setWoNotes(e.target.value)} placeholder="Catatan (opsional)" className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs" />
-            <ActionButton type="submit" variant="danger" disabled={woMut.isPending}>Konfirmasi Write-Off</ActionButton>
-            <ActionButton type="button" variant="secondary" onClick={() => setWoTarget(null)}>Batal</ActionButton>
+        <SurfaceCard className="space-y-3 border-[var(--danger)]/35">
+          <h3 className="text-sm font-bold text-[var(--text)]">Write-Off Lot: {woTarget.lot_code} ({woTarget.item_name})</h3>
+          <form
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              setMsg(null);
+              woMut.mutate();
+            }}
+            className="grid gap-3 md:grid-cols-4 md:items-end"
+          >
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[var(--text)]">Jumlah (maks {woTarget.qty_remaining})</label>
+              <input value={woQty} onChange={(e) => setWoQty(e.target.value)} required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+            </div>
+            <CraftSelect
+              id="wo-reason"
+              label="Alasan"
+              value={woReasonId || reasonsQ.data?.data[0]?.id || ""}
+              onChange={setWoReasonId}
+              options={(reasonsQ.data?.data ?? []).map((r) => ({ value: r.id, label: r.name }))}
+            />
+            <CraftSelect
+              id="wo-ctx"
+              label="Kategori"
+              value={woCtx}
+              onChange={(v) => setWoCtx(v as WriteOffSourceContext)}
+              options={WRITEOFF_OPTIONS}
+            />
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[var(--text)]">Catatan</label>
+              <input value={woNotes} onChange={(e) => setWoNotes(e.target.value)} placeholder="Opsional" className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+            </div>
+            <div className="flex gap-2 md:col-span-4">
+              <ActionButton type="submit" variant="danger" disabled={woMut.isPending}>Konfirmasi Write-Off</ActionButton>
+              <ActionButton type="button" variant="secondary" onClick={() => setWoTarget(null)}>Batal</ActionButton>
+            </div>
           </form>
         </SurfaceCard>
       ) : null}
       {msg ? <p className="text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
 
-      {lotsQ.isLoading ? <SkeletonBlock className="h-32 w-full" /> : null}
       {lotsQ.isError ? <ErrorState message={lotsQ.error.message} onRetry={() => void lotsQ.refetch()} /> : null}
-      {!lotsQ.isLoading && !lotsQ.isError && (lotsQ.data?.data.length ?? 0) === 0 ? (
-        <EmptyState title="Belum ada lot persediaan" description="Lot akan muncul otomatis setelah pembelian bahan atau batch produksi selesai." />
-      ) : null}
-      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {(lotsQ.data?.data ?? []).map((lot) => (
-          <SurfaceCard key={lot.id}>
-            <div className="flex items-start justify-between gap-2">
+
+      <CraftTable<LotRow>
+        tableId="tenant-inventory-lots"
+        tier="enterprise"
+        language="id"
+        data={lots as LotRow[]}
+        isLoading={lotsQ.isLoading}
+        searchPlaceholder="Cari kode lot, SKU, atau nama bahan..."
+        emptyMessage="Belum ada lot persediaan."
+        enableExport
+        exportFilename="craftelist-inventory-lots"
+        enableColumnToggle
+        onRefresh={() => void lotsQ.refetch()}
+        columns={[
+          {
+            key: "lot_code",
+            label_id: "Kode Lot",
+            label_en: "Lot Code",
+            sortable: true,
+            render: (_v, row) => (
               <div>
-                <p className="text-xs font-semibold text-[var(--text-muted)]">{lot.lot_code} · {lot.item_sku}</p>
-                <p className="font-semibold">{lot.item_name}</p>
+                <p className="font-mono text-xs font-bold text-[var(--primary)]">{row.lot_code}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">{row.item_sku} · {row.item_name}</p>
               </div>
-              <StatusBadge label={lot.source_type} tone={lot.has_negative_conflict ? "danger" : "info"} />
-            </div>
-            <div className="mt-2 space-y-1 text-xs">
-              <div className="flex justify-between"><span>Sisa Qty:</span><span className="font-semibold">{lot.qty_remaining}</span></div>
-              <div className="flex justify-between"><span>Nilai Sisa:</span><MoneyText value={lot.remaining_value} /></div>
-              <div className="flex justify-between"><span>Actual Cost/Unit:</span><MoneyText value={lot.actual_unit_cost} /></div>
-              <div className="flex justify-between"><span>Expiry:</span><span>{lot.expiry_date ?? "—"}</span></div>
-            </div>
-            {Number(lot.qty_remaining) > 0 ? (
-              <div className="mt-3 flex justify-end">
-                <ActionButton variant="secondary" onClick={() => { setWoTarget(lot); setWoQty(lot.qty_remaining); }}>
-                  Write-Off
-                </ActionButton>
-              </div>
-            ) : null}
-          </SurfaceCard>
-        ))}
-      </div>
+            ),
+          },
+          {
+            key: "source_type",
+            label_id: "Sumber",
+            label_en: "Source",
+            sortable: true,
+            filterType: "select",
+            render: (_v, row) => {
+              const meta = SOURCE_LABELS[row.source_type] ?? { label: row.source_type, tone: "info" as StatusTone };
+              return <StatusBadge label={row.has_negative_conflict ? "Konflik Stok" : meta.label} tone={row.has_negative_conflict ? "danger" : meta.tone} dot />;
+            },
+          },
+          {
+            key: "qty_remaining",
+            label_id: "Sisa Qty",
+            label_en: "Remaining",
+            align: "right",
+            sortable: true,
+            render: (v) => <span className="font-mono text-xs font-semibold tabular-nums">{String(v ?? "0")}</span>,
+          },
+          {
+            key: "remaining_value",
+            label_id: "Nilai Sisa",
+            label_en: "Value",
+            align: "right",
+            sortable: true,
+            render: (v) => <MoneyText value={String(v ?? "0")} />,
+          },
+          {
+            key: "expiry_date",
+            label_id: "Kedaluwarsa",
+            label_en: "Expiry",
+            sortable: true,
+            render: (v) => <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">{v ? String(v) : "—"}</span>,
+          },
+        ]}
+        actions={(row) =>
+          Number(row.qty_remaining) > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setWoTarget(row);
+                setWoQty(row.qty_remaining);
+              }}
+              className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--text)] transition hover:border-[var(--danger)]/40 hover:bg-[var(--danger-bg)] hover:text-[var(--danger-fg)]"
+            >
+              Write-Off
+            </button>
+          ) : null
+        }
+      />
     </div>
   );
 }

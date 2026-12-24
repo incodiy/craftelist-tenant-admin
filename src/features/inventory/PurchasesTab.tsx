@@ -2,22 +2,39 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { CraftTable } from "@craftelist/ui/table";
 import {
   ActionButton,
-  EmptyState,
+  CraftSelect,
   ErrorState,
   MoneyText,
-  SkeletonBlock,
+  StatCard,
   StatusBadge,
   SurfaceCard,
+  type StatusTone,
 } from "@craftelist/ui/primitives";
 import { tenantRequest, type TenantAuthOptions } from "@/lib/api-client";
 import { listInventoryItems, type MasterRefItem } from "@/lib/f3-api";
 import {
   createPurchase,
   listPurchases,
+  type PurchaseOrderDto,
   type PurchasePaymentStatus,
 } from "@/lib/f4-api";
+
+type PurchaseRow = PurchaseOrderDto & Record<string, unknown>;
+
+const PAY_STATUS_OPTIONS = [
+  { value: "LUNAS", label: "Lunas" },
+  { value: "PARTIAL", label: "Dibayar Sebagian" },
+  { value: "TEMPO", label: "Tempo / Hutang" },
+];
+
+const PAY_STATUS_META: Record<string, { label: string; tone: StatusTone }> = {
+  LUNAS: { label: "Lunas", tone: "success" },
+  PARTIAL: { label: "Sebagian", tone: "warning" },
+  TEMPO: { label: "Tempo", tone: "danger" },
+};
 
 export function PurchasesTab({ auth }: { auth: TenantAuthOptions }) {
   const qc = useQueryClient();
@@ -87,7 +104,7 @@ export function PurchasesTab({ auth }: { auth: TenantAuthOptions }) {
       setLotCode("");
       setTotalCost("");
       setPaidAmount("");
-      setMsg("Pembelian dicatat dan lot FEFO baru diterbitkan.");
+      setMsg("Pembelian berhasil dicatat dan lot FEFO baru diterbitkan.");
       void qc.invalidateQueries({ queryKey: ["tenant", "purchases"] });
       void qc.invalidateQueries({ queryKey: ["tenant", "inventory-lots"] });
       void qc.invalidateQueries({ queryKey: ["tenant", "inventory-alerts"] });
@@ -95,74 +112,136 @@ export function PurchasesTab({ auth }: { auth: TenantAuthOptions }) {
     onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal mencatat pembelian."),
   });
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    setMsg(null);
-    createMut.mutate();
-  }
+  const purchases = posQuery.data?.data ?? [];
+  const totalSpent = purchases.reduce((sum, p) => sum + Number(p.total_amount ?? 0), 0);
+  const unpaidCount = purchases.filter((p) => p.payment_status !== "LUNAS").length;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <StatCard label="Total Transaksi Beli" value={purchases.length} tone="neutral" loading={posQuery.isLoading} />
+        <StatCard
+          label="Total Belanja Bahan"
+          value={`Rp ${Math.round(totalSpent).toLocaleString("id-ID")}`}
+          tone="primary"
+          loading={posQuery.isLoading}
+        />
+        <StatCard
+          label="Belum Lunas / Tempo"
+          value={unpaidCount}
+          tone={unpaidCount > 0 ? "warning" : "success"}
+          pulse={unpaidCount > 0}
+          loading={posQuery.isLoading}
+        />
+      </div>
+
       <SurfaceCard>
-        <h2 className="text-base font-semibold">Catat Pembelian & Terbitkan Lot FEFO</h2>
-        <form onSubmit={onSubmit} className="mt-4 grid gap-3 md:grid-cols-3">
-          <select value={outletId || outletsQ.data?.data[0]?.id || ""} onChange={(e) => setOutletId(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-            {(outletsQ.data?.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
-          <select value={supplierId || suppliersQ.data?.data[0]?.id || ""} onChange={(e) => setSupplierId(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-            {(suppliersQ.data?.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-          <select value={locId || locsQ.data?.data[0]?.id || ""} onChange={(e) => setLocId(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-            {(locsQ.data?.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </select>
-          <select value={itemId || itemsQ.data?.data[0]?.id || ""} onChange={(e) => setItemId(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-            {(itemsQ.data?.data ?? []).map((i) => <option key={i.id} value={i.id}>{i.sku_code} — {i.name}</option>)}
-          </select>
-          <input value={lotCode} onChange={(e) => setLotCode(e.target.value)} placeholder="Kode Lot (mis. LOT-001)" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-          <input value={qtyBase} onChange={(e) => setQtyBase(e.target.value)} placeholder="Qty diterima (unit dasar)" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-          <input value={totalCost} onChange={(e) => setTotalCost(e.target.value)} placeholder="Actual Total Cost (Rp)" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-          <input type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} aria-label="Tanggal kedaluwarsa" className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-          <select value={payStatus} onChange={(e) => setPayStatus(e.target.value as PurchasePaymentStatus)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-            <option value="LUNAS">LUNAS</option>
-            <option value="PARTIAL">PARTIAL</option>
-            <option value="TEMPO">TEMPO</option>
-          </select>
+        <h2 className="text-base font-bold text-[var(--text)]">Catat Pembelian &amp; Terbitkan Lot FEFO</h2>
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            setMsg(null);
+            createMut.mutate();
+          }}
+          className="mt-3 grid gap-3 md:grid-cols-3 md:items-end"
+        >
+          <CraftSelect id="po-outlet" label="Outlet" value={outletId || outletsQ.data?.data[0]?.id || ""} onChange={setOutletId} options={(outletsQ.data?.data ?? []).map((o) => ({ value: o.id, label: o.name }))} />
+          <CraftSelect id="po-supplier" label="Pemasok" value={supplierId || suppliersQ.data?.data[0]?.id || ""} onChange={setSupplierId} options={(suppliersQ.data?.data ?? []).map((s) => ({ value: s.id, label: s.name }))} />
+          <CraftSelect id="po-loc" label="Lokasi Simpan" value={locId || locsQ.data?.data[0]?.id || ""} onChange={setLocId} options={(locsQ.data?.data ?? []).map((l) => ({ value: l.id, label: l.name }))} />
+          <CraftSelect id="po-item" label="Bahan / Item" value={itemId || itemsQ.data?.data[0]?.id || ""} onChange={setItemId} options={(itemsQ.data?.data ?? []).map((i) => ({ value: i.id, label: `${i.sku_code} — ${i.name}` }))} />
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-[var(--text)]">Kode Lot</label>
+            <input value={lotCode} onChange={(e) => setLotCode(e.target.value)} placeholder="Mis. LOT-001" required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-[var(--text)]">Qty Diterima (unit dasar)</label>
+            <input value={qtyBase} onChange={(e) => setQtyBase(e.target.value)} required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-[var(--text)]">Total Biaya Aktual (Rp)</label>
+            <input value={totalCost} onChange={(e) => setTotalCost(e.target.value)} required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-[var(--text)]">Tanggal Kedaluwarsa</label>
+            <input type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+          </div>
+          <CraftSelect id="po-pay-status" label="Status Bayar" value={payStatus} onChange={(v) => setPayStatus(v as PurchasePaymentStatus)} options={PAY_STATUS_OPTIONS} />
           {payStatus === "PARTIAL" ? (
-            <input value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} placeholder="Nominal dibayar (Rp)" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[var(--text)]">Nominal Dibayar (Rp)</label>
+              <input value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+            </div>
           ) : null}
-          <label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" checked={updateRef} onChange={(e) => setUpdateRef(e.target.checked)} />
-            Perbarui reference_unit_cost bahan
+          <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 px-3 text-xs font-medium">
+            <input type="checkbox" checked={updateRef} onChange={(e) => setUpdateRef(e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
+            Perbarui biaya acuan bahan
           </label>
-          <ActionButton type="submit" disabled={createMut.isPending}>
-            {createMut.isPending ? "Menyimpan..." : "Simpan Pembelian"}
+          <ActionButton type="submit" disabled={createMut.isPending} className="min-h-10">
+            {createMut.isPending ? "Menyimpan..." : "+ Simpan Pembelian"}
           </ActionButton>
         </form>
         {msg ? <p className="mt-3 text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
       </SurfaceCard>
 
-      {posQuery.isLoading ? <SkeletonBlock className="h-28 w-full" /> : null}
       {posQuery.isError ? <ErrorState message={posQuery.error.message} onRetry={() => void posQuery.refetch()} /> : null}
-      {!posQuery.isLoading && !posQuery.isError && (posQuery.data?.data.length ?? 0) === 0 ? (
-        <EmptyState title="Belum ada pembelian" description="Catat pembelian bahan untuk menerbitkan lot FEFO pertama." />
-      ) : null}
-      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {(posQuery.data?.data ?? []).map((po) => (
-          <SurfaceCard key={po.id}>
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="font-semibold">{po.po_number}</p>
-                <p className="text-xs text-[var(--text-muted)]">{po.purchase_date}</p>
-              </div>
-              <StatusBadge label={po.payment_status} tone={po.payment_status === "LUNAS" ? "success" : "warning"} />
-            </div>
-            <div className="mt-3 flex justify-between text-xs">
-              <span>Total: <MoneyText value={po.total_amount} /></span>
-              <span>Dibayar: <MoneyText value={po.paid_amount} /></span>
-            </div>
-          </SurfaceCard>
-        ))}
-      </div>
+
+      <CraftTable<PurchaseRow>
+        tableId="tenant-purchases-table"
+        tier="enterprise"
+        language="id"
+        data={purchases as PurchaseRow[]}
+        isLoading={posQuery.isLoading}
+        searchPlaceholder="Cari nomor pembelian atau tanggal..."
+        emptyMessage="Belum ada riwayat pembelian."
+        enableExport
+        exportFilename="craftelist-purchases"
+        enableColumnToggle
+        onRefresh={() => void posQuery.refetch()}
+        columns={[
+          {
+            key: "po_number",
+            label_id: "No. Pembelian",
+            label_en: "PO Number",
+            sortable: true,
+            render: (v) => <span className="font-mono text-xs font-bold text-[var(--primary)]">{String(v)}</span>,
+          },
+          {
+            key: "purchase_date",
+            label_id: "Tanggal",
+            label_en: "Date",
+            sortable: true,
+            render: (v) => <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">{String(v)}</span>,
+          },
+          {
+            key: "payment_status",
+            label_id: "Status Bayar",
+            label_en: "Payment Status",
+            sortable: true,
+            filterType: "select",
+            render: (v) => {
+              const key = String(v);
+              const meta = PAY_STATUS_META[key] ?? { label: key, tone: "neutral" as StatusTone };
+              return <StatusBadge label={meta.label} tone={meta.tone} dot />;
+            },
+          },
+          {
+            key: "total_amount",
+            label_id: "Total",
+            label_en: "Total",
+            align: "right",
+            sortable: true,
+            render: (v) => <MoneyText value={String(v ?? "0")} />,
+          },
+          {
+            key: "paid_amount",
+            label_id: "Dibayar",
+            label_en: "Paid",
+            align: "right",
+            sortable: true,
+            render: (v) => <MoneyText value={String(v ?? "0")} />,
+          },
+        ]}
+      />
     </div>
   );
 }
