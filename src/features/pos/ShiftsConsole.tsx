@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { CraftTable } from "@craftelist/ui/table";
 import {
   ActionButton,
-  EmptyState,
+  CraftSelect,
   ErrorState,
-  SkeletonBlock,
+  StatCard,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
@@ -23,6 +24,8 @@ interface OutletOption {
   id: string;
   name: string;
 }
+
+type ShiftRow = CashierShift & Record<string, unknown>;
 
 function formatRp(val?: string | null): string {
   const num = Number(val ?? 0);
@@ -109,163 +112,186 @@ export function ShiftsConsole() {
   }
 
   const openShiftRow = shifts.find((s) => s.status === "OPEN");
+  const closedCount = shifts.filter((s) => s.status !== "OPEN").length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Konsol Shift Kasir</h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Buka shift sebelum transaksi Web POS dan kunci selisih kas fisik saat tutup shift (`SP-08`).
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">Shift Kasir</h1>
+          <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+            Buka shift sebelum transaksi kasir dan catat selisih uang fisik saat menutup shift.
           </p>
         </div>
         {openShiftRow ? (
-          <StatusBadge label={`Shift Aktif · ${formatRp(openShiftRow.opening_cash)}`} tone="success" />
+          <StatusBadge label={`Shift Aktif · ${formatRp(openShiftRow.opening_cash)}`} tone="success" dot />
         ) : (
-          <StatusBadge label="Belum Ada Shift OPEN" tone="warning" />
+          <StatusBadge label="Belum Ada Shift Terbuka" tone="warning" dot />
         )}
       </header>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <StatCard label="Total Riwayat Shift" value={shifts.length} tone="neutral" loading={loading} />
+        <StatCard
+          label="Shift Aktif"
+          value={openShiftRow ? "1 Terbuka" : "0"}
+          subtitle={openShiftRow ? `Modal: ${formatRp(openShiftRow.opening_cash)}` : "Buka shift untuk mulai transaksi"}
+          tone={openShiftRow ? "success" : "warning"}
+          pulse={Boolean(openShiftRow)}
+          loading={loading}
+        />
+        <StatCard label="Shift Selesai" value={closedCount} tone="info" loading={loading} />
+      </div>
 
       {error ? <ErrorState message={error} onRetry={() => void loadData()} /> : null}
 
       <SurfaceCard className="space-y-3">
-        <h2 className="text-base font-semibold">Buka Shift Baru</h2>
-        <form onSubmit={handleOpen} className="grid gap-3 sm:grid-cols-3">
-          <select
+        <h2 className="text-base font-bold text-[var(--text)]">Buka Shift Baru</h2>
+        <form onSubmit={handleOpen} className="grid gap-3 sm:grid-cols-3 sm:items-end">
+          <CraftSelect
+            id="shift-outlet"
+            label="Outlet"
             value={outletId}
-            onChange={(e) => setOutletId(e.target.value)}
-            required
-            className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
-          >
-            {outlets.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
-          <input
-            type="number"
-            min="0"
-            step="1000"
-            required
-            value={openingCash}
-            onChange={(e) => setOpeningCash(e.target.value)}
-            placeholder="Modal Kas Awal (Rp)"
-            className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-mono text-sm tabular-nums"
+            onChange={setOutletId}
+            options={outlets.map((o) => ({ value: o.id, label: o.name }))}
           />
-          <ActionButton type="submit" disabled={busy || !outletId}>
-            {busy ? "Membuka..." : "Buka Shift"}
+          <div className="space-y-1.5">
+            <label htmlFor="shift-cash" className="block text-xs font-semibold text-[var(--text)]">Modal Kas Awal (Rp)</label>
+            <input
+              id="shift-cash"
+              type="number"
+              min="0"
+              step="1000"
+              required
+              value={openingCash}
+              onChange={(e) => setOpeningCash(e.target.value)}
+              className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums"
+            />
+          </div>
+          <ActionButton type="submit" disabled={busy || !outletId} className="min-h-10">
+            {busy ? "Membuka..." : "+ Buka Shift"}
           </ActionButton>
         </form>
       </SurfaceCard>
 
-      {loading ? (
-        <SkeletonBlock className="h-48 w-full" />
-      ) : shifts.length === 0 ? (
-        <EmptyState
-          title="Belum ada riwayat shift"
-          description="Buka shift pertama Anda untuk mulai melayani transaksi Web POS."
-        />
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {shifts.map((r) => {
-            const varianceNum = r.cash_variance ? Number(r.cash_variance) : null;
-            return (
-              <SurfaceCard key={r.id} className="space-y-2 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <StatusBadge
-                    label={r.status}
-                    tone={r.status === "OPEN" ? "success" : "neutral"}
-                  />
-                  <span className="font-mono text-[var(--text-muted)]">
-                    {r.device_id ?? "WEB-POS"}
-                  </span>
-                </div>
-                <div className="space-y-1 font-mono tabular-nums">
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-muted)]">Modal Awal</span>
-                    <span>{formatRp(r.opening_cash)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-muted)]">Ekspektasi</span>
-                    <span>{r.expected_cash ? formatRp(r.expected_cash) : "—"}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-muted)]">Selisih</span>
-                    <span
-                      className={
-                        varianceNum === null
-                          ? ""
-                          : varianceNum === 0
-                            ? "font-semibold text-[var(--success)]"
-                            : "font-semibold text-[var(--danger)]"
-                      }
-                    >
-                      {r.cash_variance ? formatRp(r.cash_variance) : "—"}
-                    </span>
-                  </div>
-                </div>
-                {r.status === "OPEN" ? (
-                  <ActionButton
-                    type="button"
-                    onClick={() => {
-                      setClosingShift(r);
-                      setActualCash(r.opening_cash);
-                    }}
-                    className="w-full text-xs"
-                  >
-                    Tutup Shift
-                  </ActionButton>
-                ) : (
-                  <div className="text-[var(--text-muted)]">
-                    {r.variance_reason || "Seimbang"}
-                  </div>
-                )}
-              </SurfaceCard>
-            );
-          })}
-        </div>
-      )}
+      <CraftTable<ShiftRow>
+        tableId="tenant-shifts-table"
+        tier="enterprise"
+        language="id"
+        data={shifts as ShiftRow[]}
+        isLoading={loading}
+        searchPlaceholder="Cari status atau perangkat..."
+        emptyMessage="Belum ada riwayat shift. Buka shift pertama untuk mulai transaksi."
+        enableExport
+        exportFilename="craftelist-shifts"
+        onRefresh={() => void loadData()}
+        columns={[
+          {
+            key: "status",
+            label_id: "Status",
+            label_en: "Status",
+            sortable: true,
+            render: (v) => (
+              <StatusBadge
+                label={v === "OPEN" ? "Terbuka" : "Ditutup"}
+                tone={v === "OPEN" ? "success" : "neutral"}
+                dot
+              />
+            ),
+          },
+          {
+            key: "device_id",
+            label_id: "Perangkat",
+            label_en: "Device",
+            render: (v) => <span className="font-mono text-xs text-[var(--text-muted)]">{String(v ?? "Web POS")}</span>,
+          },
+          {
+            key: "opening_cash",
+            label_id: "Modal Awal",
+            label_en: "Opening Cash",
+            align: "right",
+            render: (v) => <span className="font-mono text-xs font-semibold tabular-nums">{formatRp(String(v ?? "0"))}</span>,
+          },
+          {
+            key: "expected_cash",
+            label_id: "Ekspektasi Sistem",
+            label_en: "Expected",
+            align: "right",
+            render: (v) => <span className="font-mono text-xs tabular-nums">{v ? formatRp(String(v)) : "—"}</span>,
+          },
+          {
+            key: "cash_variance",
+            label_id: "Selisih",
+            label_en: "Variance",
+            align: "right",
+            render: (v) => {
+              if (v === null || v === undefined || v === "") return <span className="text-xs text-[var(--text-muted)]">—</span>;
+              const num = Number(v);
+              return (
+                <span className={`font-mono text-xs font-bold tabular-nums ${num === 0 ? "text-[var(--success-fg)]" : "text-[var(--danger-fg)]"}`}>
+                  {formatRp(String(v))}
+                </span>
+              );
+            },
+          },
+          {
+            key: "variance_reason",
+            label_id: "Catatan",
+            label_en: "Note",
+            render: (v) => <span className="text-xs text-[var(--text-muted)]">{v ? String(v) : "Seimbang"}</span>,
+          },
+        ]}
+        actions={(row) =>
+          row.status === "OPEN" ? (
+            <button
+              type="button"
+              onClick={() => {
+                setClosingShift(row);
+                setActualCash(row.opening_cash);
+              }}
+              className="h-8 rounded-lg bg-[var(--primary)] px-2.5 text-[11px] font-semibold text-[var(--primary-fg)] hover:bg-[var(--primary-hover)]"
+            >
+              Tutup Shift
+            </button>
+          ) : null
+        }
+      />
 
       {closingShift ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm sm:items-center">
           <SurfaceCard className="w-full max-w-md space-y-4">
-            <h2 className="text-lg font-bold">Tutup Shift Kasir (`SP-08`)</h2>
+            <h2 className="text-lg font-bold text-[var(--text)]">Tutup Shift Kasir</h2>
             <p className="text-xs text-[var(--text-muted)]">
-              Modal awal: <span className="font-mono">{formatRp(closingShift.opening_cash)}</span>.
+              Modal awal: <span className="font-mono font-semibold text-[var(--text)]">{formatRp(closingShift.opening_cash)}</span>.
               Jika uang fisik berbeda dari catatan sistem, alasan wajib diisi.
             </p>
             <form onSubmit={handleClose} className="space-y-3 text-sm">
-              <label className="block space-y-1">
-                <span className="font-medium">Uang Fisik Dihitung (Rp)</span>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-[var(--text)]">Uang Fisik Dihitung (Rp)</label>
                 <input
                   type="number"
                   min="0"
                   required
                   value={actualCash}
                   onChange={(e) => setActualCash(e.target.value)}
-                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-mono tabular-nums"
+                  className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono tabular-nums"
                 />
-              </label>
-              <label className="block space-y-1">
-                <span className="font-medium">Alasan Selisih (wajib bila selisih != 0)</span>
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-[var(--text)]">Alasan Selisih (bila tidak seimbang)</label>
                 <input
                   type="text"
                   value={varianceReason}
                   onChange={(e) => setVarianceReason(e.target.value)}
                   placeholder="Contoh: kembalian kurang Rp 2.000"
-                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2"
+                  className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"
                 />
-              </label>
+              </div>
               <div className="flex gap-2">
                 <ActionButton type="submit" disabled={busy} className="flex-1">
                   {busy ? "Mengunci..." : "Kunci & Tutup Shift"}
                 </ActionButton>
-                <ActionButton
-                  type="button"
-                  onClick={() => setClosingShift(null)}
-                  className="bg-[var(--surface-elevated)] text-[var(--text)]"
-                >
+                <ActionButton type="button" variant="secondary" onClick={() => setClosingShift(null)}>
                   Batal
                 </ActionButton>
               </div>

@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useState, type FormEvent } from "react";
 import {
   ActionButton,
+  CraftSelect,
   EmptyState,
   ErrorState,
   MoneyText,
@@ -154,26 +155,34 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
               <label className="text-xs font-semibold text-[var(--text-muted)]">Harga Jual (Rp)</label>
               <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="55000" required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm" />
             </div>
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-[var(--text-muted)]">Mode Pemenuhan</label>
-              <select value={mode} onChange={(e) => setMode(e.target.value as FulfillmentMode)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm">
-                <option value="HYBRID">Hybrid (Ready + PO)</option>
-                <option value="MADE_TO_STOCK">Ready Stock</option>
-                <option value="MADE_TO_ORDER_PO">Pre-Order Saja</option>
-              </select>
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-[var(--text-muted)]">Kategori Produk</label>
-              <select value={catId || catsQuery.data?.data[0]?.id || ""} onChange={(e) => setCatId(e.target.value)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm">
-                {(catsQuery.data?.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-[var(--text-muted)]">Satuan Dasar</label>
-              <select value={unitId || unitsQuery.data?.data[0]?.id || ""} onChange={(e) => setUnitId(e.target.value)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm">
-                {(unitsQuery.data?.data ?? []).map((u) => <option key={u.id} value={u.id}>{u.code ? `${u.code} — ${u.name}` : u.name}</option>)}
-              </select>
-            </div>
+            <CraftSelect
+              id="prod-mode"
+              label="Mode Pemenuhan"
+              value={mode}
+              onChange={(v) => setMode(v as FulfillmentMode)}
+              options={[
+                { value: "HYBRID", label: "Hybrid (Ready + PO)" },
+                { value: "MADE_TO_STOCK", label: "Ready Stock" },
+                { value: "MADE_TO_ORDER_PO", label: "Pre-Order Saja" },
+              ]}
+            />
+            <CraftSelect
+              id="prod-cat"
+              label="Kategori Produk"
+              value={catId || catsQuery.data?.data[0]?.id || ""}
+              onChange={setCatId}
+              options={(catsQuery.data?.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+            />
+            <CraftSelect
+              id="prod-unit"
+              label="Satuan Dasar"
+              value={unitId || unitsQuery.data?.data[0]?.id || ""}
+              onChange={setUnitId}
+              options={(unitsQuery.data?.data ?? []).map((u) => ({
+                value: u.id,
+                label: u.code ? `${u.code} — ${u.name}` : u.name,
+              }))}
+            />
             <div className="space-y-1">
               <label className="text-xs font-semibold text-[var(--text-muted)]">Bobot Kuota PO</label>
               <input value={poWeight} onChange={(e) => setPoWeight(e.target.value)} type="number" min={1} placeholder="1" className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm" />
@@ -196,13 +205,16 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
             </div>
             {ings.map((ing, idx) => (
               <div key={idx} className="flex flex-wrap items-center gap-2">
-                <select value={ing.inventory_item_id} onChange={(e) => updateIng(idx, { inventory_item_id: e.target.value })} required className="min-w-48 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs">
-                  <option value="">Pilih bahan / sub-recipe...</option>
-                  {allItems.map((it) => <option key={it.id} value={it.id}>{it.sku_code} — {it.name} ({it.item_type})</option>)}
-                </select>
-                <input value={ing.qty_per_base_recipe} onChange={(e) => updateIng(idx, { qty_per_base_recipe: e.target.value })} placeholder="Qty" required className="w-24 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs" />
-                <label className="flex items-center gap-1 text-xs">
-                  <input type="checkbox" checked={ing.is_packaging} onChange={(e) => updateIng(idx, { is_packaging: e.target.checked, scales_with_yield: !e.target.checked })} />
+                <CraftSelect
+                  value={ing.inventory_item_id}
+                  onChange={(v) => updateIng(idx, { inventory_item_id: v })}
+                  placeholder="Pilih bahan / sub-resep..."
+                  className="min-w-48 flex-1"
+                  options={allItems.map((it) => ({ value: it.id, label: `${it.sku_code} — ${it.name}` }))}
+                />
+                <input value={ing.qty_per_base_recipe} onChange={(e) => updateIng(idx, { qty_per_base_recipe: e.target.value })} placeholder="Qty" required className="min-h-10 w-24 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+                <label className="flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs">
+                  <input type="checkbox" checked={ing.is_packaging} onChange={(e) => updateIng(idx, { is_packaging: e.target.checked, scales_with_yield: !e.target.checked })} className="accent-[var(--primary)]" />
                   Kemasan
                 </label>
               </div>

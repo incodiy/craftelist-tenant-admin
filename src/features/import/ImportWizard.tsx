@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ActionButton,
+  CraftSelect,
   EmptyState,
   ErrorState,
   StatusBadge,
@@ -80,16 +81,19 @@ export function ImportWizard() {
         }}
         className="space-y-3"
       >
-        <select
+        <CraftSelect
+          id="import-type"
+          label="Jenis Data yang Diimpor"
           value={importType}
-          onChange={(e) => setImportType(e.target.value)}
-          className="rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm"
-        >
-          <option value="inventory-items">Bahan &amp; Kemasan (inventory-items)</option>
-          <option value="products">Produk (products)</option>
-          <option value="recipes">Resep (recipes)</option>
-          <option value="opening-lots">Saldo Awal Lot (opening-lots)</option>
-        </select>
+          onChange={setImportType}
+          className="max-w-xs"
+          options={[
+            { value: "inventory-items", label: "Bahan & Kemasan" },
+            { value: "products", label: "Produk & Katalog" },
+            { value: "recipes", label: "Resep & BOM" },
+            { value: "opening-lots", label: "Saldo Awal Lot" },
+          ]}
+        />
         <textarea
           rows={6}
           value={csvContent}

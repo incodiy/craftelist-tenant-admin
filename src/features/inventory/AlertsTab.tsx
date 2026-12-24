@@ -5,6 +5,7 @@ import { useState } from "react";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import {
   ActionButton,
+  CraftSelect,
   EmptyState,
   ErrorState,
   SkeletonBlock,
@@ -98,22 +99,23 @@ export function AlertsTab({ auth }: { auth: TenantAuthOptions }) {
       <SurfaceCard className="space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold">Riwayat Notifikasi Multi-Channel (PRD-F-15 &amp; PRD-F-16)</h3>
+            <h3 className="text-sm font-bold text-[var(--text)]">Riwayat Notifikasi Multi-Channel</h3>
             <p className="text-xs text-[var(--text-muted)]">
-              Dedup cooldown 24 jam via craftelist-worker. Status tetap QUEUED bila kredensial FCM/SMTP/WA belum aktif di .env.
+              Notifikasi otomatis dengan jeda 24 jam agar tidak duplikat. Tetap berstatus antrean bila kredensial kanal belum aktif.
             </p>
           </div>
-          <select
-            aria-label="Filter Kanal Notifikasi"
+          <CraftSelect
+            id="alert-channel-filter"
             value={channelFilter}
-            onChange={(e) => setChannelFilter(e.target.value)}
-            className="min-h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs"
-          >
-            <option value="">Semua Kanal</option>
-            <option value="FCM_PUSH">FCM_PUSH</option>
-            <option value="EMAIL">EMAIL</option>
-            <option value="WHATSAPP">WHATSAPP</option>
-          </select>
+            onChange={setChannelFilter}
+            className="w-44"
+            options={[
+              { value: "", label: "Semua Kanal" },
+              { value: "FCM_PUSH", label: "Push Notifikasi" },
+              { value: "EMAIL", label: "Email" },
+              { value: "WHATSAPP", label: "WhatsApp" },
+            ]}
+          />
         </div>
 
         {logsQ.isLoading ? <SkeletonBlock className="h-28 w-full" /> : null}
