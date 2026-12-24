@@ -44,7 +44,7 @@ interface OutletOption {
   name: string;
 }
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 100;
 
 export function OrdersHub() {
   const router = useRouter();
@@ -53,10 +53,7 @@ export function OrdersHub() {
   const tenantId = useTenantContextStore((s) => s.activeTenantId);
   const activeRole = useTenantContextStore((s) => s.activeRole);
 
-  const [page, setPage] = useState(1);
   const [outletFilter, setOutletFilter] = useState("");
-  const [typeFilter, setTypeFilter] = useState("");
-  const [pickupDateFilter, setPickupDateFilter] = useState("");
   const [kpiFilter, setKpiFilter] = useState<KpiFilter>("all");
   const [settleOrder, setSettleOrder] = useState<OrderRecord | null>(null);
   const [voidOrder, setVoidOrder] = useState<OrderRecord | null>(null);
@@ -68,14 +65,12 @@ export function OrdersHub() {
   const enabled = Boolean(token && tenantId);
 
   const ordersQuery = useQuery({
-    queryKey: ["orders", tenantId, page, outletFilter, typeFilter, pickupDateFilter],
+    queryKey: ["orders", tenantId, outletFilter],
     queryFn: () =>
       listOrders(auth, {
-        page,
+        page: 1,
         perPage: PAGE_SIZE,
         outletId: outletFilter || undefined,
-        orderType: typeFilter || undefined,
-        pickupDate: pickupDateFilter || undefined,
       }),
     enabled,
   });
@@ -108,8 +103,6 @@ export function OrdersHub() {
   });
 
   const orders = ordersQuery.data?.data ?? [];
-  const totalCount = ordersQuery.data?.meta?.total ?? orders.length;
-  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const outlets = outletsQuery.data?.data ?? [];
   const paymentMethods = pmQuery.data?.data ?? [];
   const upcomingQuotas = quotasQuery.data?.data ?? [];
@@ -207,21 +200,30 @@ export function OrdersHub() {
             pelanggan.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          {kpiFilter !== "all" || outletFilter || typeFilter || pickupDateFilter ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {outlets.length > 1 ? (
+            <CraftSelect
+              id="orders-filter-outlet"
+              value={outletFilter}
+              onChange={(v) => setOutletFilter(v)}
+              className="w-44"
+              options={[
+                { value: "", label: "Semua Outlet" },
+                ...outlets.map((o) => ({ value: o.id, label: o.name })),
+              ]}
+            />
+          ) : null}
+          {kpiFilter !== "all" || outletFilter ? (
             <button
               type="button"
               onClick={() => {
                 setKpiFilter("all");
                 setOutletFilter("");
-                setTypeFilter("");
-                setPickupDateFilter("");
-                setPage(1);
               }}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Reset Filter
+              Reset
             </button>
           ) : null}
           <Link
@@ -240,73 +242,25 @@ export function OrdersHub() {
       </div>
 
       {upcomingQuotas.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-xs">
-          <span className="font-semibold text-[var(--text-muted)]">Kuota Harian PO:</span>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-semibold text-[var(--text-muted)]">Kuota PO Terdekat:</span>
           {upcomingQuotas.map((q) => {
             const used = q.quota_reserved + q.quota_confirmed;
             return (
               <Link
                 key={q.id}
                 href="/orders/po-quotas"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 py-1 font-mono tabular-nums hover:border-[var(--primary)]/50"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 font-mono text-[11px] tabular-nums transition hover:border-[var(--primary)]/50"
               >
-                <span className="font-semibold">{q.target_date}</span>
+                <span className="font-semibold text-[var(--text)]">{q.target_date}</span>
                 <span className="text-[var(--primary)]">
-                  [{used}/{q.quota_limit} terisi]
+                  {used}/{q.quota_limit}
                 </span>
               </Link>
             );
           })}
         </div>
       ) : null}
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <CraftSelect
-          id="orders-filter-outlet"
-          label="Filter Outlet"
-          value={outletFilter}
-          onChange={(v) => {
-            setOutletFilter(v);
-            setPage(1);
-          }}
-          options={[
-            { value: "", label: "Semua Outlet" },
-            ...outlets.map((o) => ({ value: o.id, label: o.name })),
-          ]}
-        />
-        <CraftSelect
-          id="orders-filter-type"
-          label="Filter Tipe"
-          value={typeFilter}
-          onChange={(v) => {
-            setTypeFilter(v);
-            setPage(1);
-          }}
-          options={[
-            { value: "", label: "Semua Tipe" },
-            { value: "WALK_IN", label: "Walk-In POS" },
-            { value: "PRE_ORDER", label: "Pre-Order" },
-          ]}
-        />
-        <div className="space-y-1.5">
-          <label
-            htmlFor="orders-filter-pickup"
-            className="block text-xs font-semibold text-[var(--text)]"
-          >
-            Jadwal Ambil
-          </label>
-          <input
-            id="orders-filter-pickup"
-            type="date"
-            value={pickupDateFilter}
-            onChange={(e) => {
-              setPickupDateFilter(e.target.value);
-              setPage(1);
-            }}
-            className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs"
-          />
-        </div>
-      </div>
 
       <OrderSummaryStrip
         orders={orders}
@@ -381,30 +335,6 @@ export function OrdersHub() {
           />
         )}
       />
-
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-        <span className="font-mono tabular-nums">
-          Total server: {totalCount} pesanan · Halaman {page} / {totalPages}
-        </span>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="rounded-lg border border-[var(--border)] px-3 py-1.5 font-semibold disabled:opacity-40"
-          >
-            ← Sebelumnya
-          </button>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="rounded-lg border border-[var(--border)] px-3 py-1.5 font-semibold disabled:opacity-40"
-          >
-            Berikutnya →
-          </button>
-        </div>
-      </div>
 
       {settleOrder ? (
         <SettleBalanceModal

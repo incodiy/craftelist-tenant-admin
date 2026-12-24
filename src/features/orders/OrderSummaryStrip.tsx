@@ -51,7 +51,6 @@ export function OrderSummaryStrip({
       completed,
       terminal,
       active,
-      totalGross,
       totalPaid,
       outstanding,
       outstandingCount: outstandingOrders.length,
@@ -70,20 +69,49 @@ export function OrderSummaryStrip({
     count: number;
     color: string;
     filter: KpiFilter;
+    highlighted: boolean;
   }> = [
-    { id: "awaiting", label: "Menunggu", count: stats.awaiting, color: "bg-[var(--warning)]", filter: "awaiting" },
-    { id: "process", label: "Dikonfirmasi / Produksi", count: stats.confirmed + stats.inProd, color: "bg-[var(--info)]", filter: "active" },
-    { id: "ready_done", label: "Siap / Selesai", count: stats.ready + stats.completed, color: "bg-[var(--success)]", filter: "all" },
-    { id: "terminal", label: "Void / Refund", count: stats.terminal, color: "bg-[var(--danger)]", filter: "all" },
+    {
+      id: "awaiting",
+      label: "Menunggu",
+      count: stats.awaiting,
+      color: "bg-[var(--warning)]",
+      filter: "awaiting",
+      highlighted: activeFilter === "all" || activeFilter === "awaiting" || activeFilter === "outstanding",
+    },
+    {
+      id: "process",
+      label: "Dikonfirmasi / Produksi",
+      count: stats.confirmed + stats.inProd,
+      color: "bg-[var(--info)]",
+      filter: "active",
+      highlighted: activeFilter === "all" || activeFilter === "active" || activeFilter === "outstanding",
+    },
+    {
+      id: "ready_done",
+      label: "Siap / Selesai",
+      count: stats.ready + stats.completed,
+      color: "bg-[var(--success)]",
+      filter: "all",
+      highlighted: activeFilter === "all" || activeFilter === "active",
+    },
+    {
+      id: "terminal",
+      label: "Void / Refund",
+      count: stats.terminal,
+      color: "bg-[var(--danger)]",
+      filter: "all",
+      highlighted: activeFilter === "all",
+    },
   ];
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="space-y-2.5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total Pesanan"
           value={stats.total}
-          subtitle={`${stats.poCount} Pre-Order · ${stats.walkInCount} Walk-in`}
+          subtitle={`${stats.poCount} Pre-Order · ${stats.walkInCount} Walk-In`}
           icon={<ReceiptText className="h-4 w-4" />}
           tone="neutral"
           loading={loading}
@@ -113,20 +141,7 @@ export function OrderSummaryStrip({
           tone="info"
           loading={loading}
           progress={stats.activePct}
-          progressLabel={`${stats.active} dari ${stats.total} pesanan (${stats.activePct}%)`}
-          footer={
-            <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
-              <span className="rounded-md bg-[var(--info-bg)] px-1.5 py-0.5 text-[var(--info-fg)]">
-                {stats.confirmed} Konfirmasi
-              </span>
-              <span className="rounded-md bg-[var(--info-bg)] px-1.5 py-0.5 text-[var(--info-fg)]">
-                {stats.inProd} Produksi
-              </span>
-              <span className="rounded-md bg-[var(--success-bg)] px-1.5 py-0.5 text-[var(--success-fg)]">
-                {stats.ready} Siap
-              </span>
-            </div>
-          }
+          progressLabel={`${stats.confirmed} Konfirmasi · ${stats.inProd} Produksi · ${stats.ready} Siap`}
           active={activeFilter === "active"}
           onClick={() => toggle("active")}
         />
@@ -145,16 +160,25 @@ export function OrderSummaryStrip({
       </div>
 
       {!loading && stats.total > 0 ? (
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[0_1px_2px_rgba(35,23,18,0.03)]">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <span className="font-semibold text-[var(--text)]">Distribusi Status Pesanan</span>
+        <div className="rounded-xl border border-[var(--border)]/80 bg-[var(--surface)] px-3.5 py-2.5">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-[var(--text)]">Distribusi Status</span>
+              {activeFilter !== "all" ? (
+                <span className="rounded-full bg-[var(--primary)]/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--primary)]">
+                  Menyorot filter aktif
+                </span>
+              ) : null}
+            </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--text-muted)]">
               {segments.map((seg) => (
                 <button
                   key={seg.id}
                   type="button"
-                  onClick={() => onSelectFilter(seg.filter)}
-                  className="inline-flex items-center gap-1.5 font-medium transition hover:text-[var(--text)]"
+                  onClick={() => toggle(seg.filter)}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 font-medium transition-all duration-200 hover:text-[var(--text)] ${
+                    seg.highlighted ? "opacity-100" : "opacity-35 hover:opacity-80"
+                  }`}
                 >
                   <span className={`h-2 w-2 rounded-full ${seg.color}`} aria-hidden="true" />
                   <span>{seg.label}</span>
@@ -163,14 +187,19 @@ export function OrderSummaryStrip({
               ))}
             </div>
           </div>
-          <div className="flex h-2 w-full overflow-hidden rounded-full bg-[var(--surface-elevated)]">
+          <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-[var(--surface-elevated)]">
             {segments.map((seg) =>
               seg.count > 0 ? (
-                <div
+                <button
                   key={seg.id}
-                  className={`h-full transition-all duration-300 ${seg.color}`}
+                  type="button"
+                  onClick={() => toggle(seg.filter)}
+                  className={`h-full rounded-full transition-all duration-300 ${seg.color} ${
+                    seg.highlighted ? "opacity-100" : "opacity-20 hover:opacity-60"
+                  }`}
                   style={{ width: `${(seg.count / stats.total) * 100}%` }}
-                  title={`${seg.label}: ${seg.count} pesanan`}
+                  title={`${seg.label}: ${seg.count} pesanan — klik untuk filter`}
+                  aria-label={`Filter ${seg.label}: ${seg.count} pesanan`}
                 />
               ) : null,
             )}

@@ -58,9 +58,31 @@ export function TenantShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [loggingOut, setLoggingOut] = useState(false);
   const [apiStatus, setApiStatus] = useState<ApiHealthState>("checking");
   const [themePref, setThemePref] = useState<CraftelistThemePreference>("light");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("craftelist_nav_groups");
+      if (saved) setCollapsedGroups(JSON.parse(saved) as Record<string, boolean>);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleGroup = (title: string) => {
+    setCollapsedGroups((prev) => {
+      const next = { ...prev, [title]: !prev[title] };
+      try {
+        window.localStorage.setItem("craftelist_nav_groups", JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const accessToken = useTenantContextStore((s) => s.accessToken);
   const refreshToken = useTenantContextStore((s) => s.refreshToken);
@@ -188,7 +210,7 @@ export function TenantShell({
   const renderSidebar = (compact: boolean) => (
     <div className="flex h-full flex-col">
       <div
-        className={`mb-3 flex items-center border-b border-[var(--border)] pb-3.5 ${
+        className={`flex h-14 shrink-0 items-center border-b border-[var(--border)] px-3.5 ${
           compact ? "justify-center" : "justify-between gap-2"
         }`}
       >
@@ -206,7 +228,7 @@ export function TenantShell({
       </div>
 
       {!compact && tenants.length > 1 ? (
-        <div className="mb-4">
+        <div className="px-3.5 pt-3">
           <select
             aria-label="Bisnis Aktif"
             value={activeTenantId ?? ""}
@@ -222,51 +244,76 @@ export function TenantShell({
         </div>
       ) : null}
 
-      <nav className="flex-1 space-y-4 overflow-y-auto pr-1 pt-1 pb-2" aria-label="Navigasi Tenant">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.title}>
-            {!compact ? (
-              <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                {group.title}
-              </p>
-            ) : null}
-            <div className="space-y-0.5">
-              {group.items.map((item) => {
-                const active = isActive(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    title={item.label}
-                    className={`flex items-center rounded-lg text-[13px] transition ${
-                      compact ? "justify-center p-2.5" : "gap-2.5 px-2.5 py-2"
-                    } ${
-                      active
-                        ? "bg-[var(--primary)]/12 font-semibold text-[var(--primary)]"
-                        : "font-medium text-[var(--text-muted)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text)]"
+      <nav className="flex-1 space-y-2.5 overflow-y-auto px-3 py-3" aria-label="Navigasi Tenant">
+        {NAV_GROUPS.map((group) => {
+          const hasActive = group.items.some((item) => isActive(item.href));
+          const isGroupCollapsed = !compact && Boolean(collapsedGroups[group.title]) && !hasActive;
+          return (
+            <div key={group.title}>
+              {!compact ? (
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.title)}
+                  aria-expanded={!isGroupCollapsed}
+                  className="mb-1 flex w-full items-center justify-between rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] transition hover:bg-[var(--surface-elevated)]/70 hover:text-[var(--text)]"
+                >
+                  <span>{group.title}</span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={`h-3 w-3 transition-transform duration-200 ${
+                      isGroupCollapsed ? "-rotate-90" : "rotate-0"
                     }`}
+                    aria-hidden="true"
                   >
-                    <NavIcon d={item.icon} />
-                    {!compact ? <span className="truncate">{item.label}</span> : null}
-                  </Link>
-                );
-              })}
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+              ) : null}
+              {!isGroupCollapsed ? (
+                <div className="space-y-0.5">
+                  {group.items.map((item) => {
+                    const active = isActive(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        title={item.label}
+                        className={`flex items-center rounded-lg text-[13px] transition ${
+                          compact ? "justify-center p-2.5" : "gap-2.5 px-2.5 py-2"
+                        } ${
+                          active
+                            ? "bg-[var(--primary)]/12 font-semibold text-[var(--primary)]"
+                            : "font-medium text-[var(--text-muted)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text)]"
+                        }`}
+                      >
+                        <NavIcon d={item.icon} />
+                        {!compact ? <span className="truncate">{item.label}</span> : null}
+                      </Link>
+                    );
+                  })}
+                </div>
+              ) : null}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </nav>
 
-      <div className="mt-3 border-t border-[var(--border)] pt-3">
+      <div className="flex min-h-[52px] shrink-0 items-center border-t border-[var(--border)] px-3 py-2">
         {accessToken ? (
           compact ? (
-            <div className="flex justify-center" title={footerLabel}>
+            <div className="flex w-full justify-center" title={footerLabel}>
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)]/15 text-[11px] font-bold text-[var(--primary)]">
                 {initials}
               </span>
             </div>
           ) : (
-            <div className="flex items-center gap-2.5 rounded-xl bg-[var(--surface-elevated)]/70 p-2.5">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)]/15 text-[11px] font-bold text-[var(--primary)]">
+            <div className="flex w-full items-center gap-2.5 rounded-xl bg-[var(--surface-elevated)]/60 px-2.5 py-1.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)]/15 text-[11px] font-bold text-[var(--primary)]">
                 {initials}
               </span>
               <div className="min-w-0 flex-1">
@@ -291,7 +338,7 @@ export function TenantShell({
     <div className="flex min-h-screen bg-[var(--canvas)]">
       {mobileOpen ? (
         <div className="fixed inset-0 z-50 flex md:hidden">
-          <div className="w-64 border-r border-[var(--border)] bg-[var(--surface)] p-4 shadow-2xl">
+          <div className="w-64 border-r border-[var(--border)] bg-[var(--surface)] shadow-2xl">
             {renderSidebar(false)}
           </div>
           <button
@@ -304,7 +351,7 @@ export function TenantShell({
       ) : null}
 
       <aside
-        className={`hidden h-screen shrink-0 border-r border-[var(--border)] bg-[var(--surface)] p-3.5 transition-[width] duration-200 md:sticky md:top-0 md:block ${
+        className={`hidden h-screen shrink-0 border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-200 md:sticky md:top-0 md:block ${
           collapsed ? "w-[68px]" : "w-60"
         }`}
       >

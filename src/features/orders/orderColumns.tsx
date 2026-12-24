@@ -18,6 +18,51 @@ export type OrderTableRow = OrderRecord & Record<string, unknown>;
 
 export const TERMINAL_ORDER_STATUSES = ["VOIDED", "REFUNDED", "EXPIRED"];
 
+export const ORDER_TYPE_LABELS: Record<string, string> = {
+  WALK_IN: "Walk-In",
+  PRE_ORDER: "Pre-Order",
+};
+
+export const FULFILLMENT_LABELS: Record<string, string> = {
+  PICKUP: "Ambil di Toko",
+  DELIVERY: "Antar / Kurir",
+  DINE_IN: "Makan di Tempat",
+};
+
+export const CHANNEL_LABELS: Record<string, string> = {
+  POS: "POS Kasir",
+  POS_WEB: "Web POS",
+  POS_DESKTOP: "Desktop POS",
+  STOREFRONT_WEB: "Toko Online",
+  CUSTOMER_APP: "Aplikasi Pelanggan",
+  ADMIN_MANUAL: "Input Manual",
+};
+
+export const PAYMENT_KIND_LABELS: Record<string, string> = {
+  FULL_PAYMENT: "Pembayaran Penuh",
+  DEPOSIT_DP: "Uang Muka (DP)",
+  DP: "Uang Muka (DP)",
+  BALANCE_SETTLEMENT: "Pelunasan",
+  REFUND: "Pengembalian Dana",
+};
+
+export const VERIFICATION_META: Record<string, { label: string; tone: StatusTone }> = {
+  AUTO_VERIFIED: { label: "Otomatis Terverifikasi", tone: "success" },
+  APPROVED: { label: "Disetujui", tone: "success" },
+  PENDING_MANUAL: { label: "Menunggu Verifikasi", tone: "warning" },
+  REJECTED: { label: "Ditolak", tone: "danger" },
+};
+
+export function humanizeLabel(map: Record<string, string>, raw?: string | null): string {
+  if (!raw) return "-";
+  if (map[raw]) return map[raw];
+  return raw
+    .toLowerCase()
+    .split("_")
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
+    .join(" ");
+}
+
 export const ORDER_STATUS_META: Record<string, { label: string; tone: StatusTone }> = {
   PENDING_PAYMENT: { label: "Menunggu Bayar", tone: "warning" },
   AWAITING_VERIFICATION: { label: "Menunggu Verifikasi", tone: "warning" },
@@ -68,11 +113,21 @@ export function buildOrderColumns() {
       label_en: "Type",
       sortable: true,
       filterType: "select" as const,
-      render: (val: unknown) => (
-        <span className="rounded-md bg-[var(--surface-elevated)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text)]">
-          {String(val)}
-        </span>
-      ),
+      render: (val: unknown) => {
+        const key = String(val ?? "");
+        const isPo = key === "PRE_ORDER";
+        return (
+          <span
+            className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+              isPo
+                ? "bg-[var(--primary)]/10 text-[var(--primary)]"
+                : "bg-[var(--surface-elevated)] text-[var(--text)]"
+            }`}
+          >
+            {humanizeLabel(ORDER_TYPE_LABELS, key)}
+          </span>
+        );
+      },
     },
     {
       key: "status",

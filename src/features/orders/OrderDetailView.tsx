@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { CraftReservationCountdown } from "@craftelist/ui/payment";
+import { CraftTable } from "@craftelist/ui/table";
 import {
   ActionButton,
   EmptyState,
@@ -21,6 +22,8 @@ import {
   transitionOrderStatus,
   verifyOrderPayment,
   voidOrRefundOrder,
+  type OrderItem,
+  type OrderPayment,
 } from "@/lib/f5-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import {
@@ -29,12 +32,21 @@ import {
   type PaymentMethodRef,
 } from "./OrderActionsModals";
 import {
+  CHANNEL_LABELS,
+  FULFILLMENT_LABELS,
   getOrderRoleFlags,
+  humanizeLabel,
   ORDER_STATUS_META,
+  ORDER_TYPE_LABELS,
+  PAYMENT_KIND_LABELS,
   TERMINAL_ORDER_STATUSES,
+  VERIFICATION_META,
 } from "./orderColumns";
 import { OrderNotifyBar } from "./OrderNotifyBar";
 import { PaymentProofModal } from "./PaymentProofModal";
+
+type OrderItemRow = OrderItem & Record<string, unknown>;
+type OrderPaymentRow = OrderPayment & Record<string, unknown>;
 
 export function OrderDetailView({ orderId }: { orderId: string }) {
   const queryClient = useQueryClient();
@@ -151,7 +163,9 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           <div>
             <h1 className="font-mono text-xl font-bold text-[var(--text)]">{order.order_no}</h1>
             <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              {order.order_type} · {order.fulfillment_type} · Channel {order.channel}
+              {humanizeLabel(ORDER_TYPE_LABELS, order.order_type)} ·{" "}
+              {humanizeLabel(FULFILLMENT_LABELS, order.fulfillment_type)} · Kanal{" "}
+              {humanizeLabel(CHANNEL_LABELS, order.channel)}
               {order.pickup_date ? ` · Ambil ${order.pickup_date}` : ""}
             </p>
           </div>
@@ -285,63 +299,132 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
         </div>
       </SurfaceCard>
 
-      <SurfaceCard className="space-y-2">
-        <h2 className="text-sm font-bold">Item Pesanan</h2>
-        {(order.items ?? []).map((it) => (
-          <div
-            key={it.id}
-            className="flex items-start justify-between gap-3 border-b border-[var(--border)] py-2.5 text-xs last:border-b-0"
-          >
-            <div className="space-y-1">
-              <div className="font-semibold">
-                {it.name_snapshot} ({it.sku_snapshot}) × {Number(it.qty)}
-              </div>
-              {it.modifiers && it.modifiers.length > 0 ? (
-                <div className="space-y-0.5 pl-3 text-[11px] text-[var(--text-muted)]">
-                  {it.modifiers.map((m) => (
-                    <div key={m.id}>
-                      + {m.modifier_name} ({formatIdr(m.price_delta)})
+      <div className="space-y-2">
+        <h2 className="text-sm font-bold text-[var(--text)]">Item Pesanan</h2>
+        <CraftTable<OrderItemRow>
+          tableId={`order-items-${order.id}`}
+          tier="basic"
+          language="id"
+          data={(order.items ?? []) as OrderItemRow[]}
+          emptyMessage="Tidak ada item pada pesanan ini."
+          columns={[
+            {
+              key: "name_snapshot",
+              label_id: "Produk",
+              label_en: "Product",
+              sortable: true,
+              render: (_v, row) => (
+                <div className="space-y-0.5">
+                  <div className="text-xs font-semibold text-[var(--text)]">{row.name_snapshot}</div>
+                  <div className="font-mono text-[10px] text-[var(--text-muted)]">{row.sku_snapshot}</div>
+                  {row.modifiers && row.modifiers.length > 0 ? (
+                    <div className="pt-0.5 text-[11px] text-[var(--text-muted)]">
+                      {row.modifiers.map((m) => `+ ${m.modifier_name} (${formatIdr(m.price_delta)})`).join(" · ")}
                     </div>
-                  ))}
+                  ) : null}
+                  {row.notes ? (
+                    <div className="text-[11px] italic text-[var(--text-muted)]">Catatan: {row.notes}</div>
+                  ) : null}
                 </div>
-              ) : null}
-              {it.notes ? (
-                <div className="text-[var(--text-muted)]">Catatan: {it.notes}</div>
-              ) : null}
-            </div>
-            <div className="font-mono font-semibold tabular-nums">{formatIdr(it.line_total)}</div>
-          </div>
-        ))}
-      </SurfaceCard>
+              ),
+            },
+            {
+              key: "qty",
+              label_id: "Jumlah",
+              label_en: "Qty",
+              align: "right",
+              render: (v) => <span className="font-mono text-xs tabular-nums">{Number(v ?? 0)}</span>,
+            },
+            {
+              key: "unit_price_snapshot",
+              label_id: "Harga Satuan",
+              label_en: "Unit Price",
+              align: "right",
+              render: (v) => (
+                <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                  {formatIdr(String(v ?? "0"))}
+                </span>
+              ),
+            },
+            {
+              key: "line_total",
+              label_id: "Subtotal",
+              label_en: "Subtotal",
+              align: "right",
+              render: (v) => (
+                <span className="font-mono text-xs font-bold text-[var(--text)] tabular-nums">
+                  {formatIdr(String(v ?? "0"))}
+                </span>
+              ),
+            },
+          ]}
+        />
+      </div>
 
-      <SurfaceCard className="space-y-2">
-        <h2 className="text-sm font-bold">Riwayat Pembayaran</h2>
-        {(order.payments ?? []).length === 0 ? (
-          <p className="text-xs text-[var(--text-muted)]">Belum ada pembayaran tercatat.</p>
-        ) : (
-          (order.payments ?? []).map((p) => (
-            <div
-              key={p.id}
-              className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] py-2 text-xs last:border-b-0"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold">{p.payment_kind}</span>
-                <StatusBadge label={p.verification_status} tone="neutral" />
-                {p.proof_asset_id ? (
+      <div className="space-y-2">
+        <h2 className="text-sm font-bold text-[var(--text)]">Riwayat Pembayaran</h2>
+        <CraftTable<OrderPaymentRow>
+          tableId={`order-payments-${order.id}`}
+          tier="basic"
+          language="id"
+          data={(order.payments ?? []) as OrderPaymentRow[]}
+          emptyMessage="Belum ada pembayaran tercatat."
+          columns={[
+            {
+              key: "payment_kind",
+              label_id: "Jenis Pembayaran",
+              label_en: "Payment Kind",
+              render: (v) => (
+                <span className="text-xs font-semibold text-[var(--text)]">
+                  {humanizeLabel(PAYMENT_KIND_LABELS, String(v ?? ""))}
+                </span>
+              ),
+            },
+            {
+              key: "verification_status",
+              label_id: "Status Verifikasi",
+              label_en: "Verification",
+              render: (v) => {
+                const key = String(v ?? "");
+                const vMeta = VERIFICATION_META[key] ?? {
+                  label: humanizeLabel({}, key),
+                  tone: "neutral" as const,
+                };
+                return <StatusBadge label={vMeta.label} tone={vMeta.tone} dot />;
+              },
+            },
+            {
+              key: "amount",
+              label_id: "Nominal",
+              label_en: "Amount",
+              align: "right",
+              render: (v) => (
+                <span className="font-mono text-xs font-bold text-[var(--text)] tabular-nums">
+                  {formatIdr(String(v ?? "0"))}
+                </span>
+              ),
+            },
+            {
+              key: "proof_asset_id",
+              label_id: "Bukti",
+              label_en: "Proof",
+              align: "right",
+              render: (_v, row) =>
+                row.proof_asset_id ? (
                   <button
                     type="button"
-                    onClick={() => setProofAssetId(p.proof_asset_id ?? null)}
-                    className="font-semibold text-[var(--primary)] hover:underline"
+                    onClick={() => setProofAssetId(row.proof_asset_id ?? null)}
+                    className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-[11px] font-semibold text-[var(--primary)] transition hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/5"
                   >
                     Lihat Bukti
                   </button>
-                ) : null}
-              </div>
-              <span className="font-mono font-semibold tabular-nums">{formatIdr(p.amount)}</span>
-            </div>
-          ))
-        )}
-      </SurfaceCard>
+                ) : (
+                  <span className="text-[11px] text-[var(--text-muted)]">-</span>
+                ),
+            },
+          ]}
+        />
+      </div>
 
       <OrderNotifyBar
         auth={auth}
