@@ -5,9 +5,11 @@ import { useState, type FormEvent } from "react";
 import { CraftTable } from "@craftelist/ui/table";
 import {
   ActionButton,
+  ConfirmDialog,
   CraftSelect,
   ErrorState,
   MoneyText,
+  RowActions,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
@@ -15,9 +17,11 @@ import type { TenantAuthOptions } from "@/lib/api-client";
 import {
   createModifier,
   createModifierGroup,
+  deleteModifier,
   listInventoryItems,
   listModifierGroups,
   listModifiers,
+  updateModifier,
   type DeductionTrigger,
   type ModifierDto,
   type SelectionMode,
@@ -44,13 +48,24 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
   const qc = useQueryClient();
   const [gName, setGName] = useState("");
   const [mode, setMode] = useState<SelectionMode>("MULTI");
+  const [editingModId, setEditingModId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ModifierDto | null>(null);
   const [mGroup, setMGroup] = useState("");
   const [mName, setMName] = useState("");
   const [priceDelta, setPriceDelta] = useState("0");
   const [linkItem, setLinkItem] = useState("");
   const [linkQty, setLinkQty] = useState("");
   const [trigger, setTrigger] = useState<DeductionTrigger | "">("");
-  const [msg, setMsg] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+
+  const resetModForm = () => {
+    setEditingModId(null);
+    setMName("");
+    setPriceDelta("0");
+    setLinkItem("");
+    setLinkQty("");
+    setTrigger("");
+  };
 
   const groupsQuery = useQuery({
     queryKey: ["tenant", "modifier-groups", auth.tenantId],
@@ -79,32 +94,60 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
       }),
     onSuccess: () => {
       setGName("");
-      setMsg("Grup modifier berhasil dibuat.");
+      setFeedback({ kind: "success", text: "Grup modifier berhasil dibuat." });
       void qc.invalidateQueries({ queryKey: ["tenant", "modifier-groups"] });
     },
-    onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal membuat grup."),
+    onError: (err) =>
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Gagal membuat grup.",
+      }),
   });
 
   const addModMut = useMutation({
-    mutationFn: () =>
-      createModifier(auth, {
+    mutationFn: () => {
+      const payload = {
         modifier_group_id: mGroup || groupsQuery.data?.data[0]?.id || "",
         name: mName.trim(),
         price_delta: priceDelta.trim() || "0",
         linked_inventory_item_id: linkItem || null,
         linked_qty_base: linkItem ? linkQty.trim() : null,
         deduction_trigger: linkItem ? trigger || null : null,
-      }),
+      };
+      return editingModId
+        ? updateModifier(auth, editingModId, payload)
+        : createModifier(auth, payload);
+    },
     onSuccess: () => {
-      setMName("");
-      setPriceDelta("0");
-      setLinkItem("");
-      setLinkQty("");
-      setTrigger("");
-      setMsg("Modifier berhasil ditambahkan.");
+      const wasEditing = Boolean(editingModId);
+      resetModForm();
+      setFeedback({
+        kind: "success",
+        text: wasEditing ? "Modifier berhasil diperbarui." : "Modifier berhasil ditambahkan.",
+      });
       void qc.invalidateQueries({ queryKey: ["tenant", "modifiers"] });
     },
-    onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal membuat modifier."),
+    onError: (err) =>
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Gagal menyimpan modifier.",
+      }),
+  });
+
+  const delModMut = useMutation({
+    mutationFn: (id: string) => deleteModifier(auth, id),
+    onSuccess: () => {
+      setDeleteTarget(null);
+      setFeedback({ kind: "success", text: "Modifier berhasil dihapus." });
+      void qc.invalidateQueries({ queryKey: ["tenant", "modifiers"] });
+    },
+    onError: (err) => {
+      setDeleteTarget(null);
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Gagal menghapus modifier.",
+      });
+    },
   });
 
   const modifiers = modsQuery.data?.data ?? [];
@@ -117,7 +160,7 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
           <form
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
-              setMsg(null);
+              setFeedback(null);
               addGroupMut.mutate();
             }}
             className="flex flex-wrap items-end gap-2"
@@ -128,12 +171,25 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
           </form>
         </SurfaceCard>
 
-        <SurfaceCard className="space-y-3">
-          <h2 className="text-base font-bold text-[var(--text)]">Tambah Opsi Modifier</h2>
+        <SurfaceCard className={`space-y-3 ${editingModId ? "border-[var(--primary)]/45" : ""}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[var(--text)]">
+              {editingModId ? "Edit Opsi Modifier" : "Tambah Opsi Modifier"}
+            </h2>
+            {editingModId ? (
+              <button
+                type="button"
+                onClick={resetModForm}
+                className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--surface-elevated)]"
+              >
+                Batal Edit
+              </button>
+            ) : null}
+          </div>
           <form
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
-              setMsg(null);
+              setFeedback(null);
               addModMut.mutate();
             }}
             className="grid gap-2.5 sm:grid-cols-2"
@@ -145,7 +201,7 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
               options={(groupsQuery.data?.data ?? []).map((g) => ({ value: g.id, label: g.name }))}
             />
             <input value={mName} onChange={(e) => setMName(e.target.value)} placeholder="Nama modifier" required className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
-            <input value={priceDelta} onChange={(e) => setPriceDelta(e.target.value)} placeholder="Tambahan harga (Rp)" required className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+            <input value={priceDelta} onChange={(e) => setPriceDelta(e.target.value)} placeholder="Tambahan harga (Rp)" required className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums" />
             <CraftSelect
               value={linkItem}
               onChange={setLinkItem}
@@ -157,7 +213,7 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
             />
             {linkItem ? (
               <>
-                <input value={linkQty} onChange={(e) => setLinkQty(e.target.value)} placeholder="Qty potong stok (>0)" required className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+                <input value={linkQty} onChange={(e) => setLinkQty(e.target.value)} placeholder="Qty potong stok (>0)" required className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums" />
                 <CraftSelect
                   value={trigger}
                   onChange={(v) => setTrigger(v as DeductionTrigger)}
@@ -167,13 +223,25 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
               </>
             ) : null}
             <ActionButton type="submit" disabled={addModMut.isPending || (groupsQuery.data?.data.length ?? 0) === 0} className="min-h-10 sm:col-span-2">
-              Simpan Modifier
+              {addModMut.isPending ? "Menyimpan..." : editingModId ? "Simpan Perubahan" : "Simpan Modifier"}
             </ActionButton>
           </form>
         </SurfaceCard>
       </div>
-      {msg ? <p className="text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
+      {feedback ? (
+        <div
+          className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+            feedback.kind === "error"
+              ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/60 text-[var(--danger-fg)]"
+              : "border-[var(--success)]/40 bg-[var(--success-bg)]/60 text-[var(--success-fg)]"
+          }`}
+        >
+          {feedback.text}
+        </div>
+      ) : null}
 
+      {groupsQuery.isError ? <ErrorState message={groupsQuery.error.message} onRetry={() => void groupsQuery.refetch()} /> : null}
+      {itemsQuery.isError ? <ErrorState message={itemsQuery.error.message} onRetry={() => void itemsQuery.refetch()} /> : null}
       {modsQuery.isError ? <ErrorState message={modsQuery.error.message} onRetry={() => void modsQuery.refetch()} /> : null}
 
       <CraftTable<ModifierRow>
@@ -226,6 +294,34 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
             render: (v) => <MoneyText value={String(v ?? "0")} />,
           },
         ]}
+        actions={(row) => (
+          <RowActions
+            onEdit={() => {
+              setEditingModId(row.id);
+              setMGroup(row.modifier_group_id);
+              setMName(row.name);
+              setPriceDelta(String(row.price_delta ?? "0"));
+              setLinkItem(row.linked_inventory_item_id ?? "");
+              setLinkQty(row.linked_qty_base ? String(row.linked_qty_base) : "");
+              setTrigger(row.deduction_trigger ?? "");
+              setFeedback(null);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            editLabel="Edit modifier"
+            onDelete={() => setDeleteTarget(row)}
+            deleteLabel="Hapus modifier"
+            deleteDisabled={delModMut.isPending}
+          />
+        )}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={`Hapus Modifier "${deleteTarget?.name ?? ""}"?`}
+        description="Opsi modifier akan dinonaktifkan secara aman tanpa menghapus histori pesanan."
+        confirmLabel="Hapus"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && delModMut.mutate(deleteTarget.id)}
       />
     </div>
   );

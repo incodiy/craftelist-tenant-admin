@@ -282,6 +282,14 @@ export function createProductVariant(
   );
 }
 
+export function deleteProduct(auth: TenantAuthOptions, productId: string) {
+  return tenantRequest<{ deleted: boolean }>(
+    `/products/${productId}`,
+    { method: "DELETE" },
+    auth,
+  );
+}
+
 export function listModifierGroups(auth: TenantAuthOptions) {
   return tenantRequest<ModifierGroupDto[]>("/modifiers/groups?page=1&per_page=100", { method: "GET" }, auth);
 }
@@ -310,6 +318,26 @@ export function createModifier(
   return tenantRequest<ModifierDto>(
     "/modifiers",
     { method: "POST", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
+export function updateModifier(
+  auth: TenantAuthOptions,
+  modifierId: string,
+  payload: Omit<ModifierDto, "id">,
+) {
+  return tenantRequest<ModifierDto>(
+    `/modifiers/${modifierId}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
+export function deleteModifier(auth: TenantAuthOptions, modifierId: string) {
+  return tenantRequest<{ deleted: boolean }>(
+    `/modifiers/${modifierId}`,
+    { method: "DELETE" },
     auth,
   );
 }

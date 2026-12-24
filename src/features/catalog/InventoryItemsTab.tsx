@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { CraftTable } from "@craftelist/ui/table";
 import {
   ActionButton,
+  ConfirmDialog,
   CraftSelect,
   ErrorState,
   MoneyText,
@@ -42,7 +43,8 @@ const ITEM_TYPE_OPTIONS = (Object.keys(ITEM_TYPE_META) as InventoryItemType[]).m
 export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
   const qc = useQueryClient();
   const [filterType, setFilterType] = useState<InventoryItemType | "">("");
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingItem, setEditingItem] = useState<InventoryItemDto | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<InventoryItemDto | null>(null);
   const [sku, setSku] = useState("");
   const [name, setName] = useState("");
   const [itemType, setItemType] = useState<InventoryItemType>("RAW_MATERIAL");
@@ -50,10 +52,10 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
   const [unitId, setUnitId] = useState("");
   const [unitCost, setUnitCost] = useState("");
   const [subGroup, setSubGroup] = useState("");
-  const [msg, setMsg] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
   const resetForm = () => {
-    setEditingId(null);
+    setEditingItem(null);
     setSku("");
     setName("");
     setUnitCost("");
@@ -87,30 +89,49 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
         category_id: categoryId || catsQuery.data?.data[0]?.id || "",
         base_unit_id: unitId || unitsQuery.data?.data[0]?.id || "",
         reference_unit_cost: unitCost.trim() || "0",
-        pack_size_base_qty: "1",
-        min_stock_alert: "0",
+        pack_size_base_qty: editingItem?.pack_size_base_qty ?? "1",
+        min_stock_alert: editingItem?.min_stock_alert ?? "0",
+        default_shelf_life_days: editingItem?.default_shelf_life_days ?? null,
+        purchase_unit_id: editingItem?.purchase_unit_id ?? null,
+        default_storage_location_id: editingItem?.default_storage_location_id ?? null,
         substitution_group: subGroup.trim() || null,
       };
-      return editingId
-        ? updateInventoryItem(auth, editingId, payload)
+      return editingItem
+        ? updateInventoryItem(auth, editingItem.id, payload)
         : createInventoryItem(auth, payload);
     },
     onSuccess: () => {
-      const wasEditing = Boolean(editingId);
+      const wasEditing = Boolean(editingItem);
       resetForm();
-      setMsg(wasEditing ? "Item persediaan berhasil diperbarui." : "Item persediaan berhasil ditambahkan.");
+      setFeedback({
+        kind: "success",
+        text: wasEditing
+          ? "Item persediaan berhasil diperbarui."
+          : "Item persediaan berhasil ditambahkan.",
+      });
       void qc.invalidateQueries({ queryKey: ["tenant", "inventory-items"] });
     },
-    onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal menyimpan item."),
+    onError: (err) =>
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Gagal menyimpan item.",
+      }),
   });
 
   const delMut = useMutation({
     mutationFn: (id: string) => deleteInventoryItem(auth, id),
     onSuccess: () => {
-      setMsg("Item persediaan dihapus.");
+      setDeleteTarget(null);
+      setFeedback({ kind: "success", text: "Item persediaan dihapus." });
       void qc.invalidateQueries({ queryKey: ["tenant", "inventory-items"] });
     },
-    onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal menghapus item."),
+    onError: (err) => {
+      setDeleteTarget(null);
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Gagal menghapus item.",
+      });
+    },
   });
 
   const items = itemsQuery.data?.data ?? [];
@@ -150,12 +171,12 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
         />
       </div>
 
-      <SurfaceCard className={editingId ? "border-[var(--primary)]/45" : ""}>
+      <SurfaceCard className={editingItem ? "border-[var(--primary)]/45" : ""}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold text-[var(--text)]">
-            {editingId ? "Edit Bahan / Kemasan / Sub-Resep" : "Tambah Bahan / Kemasan / Sub-Resep"}
+            {editingItem ? "Edit Bahan / Kemasan / Sub-Resep" : "Tambah Bahan / Kemasan / Sub-Resep"}
           </h2>
-          {editingId ? (
+          {editingItem ? (
             <button
               type="button"
               onClick={resetForm}
@@ -168,7 +189,7 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
         <form
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
-            setMsg(null);
+            setFeedback(null);
             saveMut.mutate();
           }}
           className="mt-3 grid gap-3 md:grid-cols-4 md:items-end"
@@ -181,7 +202,7 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
             onChange={(v) => setItemType(v as InventoryItemType)}
             options={ITEM_TYPE_OPTIONS}
           />
-          <input value={unitCost} onChange={(e) => setUnitCost(e.target.value)} placeholder="Biaya / unit dasar (Rp)" required className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+          <input value={unitCost} onChange={(e) => setUnitCost(e.target.value)} placeholder="Biaya / unit dasar (Rp)" required className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums" />
           <CraftSelect
             id="inv-item-cat"
             value={categoryId || catsQuery.data?.data[0]?.id || ""}
@@ -201,12 +222,24 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
           />
           <input value={subGroup} onChange={(e) => setSubGroup(e.target.value)} placeholder="Grup Substitusi (opsional)" className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
           <ActionButton type="submit" disabled={saveMut.isPending} className="min-h-10">
-            {saveMut.isPending ? "Menyimpan..." : editingId ? "Simpan Perubahan" : "+ Simpan Item"}
+            {saveMut.isPending ? "Menyimpan..." : editingItem ? "Simpan Perubahan" : "+ Simpan Item"}
           </ActionButton>
         </form>
-        {msg ? <p className="mt-3 text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
+        {feedback ? (
+          <div
+            className={`mt-3 rounded-xl border px-3 py-2 text-xs font-medium ${
+              feedback.kind === "error"
+                ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/60 text-[var(--danger-fg)]"
+                : "border-[var(--success)]/40 bg-[var(--success-bg)]/60 text-[var(--success-fg)]"
+            }`}
+          >
+            {feedback.text}
+          </div>
+        ) : null}
       </SurfaceCard>
 
+      {catsQuery.isError ? <ErrorState message={catsQuery.error.message} onRetry={() => void catsQuery.refetch()} /> : null}
+      {unitsQuery.isError ? <ErrorState message={unitsQuery.error.message} onRetry={() => void unitsQuery.refetch()} /> : null}
       {itemsQuery.isError ? <ErrorState message={itemsQuery.error.message} onRetry={() => void itemsQuery.refetch()} /> : null}
 
       <CraftTable<ItemRow>
@@ -267,7 +300,7 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
         actions={(row) => (
           <RowActions
             onEdit={() => {
-              setEditingId(row.id);
+              setEditingItem(row);
               setSku(row.sku_code);
               setName(row.name);
               setItemType(row.item_type);
@@ -275,15 +308,24 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
               setUnitId(row.base_unit_id);
               setUnitCost(String(row.reference_unit_cost ?? "0"));
               setSubGroup(row.substitution_group ?? "");
-              setMsg(null);
+              setFeedback(null);
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
             editLabel="Edit item"
-            onDelete={() => delMut.mutate(row.id)}
+            onDelete={() => setDeleteTarget(row)}
             deleteLabel="Hapus item"
             deleteDisabled={delMut.isPending}
           />
         )}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={`Hapus Item "${deleteTarget?.name ?? ""}"?`}
+        description="Item akan dinonaktifkan secara aman (soft-delete) tanpa menghapus histori stok dan resep."
+        confirmLabel="Hapus"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && delMut.mutate(deleteTarget.id)}
       />
     </div>
   );

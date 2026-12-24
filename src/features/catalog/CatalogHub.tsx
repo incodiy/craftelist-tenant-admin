@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { SurfaceCard } from "@craftelist/ui/primitives";
+import { EmptyState, SurfaceCard } from "@craftelist/ui/primitives";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { InventoryItemsTab } from "./InventoryItemsTab";
 import { ModifiersTab } from "./ModifiersTab";
@@ -26,10 +26,14 @@ export function CatalogHub() {
 
   if (!accessToken || !activeTenantId) {
     return (
-      <SurfaceCard>
-        <p className="text-sm">
-          Silakan <Link href="/login" className="font-semibold text-[var(--primary)] underline">masuk terlebih dahulu</Link> untuk mengelola bahan, produk, dan modifier.
-        </p>
+      <SurfaceCard className="mx-auto max-w-lg p-6">
+        <EmptyState
+          title="Sesi tenant belum aktif"
+          description="Masuk terlebih dahulu untuk mengelola bahan, produk, dan modifier."
+        />
+        <Link href="/login" className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)]">
+          Masuk ke Craftelist →
+        </Link>
       </SurfaceCard>
     );
   }
@@ -39,12 +43,12 @@ export function CatalogHub() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold">Bahan, Katalog & Modifier</h1>
+        <h1 className="text-2xl font-bold">Bahan, Katalog &amp; Modifier</h1>
         <p className="text-sm text-[var(--text-muted)]">
           Kelola bahan baku, kemasan, produk + resep atomik, varian SKU, serta grup modifier terhubung stok.
         </p>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="inline-flex flex-wrap gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 p-1">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -52,8 +56,8 @@ export function CatalogHub() {
             onClick={() => setTab(t.id)}
             className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
               tab === t.id
-                ? "bg-[var(--primary)] text-white"
-                : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
+                ? "bg-[var(--primary)] text-[var(--primary-fg)] shadow-sm"
+                : "text-[var(--text-muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]"
             }`}
           >
             {t.label}

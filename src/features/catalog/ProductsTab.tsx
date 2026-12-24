@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useState, type FormEvent } from "react";
 import {
   ActionButton,
+  ConfirmDialog,
   CraftSelect,
   EmptyState,
   ErrorState,
@@ -13,16 +14,25 @@ import {
   SkeletonBlock,
   StatusBadge,
   SurfaceCard,
+  Trash2,
 } from "@craftelist/ui/primitives";
 import { tenantRequest, type TenantAuthOptions } from "@/lib/api-client";
 import {
   createProductWithRecipe,
+  deleteProduct,
   listInventoryItems,
   listProducts,
   type FulfillmentMode,
   type MasterRefItem,
+  type ProductDto,
   type RecipeIngredientInput,
 } from "@/lib/f3-api";
+
+const MODE_LABELS: Record<FulfillmentMode, string> = {
+  HYBRID: "Hybrid (Ready + PO)",
+  MADE_TO_STOCK: "Ready Stock",
+  MADE_TO_ORDER_PO: "Pre-Order",
+};
 
 const CraftEditor = dynamic(
   () => import("@craftelist/ui").then((m) => m.CraftEditor),
@@ -47,7 +57,8 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
   const [ings, setIngs] = useState<RecipeIngredientInput[]>([
     { inventory_item_id: "", qty_per_base_recipe: "100", scales_with_yield: true, is_packaging: false },
   ]);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ProductDto | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
   const prodsQuery = useQuery({
     queryKey: ["tenant", "products", auth.tenantId],
@@ -104,12 +115,35 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
       setPrice("");
       setDescHtml("");
       setRecName("");
-      setMsg("Produk beserta varian & resep berhasil dibuat secara atomik.");
+      setFeedback({
+        kind: "success",
+        text: "Produk beserta varian & resep berhasil dibuat secara atomik.",
+      });
       void qc.invalidateQueries({ queryKey: ["tenant", "products"] });
       void qc.invalidateQueries({ queryKey: ["tenant", "recipes"] });
       void qc.invalidateQueries({ queryKey: ["tenant", "inventory-items"] });
     },
-    onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal menyimpan produk."),
+    onError: (err) =>
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Gagal menyimpan produk.",
+      }),
+  });
+
+  const delMut = useMutation({
+    mutationFn: (id: string) => deleteProduct(auth, id),
+    onSuccess: () => {
+      setDeleteTarget(null);
+      setFeedback({ kind: "success", text: "Produk & seluruh variannya berhasil dihapus." });
+      void qc.invalidateQueries({ queryKey: ["tenant", "products"] });
+    },
+    onError: (err) => {
+      setDeleteTarget(null);
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Gagal menghapus produk.",
+      });
+    },
   });
 
   function updateIng(idx: number, patch: Partial<RecipeIngredientInput>) {
@@ -118,7 +152,7 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    setMsg(null);
+    setFeedback(null);
     createMut.mutate();
   }
 
@@ -153,7 +187,7 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
             </div>
             <div className="space-y-1">
               <label className="text-xs font-semibold text-[var(--text-muted)]">Harga Jual (Rp)</label>
-              <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="55000" required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm" />
+              <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="55000" required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 font-mono text-sm tabular-nums" />
             </div>
             <CraftSelect
               id="prod-mode"
@@ -185,12 +219,12 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
             />
             <div className="space-y-1">
               <label className="text-xs font-semibold text-[var(--text-muted)]">Bobot Kuota PO</label>
-              <input value={poWeight} onChange={(e) => setPoWeight(e.target.value)} type="number" min={1} placeholder="1" className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm" />
+              <input value={poWeight} onChange={(e) => setPoWeight(e.target.value)} type="number" min={1} placeholder="1" className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 font-mono text-sm tabular-nums" />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold text-[var(--text-muted)]">Deskripsi Produk (CraftEditor — sanitasi ganda ammonia &amp; DOMPurify)</p>
+            <p className="text-xs font-semibold text-[var(--text-muted)]">Deskripsi Produk (ditampilkan di halaman toko online)</p>
             <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
               <CraftEditor height={200} initialContent={descHtml} onChange={({ html }) => setDescHtml(html)} />
             </div>
@@ -200,8 +234,8 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
             <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Komponen Resep Awal</p>
             <div className="grid gap-2 sm:grid-cols-3">
               <input value={recName} onChange={(e) => setRecName(e.target.value)} placeholder="Nama resep" className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-              <input value={multiplier} onChange={(e) => setMultiplier(e.target.value)} placeholder="Multiplier (mis. 4)" className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-              <input value={yieldQty} onChange={(e) => setYieldQty(e.target.value)} placeholder="Expected Yield (mis. 5)" className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
+              <input value={multiplier} onChange={(e) => setMultiplier(e.target.value)} placeholder="Multiplier (mis. 4)" className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 font-mono text-sm tabular-nums" />
+              <input value={yieldQty} onChange={(e) => setYieldQty(e.target.value)} placeholder="Expected Yield (mis. 5)" className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 font-mono text-sm tabular-nums" />
             </div>
             {ings.map((ing, idx) => (
               <div key={idx} className="flex flex-wrap items-center gap-2">
@@ -212,11 +246,22 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
                   className="min-w-48 flex-1"
                   options={allItems.map((it) => ({ value: it.id, label: `${it.sku_code} — ${it.name}` }))}
                 />
-                <input value={ing.qty_per_base_recipe} onChange={(e) => updateIng(idx, { qty_per_base_recipe: e.target.value })} placeholder="Qty" required className="min-h-10 w-24 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+                <input value={ing.qty_per_base_recipe} onChange={(e) => updateIng(idx, { qty_per_base_recipe: e.target.value })} placeholder="Qty" required className="min-h-10 w-24 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs tabular-nums" />
                 <label className="flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs">
                   <input type="checkbox" checked={ing.is_packaging} onChange={(e) => updateIng(idx, { is_packaging: e.target.checked, scales_with_yield: !e.target.checked })} className="accent-[var(--primary)]" />
                   Kemasan
                 </label>
+                {ings.length > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setIngs((p) => p.filter((_, i) => i !== idx))}
+                    title="Hapus baris bahan"
+                    aria-label="Hapus baris bahan"
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--danger)]/35 bg-[var(--danger-bg)]/50 text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                ) : null}
               </div>
             ))}
             <ActionButton type="button" variant="secondary" onClick={() => setIngs((p) => [...p, { inventory_item_id: "", qty_per_base_recipe: "1", scales_with_yield: true, is_packaging: false }])}>
@@ -227,10 +272,23 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
           <ActionButton type="submit" disabled={createMut.isPending}>
             {createMut.isPending ? "Menyimpan..." : "Simpan Produk + Resep"}
           </ActionButton>
-          {msg ? <p className="text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
+          {feedback ? (
+            <div
+              className={`rounded-xl border px-3 py-2 text-xs font-medium ${
+                feedback.kind === "error"
+                  ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/60 text-[var(--danger-fg)]"
+                  : "border-[var(--success)]/40 bg-[var(--success-bg)]/60 text-[var(--success-fg)]"
+              }`}
+            >
+              {feedback.text}
+            </div>
+          ) : null}
         </form>
       </SurfaceCard>
 
+      {catsQuery.isError ? <ErrorState message={catsQuery.error.message} onRetry={() => void catsQuery.refetch()} /> : null}
+      {unitsQuery.isError ? <ErrorState message={unitsQuery.error.message} onRetry={() => void unitsQuery.refetch()} /> : null}
+      {itemsQuery.isError ? <ErrorState message={itemsQuery.error.message} onRetry={() => void itemsQuery.refetch()} /> : null}
       {prodsQuery.isLoading ? <SkeletonBlock className="h-32 w-full" /> : null}
       {prodsQuery.isError ? <ErrorState message={prodsQuery.error.message} onRetry={() => void prodsQuery.refetch()} /> : null}
       {!prodsQuery.isLoading && !prodsQuery.isError && (prodsQuery.data?.data.length ?? 0) === 0 ? (
@@ -244,7 +302,18 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
                 <h3 className="font-semibold">{p.name}</h3>
                 <p className="text-xs text-[var(--text-muted)]">/{p.slug}</p>
               </div>
-              <StatusBadge label={p.is_published_storefront ? "LIVE" : "DRAFT"} tone={p.is_published_storefront ? "success" : "neutral"} />
+              <div className="flex items-center gap-1.5">
+                <StatusBadge label={p.is_published_storefront ? "Aktif" : "Draf"} tone={p.is_published_storefront ? "success" : "neutral"} dot />
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(p)}
+                  title="Hapus produk"
+                  aria-label="Hapus produk"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--danger)]/35 bg-[var(--danger-bg)]/50 text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
             {p.description ? (
               <SafeRichHtml html={p.description} className="mt-2 text-xs text-[var(--text-muted)]" />
@@ -253,14 +322,14 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
               {p.variants.map((v) => (
                 <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-elevated)] px-3 py-2 text-xs">
                   <div>
-                    <span className="font-semibold">{v.sku_code}</span> — {v.name} ({v.product_fulfillment_mode})
+                    <span className="font-mono font-semibold">{v.sku_code}</span> — {v.name} ({MODE_LABELS[v.product_fulfillment_mode] ?? v.product_fulfillment_mode})
                   </div>
                   <div className="flex items-center gap-2">
                     <MoneyText value={v.selling_price} />
                     {v.live_hpp_murni_low ? (
                       <span className="text-[var(--text-muted)]">HPP: <MoneyText value={v.live_hpp_murni_low} /></span>
                     ) : null}
-                    {v.is_margin_eroded ? <StatusBadge label="MARGIN EROSI" tone="danger" /> : null}
+                    {v.is_margin_eroded ? <StatusBadge label="Margin Erosi" tone="danger" dot /> : null}
                   </div>
                 </div>
               ))}
@@ -268,6 +337,15 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
           </SurfaceCard>
         ))}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={`Hapus Produk "${deleteTarget?.name ?? ""}"?`}
+        description="Produk dan seluruh variannya akan dinonaktifkan secara aman (soft-delete) tanpa menghapus histori pesanan."
+        confirmLabel="Hapus"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && delMut.mutate(deleteTarget.id)}
+      />
     </div>
   );
 }
