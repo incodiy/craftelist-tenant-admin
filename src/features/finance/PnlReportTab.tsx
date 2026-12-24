@@ -1,7 +1,18 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { formatIdr, StatCard } from "@craftelist/ui/primitives";
+import {
+  ActionButton,
+  Clock,
+  ErrorState,
+  Flame,
+  formatIdr,
+  ReceiptText,
+  SkeletonBlock,
+  StatCard,
+  SurfaceCard,
+  Wallet,
+} from "@craftelist/ui/primitives";
 import { useState } from "react";
 import { getProfitAndLoss } from "../../lib/f7-api";
 import { useTenantContextStore } from "../../stores/tenant-context";
@@ -27,29 +38,31 @@ interface PnlRowProps {
 function PnlRow({ label, value, hint, emphasis = "normal" }: PnlRowProps) {
   const valClass =
     emphasis === "minus"
-      ? "text-red-700 dark:text-red-400"
+      ? "text-[var(--danger-fg)]"
       : emphasis === "plus"
-        ? "text-emerald-700 dark:text-emerald-400"
+        ? "text-[var(--success-fg)]"
         : emphasis === "total"
-          ? "text-lg font-bold text-[var(--color-espresso-ink)]"
+          ? "text-lg font-bold text-[var(--text)]"
           : emphasis === "subtotal"
-            ? "font-semibold text-[var(--color-espresso-ink)]"
-            : "text-[var(--color-espresso-ink)]";
+            ? "font-bold text-[var(--text)]"
+            : "text-[var(--text)]";
 
   const rowBg =
     emphasis === "total"
-      ? "bg-[var(--color-oven-peach)]/20 font-semibold"
+      ? "bg-[color-mix(in_srgb,var(--primary)_9%,var(--surface))] font-semibold"
       : emphasis === "subtotal"
-        ? "bg-[var(--color-warm-linen)]/50"
-        : "";
+        ? "bg-[var(--surface-elevated)]/60"
+        : "hover:bg-[var(--surface-elevated)]/35";
 
   return (
-    <div className={`flex items-start justify-between gap-4 border-b border-[var(--color-border-subtle)] px-4 py-3 ${rowBg}`}>
+    <div className={`flex items-start justify-between gap-4 border-b border-[var(--border)] px-5 py-3.5 transition-colors last:border-b-0 ${rowBg}`}>
       <div>
-        <div className="text-sm text-[var(--color-espresso-ink)]">{label}</div>
-        {hint ? <div className="text-xs text-[var(--color-espresso-muted)]">{hint}</div> : null}
+        <div className={`text-sm ${emphasis === "subtotal" || emphasis === "total" ? "font-bold" : "font-medium"} text-[var(--text)]`}>
+          {label}
+        </div>
+        {hint ? <div className="mt-0.5 text-xs text-[var(--text-muted)]">{hint}</div> : null}
       </div>
-      <div className={`font-mono text-sm tabular-nums whitespace-nowrap ${valClass}`}>{value}</div>
+      <div className={`whitespace-nowrap font-mono text-sm tabular-nums ${valClass}`}>{value}</div>
     </div>
   );
 }
@@ -70,154 +83,176 @@ export function PnlReportTab() {
 
   if (!isOwner) {
     return (
-      <div className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-        Laporan Laba Rugi (P&amp;L) dan ringkasan arus kas <strong>PRIBADI</strong> bersifat eksklusif untuk peran <strong>OWNER</strong>.
-      </div>
+      <SurfaceCard className="border-[var(--warning)]/40 bg-[var(--warning-bg)]/40 p-5 text-sm text-[var(--warning-fg)]">
+        Laporan Laba Rugi dan ringkasan arus kas pribadi hanya dapat diakses oleh <strong>Pemilik Usaha</strong>.
+      </SurfaceCard>
     );
   }
 
   const data = pnlQuery.data?.data;
+  const netPositive = data ? Number(data.net_business_profit ?? 0) >= 0 : true;
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-card)] p-4">
-        <div>
-          <label className="mb-1 block text-xs font-medium text-[var(--color-espresso-muted)]">
-            Dari Tanggal
-          </label>
-          <input
-            type="date"
-            value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-            className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-surface-bg)] px-3 py-2 text-sm text-[var(--color-espresso-ink)]"
-          />
+      <SurfaceCard className="flex flex-wrap items-end justify-between gap-4 p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1.5">
+            <label htmlFor="pnl-from" className="block text-xs font-semibold text-[var(--text)]">
+              Dari Tanggal
+            </label>
+            <input
+              id="pnl-from"
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text)]"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="pnl-to" className="block text-xs font-semibold text-[var(--text)]">
+              Sampai Tanggal
+            </label>
+            <input
+              id="pnl-to"
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text)]"
+            />
+          </div>
         </div>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-[var(--color-espresso-muted)]">
-            Sampai Tanggal
-          </label>
-          <input
-            type="date"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-            className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-surface-bg)] px-3 py-2 text-sm text-[var(--color-espresso-ink)]"
-          />
-        </div>
-        <button
+        <ActionButton
           type="button"
           onClick={() => void pnlQuery.refetch()}
-          className="rounded-lg bg-[var(--color-oven-terracotta)] px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+          className="min-h-10 px-5"
         >
-          Muat Ulang
-        </button>
-      </div>
+          Muat Ulang Laporan
+        </ActionButton>
+      </SurfaceCard>
 
       {pnlQuery.isLoading ? (
-        <div className="h-64 animate-pulse rounded-xl bg-[var(--color-warm-linen)]/60" />
+        <SkeletonBlock className="h-64 w-full" />
       ) : pnlQuery.isError ? (
-        <div className="rounded-xl border border-red-300 bg-red-50 p-5 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
-          <div className="mb-2 font-medium">Gagal memuat Laporan Laba Rugi</div>
-          <div className="mb-3">{pnlQuery.error instanceof Error ? pnlQuery.error.message : "Terjadi kesalahan jaringan."}</div>
-          <button
-            type="button"
-            onClick={() => void pnlQuery.refetch()}
-            className="rounded-lg border border-red-400 px-3 py-1.5 text-xs font-medium hover:bg-red-100 dark:hover:bg-red-900/40"
-          >
-            Coba Lagi
-          </button>
-        </div>
+        <ErrorState
+          message={pnlQuery.error instanceof Error ? pnlQuery.error.message : "Gagal memuat Laporan Laba Rugi."}
+          onRetry={() => void pnlQuery.refetch()}
+        />
       ) : data ? (
         <>
-          <div className="grid gap-4 md:grid-cols-4">
-            <StatCard label="Omzet Bersih" value={formatIdr(data.net_revenue)} />
-            <StatCard label="Laba Kotor" value={formatIdr(data.gross_profit)} />
-            <StatCard label="Laba Bersih Usaha" value={formatIdr(data.net_business_profit)} />
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
-              label="Kas PRIBADI (Terisolasi)"
+              label="Omzet Bersih"
+              value={formatIdr(data.net_revenue)}
+              subtitle="Setelah dikurangi retur & refund"
+              icon={<ReceiptText className="h-4 w-4" />}
+              tone="info"
+            />
+            <StatCard
+              label="Laba Kotor"
+              value={formatIdr(data.gross_profit)}
+              subtitle="Omzet bersih dikurangi biaya bahan"
+              icon={<Flame className="h-4 w-4" />}
+              tone="success"
+            />
+            <StatCard
+              label="Laba Bersih Usaha"
+              value={formatIdr(data.net_business_profit)}
+              subtitle={netPositive ? "Performa usaha positif" : "Beban usaha melebihi omzet"}
+              icon={<Wallet className="h-4 w-4" />}
+              tone={netPositive ? "primary" : "danger"}
+            />
+            <StatCard
+              label="Kas Pribadi (Terisolasi)"
               value={formatIdr(data.personal_cash_out)}
+              subtitle="Tidak memengaruhi laba usaha"
+              icon={<Clock className="h-4 w-4" />}
+              tone="warning"
             />
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-card)]">
-            <div className="border-b border-[var(--color-border-subtle)] px-4 py-3 text-sm font-semibold text-[var(--color-espresso-ink)]">
-              Rincian Laba Rugi Bebas Double-Counting ({data.date_from} s.d. {data.date_to})
+          <SurfaceCard className="overflow-hidden p-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-elevated)]/40 px-5 py-3.5">
+              <span className="text-sm font-bold text-[var(--text)]">Rincian Laba Rugi</span>
+              <span className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
+                {data.date_from} s.d. {data.date_to}
+              </span>
             </div>
             <PnlRow
-              label="Omzet Pesanan Selesai (COMPLETED / REFUNDED)"
-              hint="Diakui pada tanggal pesanan selesai/diserahkan (completed_at)"
+              label="Omzet Pesanan Selesai"
+              hint="Diakui pada tanggal pesanan selesai atau diserahkan ke pelanggan."
               value={formatIdr(data.gross_revenue_completed)}
               emphasis="plus"
             />
             <PnlRow
-              label="Retur / Refund (Contra-Revenue)"
-              hint="Diakui pada tanggal uang dikembalikan (order_payments.paid_at)"
+              label="Retur & Pengembalian Dana"
+              hint="Diakui pada tanggal dana dikembalikan ke pelanggan."
               value={`- ${formatIdr(data.refund_contra_revenue)}`}
               emphasis="minus"
             />
             <PnlRow
-              label="Omzet Bersih (Net Revenue)"
+              label="Omzet Bersih"
               value={formatIdr(data.net_revenue)}
               emphasis="subtotal"
             />
             <PnlRow
-              label="Direct COGS Aktual (FEFO Lot)"
-              hint="Murni biaya bahan baku, modifier & kemasan aktual (bukan HPP simulasi)"
+              label="Biaya Bahan Baku & Kemasan Aktual"
+              hint="Dihitung dari pemakaian lot stok aktual, bukan estimasi HPP."
               value={`- ${formatIdr(data.direct_cogs_actual)}`}
               emphasis="minus"
             />
             <PnlRow
-              label="Laba Kotor (Gross Profit)"
+              label="Laba Kotor"
               value={formatIdr(data.gross_profit)}
               emphasis="subtotal"
             />
             <PnlRow
-              label="Beban Operasional BISNIS Riil"
-              hint="Gas, listrik, upah, kurir (tidak termasuk PRIBADI, OWNER_DRAW, SUPPLIER_PAYMENT, CAPEX)"
+              label="Beban Operasional Bisnis"
+              hint="Gas, listrik, upah, kurir (tidak termasuk kas pribadi, belanja pemasok, dan aset)."
               value={`- ${formatIdr(data.business_operational_expense)}`}
               emphasis="minus"
             />
             <PnlRow
-              label="Beban Waste / Spoilage"
-              hint="Single-source: batch gagal (yield=0) + write-off lot kedaluwarsa"
+              label="Beban Bahan Rusak & Gagal Produksi"
+              hint="Gabungan batch gagal total dan penghapusan stok kedaluwarsa."
               value={`- ${formatIdr(data.waste_spoilage_expense)}`}
               emphasis="minus"
             />
             <PnlRow
               label="Pendapatan Lain-Lain (DP Hangus)"
-              hint="Titipan DP PO yang dibatalkan dengan status hangus"
+              hint="Uang muka Pre-Order yang dibatalkan dengan status hangus."
               value={`+ ${formatIdr(data.dp_forfeit_other_income)}`}
               emphasis="plus"
             />
             <PnlRow
-              label="Laba Bersih Usaha (Net Business Profit)"
+              label="Laba Bersih Usaha"
               value={formatIdr(data.net_business_profit)}
               emphasis="total"
             />
-          </div>
+          </SurfaceCard>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-sm text-blue-950 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-200">
-              <div className="text-xs font-semibold uppercase tracking-wide opacity-80">
-                Saldo Titipan DP Pre-Order (Liabilitas)
+            <SurfaceCard className="border-[var(--info)]/30 bg-[var(--info-bg)]/45 p-4">
+              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--info-fg)]">
+                Saldo Titipan DP Pre-Order
               </div>
-              <div className="mt-1 font-mono text-lg font-bold tabular-nums">
+              <div className="mt-1 font-mono text-xl font-bold text-[var(--text)] tabular-nums">
                 {formatIdr(data.po_deposit_liability_balance)}
               </div>
-              <div className="mt-1 text-xs opacity-80">
-                Belum diakui sebagai Omzet sampai pesanan PO selesai/diserahkan.
+              <div className="mt-1 text-xs text-[var(--text-muted)]">
+                Belum diakui sebagai omzet sampai pesanan selesai diserahkan.
               </div>
-            </div>
-            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-              <div className="text-xs font-semibold uppercase tracking-wide opacity-80">
-                Pengeluaran Kas PRIBADI (Owner Draw)
+            </SurfaceCard>
+            <SurfaceCard className="border-[var(--warning)]/30 bg-[var(--warning-bg)]/45 p-4">
+              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--warning-fg)]">
+                Pengeluaran Kas Pribadi Pemilik
               </div>
-              <div className="mt-1 font-mono text-lg font-bold tabular-nums">
+              <div className="mt-1 font-mono text-xl font-bold text-[var(--text)] tabular-nums">
                 {formatIdr(data.personal_cash_out)}
               </div>
-              <div className="mt-1 text-xs opacity-80">
-                Terisolasi penuh dari perhitungan Laba Bersih Usaha di atas.
+              <div className="mt-1 text-xs text-[var(--text-muted)]">
+                Terpisah penuh dan tidak mengurangi laba bersih usaha di atas.
               </div>
-            </div>
+            </SurfaceCard>
           </div>
         </>
       ) : null}
