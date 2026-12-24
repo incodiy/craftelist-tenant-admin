@@ -121,6 +121,7 @@ export function TenantProfileForm() {
           timezone={timezone}
           taxEnabled={taxEnabled}
           taxRatePct={taxRate}
+          serviceChargePct={servicePct}
         />
       </div>
     </CraftInspector>

@@ -165,6 +165,28 @@ export function PosReceiptPreview({
             </div>
           ))}
           <div className="my-2 border-t border-dashed border-[var(--border)]" />
+          <div className="flex justify-between tabular-nums">
+            <span>SUBTOTAL</span>
+            <span>Rp {Math.round(Number(order.subtotal_amount)).toLocaleString("id-ID")}</span>
+          </div>
+          {Number(order.discount_amount ?? 0) > 0 ? (
+            <div className="flex justify-between tabular-nums">
+              <span>DISKON</span>
+              <span>-Rp {Math.round(Number(order.discount_amount)).toLocaleString("id-ID")}</span>
+            </div>
+          ) : null}
+          {Number(order.service_charge_amount ?? 0) > 0 ? (
+            <div className="flex justify-between tabular-nums">
+              <span>SERVICE</span>
+              <span>Rp {Math.round(Number(order.service_charge_amount)).toLocaleString("id-ID")}</span>
+            </div>
+          ) : null}
+          {Number(order.tax_amount ?? 0) > 0 ? (
+            <div className="flex justify-between tabular-nums">
+              <span>PAJAK</span>
+              <span>Rp {Math.round(Number(order.tax_amount)).toLocaleString("id-ID")}</span>
+            </div>
+          ) : null}
           <div className="flex justify-between font-bold tabular-nums">
             <span>TOTAL</span>
             <span>Rp {Math.round(Number(order.total_amount)).toLocaleString("id-ID")}</span>

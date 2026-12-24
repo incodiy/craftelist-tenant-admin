@@ -121,6 +121,7 @@ export function createOrder(
     pickup_date?: string;
     delivery_address?: string;
     notes?: string;
+    promo_code?: string;
     items: Array<{
       product_variant_id: string;
       qty: string;

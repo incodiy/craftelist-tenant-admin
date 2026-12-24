@@ -20,64 +20,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { tenantRequest } from "../lib/api-client";
 import { readApiBaseUrl } from "../lib/env";
 import { useTenantContextStore } from "../stores/tenant-context";
-
-interface NavItem {
-  href: string;
-  label: string;
-  icon: string;
-}
-
-interface NavGroup {
-  title: string;
-  items: NavItem[];
-}
-
-const NAV_GROUPS: NavGroup[] = [
-  {
-    title: "Kasir & Penjualan",
-    items: [
-      { href: "/pos", label: "Web POS", icon: "M4 7h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Zm0 0 2-3h12l2 3M9 12h6" },
-      { href: "/pos/shifts", label: "Shift Kasir", icon: "M12 8v4l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" },
-      { href: "/orders", label: "Pesanan & PO", icon: "M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 12h6m-6 4h4" },
-      { href: "/orders/po-quotas", label: "Kuota PO", icon: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z" },
-      { href: "/finance", label: "Keuangan & Laba Rugi", icon: "M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" },
-    ],
-  },
-  {
-    title: "Katalog & Dapur",
-    items: [
-      { href: "/catalog", label: "Bahan & Katalog", icon: "M20 7l-8-4-8 4m16 0-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" },
-      { href: "/recipes", label: "Resep & BOM", icon: "M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" },
-      { href: "/hpp-simulator", label: "Kalkulator HPP", icon: "M9 7h6m-6 4h6m-6 4h2m4 0h.01M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" },
-      { href: "/inventory", label: "Pembelian & Stok", icon: "M3 10h18M5 10v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9M7 10l2-5h6l2 5" },
-      { href: "/production", label: "Produksi & Shortage", icon: "M12 3v3m0 12v3M5.64 5.64l2.12 2.12m8.48 8.48 2.12 2.12M3 12h3m12 0h3M5.64 18.36l2.12-2.12m8.48-8.48 2.12-2.12" },
-    ],
-  },
-  {
-    title: "Cabang & Data",
-    items: [
-      { href: "/outlets", label: "Outlet", icon: "M17.657 16.657 13.414 20.9a2 2 0 0 1-2.828 0l-4.243-4.243a8 8 0 1 1 11.314 0Z" },
-      { href: "/masters", label: "Master Data", icon: "M4 6h16M4 12h16M4 18h16" },
-      { href: "/onboarding/import", label: "Impor CSV/XLSX", icon: "M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 10l5-5m0 0 5 5m-5-5v12" },
-    ],
-  },
-  {
-    title: "Pengaturan",
-    items: [
-      { href: "/settings/profile", label: "Profil & Pajak", icon: "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 14a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7Z" },
-      { href: "/settings/staff", label: "Staf & RBAC", icon: "M17 20h5v-2a3 3 0 0 0-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 0 1 5.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 0 1 9.288 0M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" },
-      { href: "/settings/billing", label: "Langganan & Kuota", icon: "M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 0 0 3-3V8a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3Z" },
-      { href: "/settings/payment-gateway", label: "Payment Gateway", icon: "M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0 1 12 2.944a11.955 11.955 0 0 1-8.618 3.04A12.02 12.02 0 0 0 3 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016Z" },
-      { href: "/settings/privacy", label: "Privasi UU PDP", icon: "M12 15v2m-6 4h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2Zm10-10V7a4 4 0 0 0-8 0v4h8Z" },
-    ],
-  },
-];
-
-const FOOTER_LINKS = [
-  { label: "Profil & Pajak", href: "/settings/profile" },
-  { label: "Privasi UU PDP", href: "/settings/privacy" },
-  { label: "Langganan", href: "/settings/billing" },
-];
+import { findBreadcrumb, FOOTER_LINKS, NAV_GROUPS } from "./tenant-nav";
 
 function NavIcon({ d }: { d: string }) {
   return (
@@ -94,22 +37,6 @@ function NavIcon({ d }: { d: string }) {
       <path d={d} />
     </svg>
   );
-}
-
-function findBreadcrumb(pathname: string): { group: string; label: string } {
-  for (const g of NAV_GROUPS) {
-    for (const item of g.items) {
-      if (pathname === item.href) return { group: g.title, label: item.label };
-    }
-  }
-  for (const g of NAV_GROUPS) {
-    for (const item of g.items) {
-      if (item.href !== "/" && pathname.startsWith(`${item.href}/`)) {
-        return { group: g.title, label: item.label };
-      }
-    }
-  }
-  return { group: "Workspace", label: "Dashboard" };
 }
 
 export interface TenantOption {

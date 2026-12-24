@@ -15,11 +15,17 @@ interface PosCartPanelProps {
   cart: CartLine[];
   orderType: "WALK_IN" | "PRE_ORDER";
   pickupDate: string;
+  promoCode: string;
+  subtotalAmount: number;
+  discountAmount: number;
+  serviceChargeAmount: number;
+  taxAmount: number;
   totalAmount: number;
   totalItems: number;
   hasActiveShift: boolean;
   onOrderTypeChange: (next: "WALK_IN" | "PRE_ORDER") => void;
   onPickupDateChange: (next: string) => void;
+  onPromoCodeChange: (next: string) => void;
   onUpdateQty: (idx: number, delta: number) => void;
   onUpdateNotes: (idx: number, notes: string) => void;
   onClear: () => void;
@@ -30,11 +36,17 @@ export function PosCartPanel({
   cart,
   orderType,
   pickupDate,
+  promoCode,
+  subtotalAmount,
+  discountAmount,
+  serviceChargeAmount,
+  taxAmount,
   totalAmount,
   totalItems,
   hasActiveShift,
   onOrderTypeChange,
   onPickupDateChange,
+  onPromoCodeChange,
   onUpdateQty,
   onUpdateNotes,
   onClear,
@@ -150,6 +162,42 @@ export function PosCartPanel({
       </div>
 
       <div className="space-y-3 border-t border-[var(--border)] pt-3">
+        <div className="space-y-1">
+          <label className="text-[11px] font-semibold text-[var(--text-muted)]">
+            Kode Promo / Voucher (opsional)
+          </label>
+          <input
+            type="text"
+            placeholder="Mis. HEMAT10"
+            value={promoCode}
+            onChange={(e) => onPromoCodeChange(e.target.value.toUpperCase())}
+            className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 font-mono text-xs uppercase"
+          />
+        </div>
+        <div className="space-y-1 text-xs">
+          <div className="flex justify-between text-[var(--text-muted)]">
+            <span>Subtotal</span>
+            <span className="font-mono tabular-nums">Rp {Math.round(subtotalAmount).toLocaleString("id-ID")}</span>
+          </div>
+          {discountAmount > 0 ? (
+            <div className="flex justify-between text-emerald-700">
+              <span>Diskon Promo</span>
+              <span className="font-mono tabular-nums">-Rp {Math.round(discountAmount).toLocaleString("id-ID")}</span>
+            </div>
+          ) : null}
+          {serviceChargeAmount > 0 ? (
+            <div className="flex justify-between text-[var(--text-muted)]">
+              <span>Service Charge</span>
+              <span className="font-mono tabular-nums">Rp {Math.round(serviceChargeAmount).toLocaleString("id-ID")}</span>
+            </div>
+          ) : null}
+          {taxAmount > 0 ? (
+            <div className="flex justify-between text-[var(--text-muted)]">
+              <span>Pajak (PB1/PPN)</span>
+              <span className="font-mono tabular-nums">Rp {Math.round(taxAmount).toLocaleString("id-ID")}</span>
+            </div>
+          ) : null}
+        </div>
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium text-[var(--text-muted)]">Total Tagihan</span>
           <span className="font-mono text-xl font-bold text-[var(--text)] tabular-nums">

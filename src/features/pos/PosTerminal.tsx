@@ -19,6 +19,7 @@ import {
   type CashierShift,
   type OrderRecord,
 } from "@/lib/f5-api";
+import { computeOrderPreview, listPromotions, type PromotionRecord } from "@/lib/f6b-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { PosCartPanel, type CartLine } from "./PosCartPanel";
 import {
@@ -46,6 +47,12 @@ interface OutletOption {
   name: string;
 }
 
+interface TenantTaxProfile {
+  tax_enabled: boolean;
+  tax_rate_pct: string;
+  service_charge_pct: string;
+}
+
 export function PosTerminal() {
   const token = useTenantContextStore((s) => s.accessToken);
   const tenantId = useTenantContextStore((s) => s.activeTenantId);
@@ -64,6 +71,13 @@ export function PosTerminal() {
     new Date(Date.now() + 86400000).toISOString().slice(0, 10),
   );
   const [cart, setCart] = useState<CartLine[]>([]);
+  const [promoCode, setPromoCode] = useState("");
+  const [activePromos, setActivePromos] = useState<PromotionRecord[]>([]);
+  const [taxProfile, setTaxProfile] = useState<TenantTaxProfile>({
+    tax_enabled: false,
+    tax_rate_pct: "0",
+    service_charge_pct: "0",
+  });
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [receiptOrder, setReceiptOrder] = useState<OrderRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -85,11 +99,13 @@ export function PosTerminal() {
     setError(null);
     try {
       const auth = { token, tenantId };
-      const [pRes, pmRes, oRes, sRes] = await Promise.all([
+      const [pRes, pmRes, oRes, sRes, profRes, promoRes] = await Promise.all([
         tenantRequest<ProductRow[]>("/products?per_page=100", { method: "GET" }, auth),
         tenantRequest<PaymentMethodOption[]>("/masters/payment-methods?per_page=50", { method: "GET" }, auth),
         tenantRequest<OutletOption[]>("/outlets?per_page=50", { method: "GET" }, auth),
         listShifts(auth, { status: "OPEN" }),
+        tenantRequest<TenantTaxProfile>("/tenant/profile", { method: "GET" }, auth),
+        listPromotions(auth, true),
       ]);
       setProducts(pRes.data ?? []);
       setPaymentMethods(pmRes.data ?? []);
@@ -97,6 +113,8 @@ export function PosTerminal() {
       setOutlets(oList);
       setOutletId((prev) => prev || oList[0]?.id || "");
       setActiveShift((sRes.data ?? [])[0] ?? null);
+      if (profRes.data) setTaxProfile(profRes.data);
+      setActivePromos(promoRes.data ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal memuat katalog POS.");
     } finally {
@@ -159,8 +177,22 @@ export function PosTerminal() {
       v.label.toLowerCase().includes(search.toLowerCase()) ||
       v.sku.toLowerCase().includes(search.toLowerCase()),
   );
-  const totalAmount = cart.reduce((acc, it) => acc + it.price * it.qty, 0);
+  const subtotalAmount = cart.reduce((acc, it) => acc + it.price * it.qty, 0);
   const totalItems = cart.reduce((acc, it) => acc + it.qty, 0);
+  const matchedPromo = activePromos.find(
+    (p) => p.code.toUpperCase() === promoCode.trim().toUpperCase(),
+  );
+  const pricing = computeOrderPreview({
+    subtotal: subtotalAmount,
+    discountValue: matchedPromo ? Number(matchedPromo.discount_value) : 0,
+    promoType: matchedPromo ? matchedPromo.promo_type : null,
+    minOrderAmount: matchedPromo ? Number(matchedPromo.min_order_amount) : 0,
+    totalQty: totalItems,
+    taxEnabled: taxProfile.tax_enabled,
+    taxRatePct: Number(taxProfile.tax_rate_pct || 0),
+    serviceChargePct: Number(taxProfile.service_charge_pct || 0),
+  });
+  const totalAmount = pricing.total;
   const qtyByVariant = new Map(cart.map((c) => [c.variantId, c.qty]));
 
   function addToCart(v: { id: string; sku: string; label: string; price: number }) {
@@ -194,6 +226,7 @@ export function PosTerminal() {
           order_type: orderType,
           fulfillment_type: "PICKUP",
           pickup_date: orderType === "PRE_ORDER" ? pickupDate : undefined,
+          promo_code: promoCode.trim() || undefined,
           items: cart.map((c) => ({
             product_variant_id: c.variantId,
             qty: String(c.qty),
@@ -202,19 +235,22 @@ export function PosTerminal() {
         },
         makeIdemKey("web-pos-ord"),
       );
+      const serverPayAmount =
+        pay.paymentKind === "FULL" ? created.data.total_amount : pay.amount;
       await addOrderPayment(
         auth,
         created.data.id,
         {
           payment_method_id: pay.paymentMethodId,
           payment_kind: pay.paymentKind,
-          amount: pay.amount,
+          amount: serverPayAmount,
         },
         makeIdemKey("web-pos-pay"),
       );
       const detail = await getOrderDetail(auth, created.data.id);
       setReceiptOrder(detail.data);
       setCart([]);
+      setPromoCode("");
       setCheckoutOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Transaksi gagal diproses.");
@@ -354,11 +390,17 @@ export function PosTerminal() {
           cart={cart}
           orderType={orderType}
           pickupDate={pickupDate}
+          promoCode={promoCode}
+          subtotalAmount={pricing.subtotal}
+          discountAmount={pricing.discount}
+          serviceChargeAmount={pricing.serviceCharge}
+          taxAmount={pricing.tax}
           totalAmount={totalAmount}
           totalItems={totalItems}
           hasActiveShift={Boolean(activeShift)}
           onOrderTypeChange={setOrderType}
           onPickupDateChange={setPickupDate}
+          onPromoCodeChange={setPromoCode}
           onUpdateQty={(idx, delta) =>
             setCart((prev) =>
               prev[idx].qty + delta <= 0
