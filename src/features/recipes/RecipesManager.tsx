@@ -18,6 +18,7 @@ import {
   createRecipe,
   listInventoryItems,
   listRecipes,
+  updateRecipe,
   type RecipeDto,
   type RecipeIngredientInput,
 } from "@/lib/f3-api";
@@ -33,6 +34,7 @@ export function RecipesManager() {
   }, [hydrate]);
   const auth = { token: accessToken, tenantId: activeTenantId };
 
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [outputId, setOutputId] = useState("");
   const [mult, setMult] = useState("1");
@@ -45,6 +47,14 @@ export function RecipesManager() {
   const [cloneTarget, setCloneTarget] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
 
+  const resetForm = () => {
+    setEditingId(null);
+    setName("");
+    setMult("1");
+    setYieldQty("1");
+    setIngs([{ inventory_item_id: "", qty_per_base_recipe: "100", scales_with_yield: true, is_packaging: false }]);
+  };
+
   const recipesQuery = useQuery({
     queryKey: ["tenant", "recipes", activeTenantId],
     queryFn: () => listRecipes(auth),
@@ -56,21 +66,26 @@ export function RecipesManager() {
     enabled: Boolean(accessToken && activeTenantId),
   });
 
-  const createMut = useMutation({
-    mutationFn: () =>
-      createRecipe(auth, {
+  const saveMut = useMutation({
+    mutationFn: () => {
+      const payload = {
         output_inventory_item_id: outputId || itemsQuery.data?.data[0]?.id || "",
         name: name.trim(),
         base_recipe_multiplier: mult.trim() || "1",
         expected_yield_qty: yieldQty.trim() || "1",
         ingredients: ings.filter((i) => i.inventory_item_id),
-      }),
+      };
+      return editingId
+        ? updateRecipe(auth, editingId, payload)
+        : createRecipe(auth, payload);
+    },
     onSuccess: () => {
-      setName("");
-      setMsg("Resep berhasil disimpan.");
+      const wasEditing = Boolean(editingId);
+      resetForm();
+      setMsg(wasEditing ? "Resep berhasil diperbarui." : "Resep berhasil disimpan.");
       void qc.invalidateQueries({ queryKey: ["tenant", "recipes"] });
     },
-    onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal membuat resep."),
+    onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal menyimpan resep."),
   });
 
   const cloneMut = useMutation({
@@ -130,13 +145,26 @@ export function RecipesManager() {
         <StatCard label="Bahan Tersedia" value={allItems.length} tone="info" loading={itemsQuery.isLoading} />
       </div>
 
-      <SurfaceCard className="space-y-3">
-        <h2 className="text-base font-bold text-[var(--text)]">Buat Resep Baru</h2>
+      <SurfaceCard className={`space-y-3 ${editingId ? "border-[var(--primary)]/45" : ""}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-[var(--text)]">
+            {editingId ? "Edit Resep" : "Buat Resep Baru"}
+          </h2>
+          {editingId ? (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--surface-elevated)]"
+            >
+              Batal Edit
+            </button>
+          ) : null}
+        </div>
         <form
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
             setMsg(null);
-            createMut.mutate();
+            saveMut.mutate();
           }}
           className="space-y-3"
         >
@@ -171,6 +199,15 @@ export function RecipesManager() {
                   <input type="checkbox" checked={ing.is_packaging} onChange={(e) => updateIng(idx, { is_packaging: e.target.checked, scales_with_yield: !e.target.checked })} className="accent-[var(--primary)]" />
                   Kemasan
                 </label>
+                {ings.length > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setIngs((p) => p.filter((_, i) => i !== idx))}
+                    className="h-10 rounded-xl border border-[var(--danger)]/30 px-2.5 text-xs font-semibold text-[var(--danger-fg)] hover:bg-[var(--danger-bg)]"
+                  >
+                    Hapus
+                  </button>
+                ) : null}
               </div>
             ))}
           </div>
@@ -179,7 +216,9 @@ export function RecipesManager() {
             <ActionButton type="button" variant="secondary" onClick={() => setIngs((p) => [...p, { inventory_item_id: "", qty_per_base_recipe: "1", scales_with_yield: true, is_packaging: false }])}>
               + Tambah Bahan
             </ActionButton>
-            <ActionButton type="submit" disabled={createMut.isPending}>Simpan Resep</ActionButton>
+            <ActionButton type="submit" disabled={saveMut.isPending}>
+              {saveMut.isPending ? "Menyimpan..." : editingId ? "Simpan Perubahan" : "Simpan Resep"}
+            </ActionButton>
           </div>
         </form>
         {msg ? <p className="text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
@@ -254,6 +293,31 @@ export function RecipesManager() {
         ]}
         actions={(row) => (
           <div className="flex flex-nowrap items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingId(row.id);
+                setName(row.name);
+                setOutputId(row.output_inventory_item_id);
+                setMult(String(row.base_recipe_multiplier ?? "1"));
+                setYieldQty(String(row.expected_yield_qty ?? "1"));
+                setIngs(
+                  row.ingredients.length > 0
+                    ? row.ingredients.map((i) => ({
+                        inventory_item_id: i.inventory_item_id,
+                        qty_per_base_recipe: String(i.qty_per_base_recipe ?? "1"),
+                        scales_with_yield: Boolean(i.scales_with_yield),
+                        is_packaging: Boolean(i.is_packaging),
+                      }))
+                    : [{ inventory_item_id: "", qty_per_base_recipe: "1", scales_with_yield: true, is_packaging: false }],
+                );
+                setMsg(null);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50 hover:bg-[var(--surface-elevated)]"
+            >
+              Edit
+            </button>
             <button
               type="button"
               onClick={() => {

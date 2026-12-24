@@ -18,6 +18,7 @@ import {
   createInventoryItem,
   deleteInventoryItem,
   listInventoryItems,
+  updateInventoryItem,
   type InventoryItemDto,
   type InventoryItemType,
   type MasterRefItem,
@@ -40,6 +41,7 @@ const ITEM_TYPE_OPTIONS = (Object.keys(ITEM_TYPE_META) as InventoryItemType[]).m
 export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
   const qc = useQueryClient();
   const [filterType, setFilterType] = useState<InventoryItemType | "">("");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [sku, setSku] = useState("");
   const [name, setName] = useState("");
   const [itemType, setItemType] = useState<InventoryItemType>("RAW_MATERIAL");
@@ -48,6 +50,14 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
   const [unitCost, setUnitCost] = useState("");
   const [subGroup, setSubGroup] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setSku("");
+    setName("");
+    setUnitCost("");
+    setSubGroup("");
+  };
 
   const itemsQuery = useQuery({
     queryKey: ["tenant", "inventory-items", auth.tenantId, filterType],
@@ -67,9 +77,9 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
     enabled: Boolean(auth.token && auth.tenantId),
   });
 
-  const createMut = useMutation({
-    mutationFn: () =>
-      createInventoryItem(auth, {
+  const saveMut = useMutation({
+    mutationFn: () => {
+      const payload = {
         sku_code: sku.trim(),
         name: name.trim(),
         item_type: itemType,
@@ -79,13 +89,15 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
         pack_size_base_qty: "1",
         min_stock_alert: "0",
         substitution_group: subGroup.trim() || null,
-      }),
+      };
+      return editingId
+        ? updateInventoryItem(auth, editingId, payload)
+        : createInventoryItem(auth, payload);
+    },
     onSuccess: () => {
-      setSku("");
-      setName("");
-      setUnitCost("");
-      setSubGroup("");
-      setMsg("Item persediaan berhasil ditambahkan.");
+      const wasEditing = Boolean(editingId);
+      resetForm();
+      setMsg(wasEditing ? "Item persediaan berhasil diperbarui." : "Item persediaan berhasil ditambahkan.");
       void qc.invalidateQueries({ queryKey: ["tenant", "inventory-items"] });
     },
     onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal menyimpan item."),
@@ -137,13 +149,26 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
         />
       </div>
 
-      <SurfaceCard>
-        <h2 className="text-base font-bold text-[var(--text)]">Tambah Bahan / Kemasan / Sub-Resep</h2>
+      <SurfaceCard className={editingId ? "border-[var(--primary)]/45" : ""}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-[var(--text)]">
+            {editingId ? "Edit Bahan / Kemasan / Sub-Resep" : "Tambah Bahan / Kemasan / Sub-Resep"}
+          </h2>
+          {editingId ? (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--surface-elevated)]"
+            >
+              Batal Edit
+            </button>
+          ) : null}
+        </div>
         <form
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
             setMsg(null);
-            createMut.mutate();
+            saveMut.mutate();
           }}
           className="mt-3 grid gap-3 md:grid-cols-4 md:items-end"
         >
@@ -174,8 +199,8 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
             }))}
           />
           <input value={subGroup} onChange={(e) => setSubGroup(e.target.value)} placeholder="Grup Substitusi (opsional)" className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
-          <ActionButton type="submit" disabled={createMut.isPending} className="min-h-10">
-            {createMut.isPending ? "Menyimpan..." : "+ Simpan Item"}
+          <ActionButton type="submit" disabled={saveMut.isPending} className="min-h-10">
+            {saveMut.isPending ? "Menyimpan..." : editingId ? "Simpan Perubahan" : "+ Simpan Item"}
           </ActionButton>
         </form>
         {msg ? <p className="mt-3 text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
@@ -239,14 +264,34 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
           },
         ]}
         actions={(row) => (
-          <button
-            type="button"
-            disabled={delMut.isPending}
-            onClick={() => delMut.mutate(row.id)}
-            className="inline-flex h-8 items-center rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-bg)]/50 px-2.5 text-[11px] font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)] disabled:opacity-50"
-          >
-            Hapus
-          </button>
+          <div className="flex flex-nowrap items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingId(row.id);
+                setSku(row.sku_code);
+                setName(row.name);
+                setItemType(row.item_type);
+                setCategoryId(row.category_id);
+                setUnitId(row.base_unit_id);
+                setUnitCost(String(row.reference_unit_cost ?? "0"));
+                setSubGroup(row.substitution_group ?? "");
+                setMsg(null);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50 hover:bg-[var(--surface-elevated)]"
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              disabled={delMut.isPending}
+              onClick={() => delMut.mutate(row.id)}
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-bg)]/50 px-2.5 text-[11px] font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)] disabled:opacity-50"
+            >
+              Hapus
+            </button>
+          </div>
         )}
       />
     </div>

@@ -232,6 +232,18 @@ export function createInventoryItem(auth: TenantAuthOptions, payload: UpsertInve
   );
 }
 
+export function updateInventoryItem(
+  auth: TenantAuthOptions,
+  id: string,
+  payload: UpsertInventoryItemPayload,
+) {
+  return tenantRequest<InventoryItemDto>(
+    `/inventory-items/${id}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
 export function deleteInventoryItem(auth: TenantAuthOptions, id: string) {
   return tenantRequest<{ deleted: boolean }>(`/inventory-items/${id}`, { method: "DELETE" }, auth);
 }
@@ -324,6 +336,31 @@ export function createRecipe(
   },
 ) {
   return tenantRequest<RecipeDto>("/recipes", { method: "POST", body: JSON.stringify(payload) }, auth);
+}
+
+export function updateRecipe(
+  auth: TenantAuthOptions,
+  recipeId: string,
+  payload: {
+    output_inventory_item_id: string;
+    name: string;
+    base_recipe_multiplier: string;
+    expected_yield_qty: string;
+    labor_low_pct?: string;
+    labor_high_pct?: string;
+    ops_low_pct?: string;
+    ops_high_pct?: string;
+    risk_pct?: string;
+    profit_low_pct?: string;
+    profit_high_pct?: string;
+    ingredients: RecipeIngredientInput[];
+  },
+) {
+  return tenantRequest<RecipeDto>(
+    `/recipes/${recipeId}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+    auth,
+  );
 }
 
 export function cloneRecipe(
