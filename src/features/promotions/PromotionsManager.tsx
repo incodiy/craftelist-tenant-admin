@@ -159,7 +159,7 @@ export function PromotionsManager() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Promo, Voucher &amp; Paket Bundling</h1>
         <p className="mt-1 text-sm text-[var(--text-muted)]">
-          Kelola kode diskon untuk Web POS dan Public Storefront dengan penguncian kuota otomatis (PRD-F-22).
+          Kelola kode diskon untuk kasir dan toko online dengan penguncian kuota otomatis.
         </p>
       </div>
 

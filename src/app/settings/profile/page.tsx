@@ -11,7 +11,7 @@ export default function TenantProfileSettingsPage() {
             Atur nama usaha, zona waktu, pajak PB1/PPN, dan service charge.
           </p>
         </div>
-        <StatusBadge label="PRD-F-01" tone="success" />
+        <StatusBadge label="Profil Usaha" tone="success" dot />
       </header>
       <SurfaceCard>
         <TenantProfileForm />

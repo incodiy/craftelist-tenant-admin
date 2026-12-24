@@ -138,7 +138,7 @@ export function CashLedgerTab() {
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!allocation) {
-      setFormError("Alokasi kas wajib dipilih: BISNIS atau PRIBADI (SP-07).");
+      setFormError("Alokasi kas wajib dipilih: Kas Bisnis atau Kas Pribadi.");
       return;
     }
     if (!amount || Number(amount) <= 0) {

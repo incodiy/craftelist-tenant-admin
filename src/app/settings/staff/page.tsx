@@ -11,7 +11,7 @@ export default function StaffSettingsPage() {
             Kelola peran staf tenant dan proteksi OWNER aktif terakhir (HTTP 409).
           </p>
         </div>
-        <StatusBadge label="PRD-F-02" tone="info" />
+        <StatusBadge label="Hak Akses Tim" tone="info" dot />
       </header>
       <SurfaceCard>
         <StaffManager />

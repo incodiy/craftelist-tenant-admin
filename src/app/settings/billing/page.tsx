@@ -11,7 +11,7 @@ export default function BillingSettingsPage() {
             Pantau kuota outlet/staf aktif dan buat invoice perpanjangan langganan.
           </p>
         </div>
-        <StatusBadge label="PRD-F-03" tone="info" />
+        <StatusBadge label="Langganan" tone="info" dot />
       </header>
       <SurfaceCard>
         <BillingPanel />

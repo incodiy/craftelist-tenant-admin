@@ -11,7 +11,7 @@ export default function PaymentGatewaySettingsPage() {
             Konfigurasi Xendit/Midtrans terenkripsi AES-256-GCM dan rotasi webhook token.
           </p>
         </div>
-        <StatusBadge label="PRD-F-12" tone="info" />
+        <StatusBadge label="Pembayaran Otomatis" tone="info" dot />
       </header>
       <SurfaceCard>
         <PaymentGatewayPanel />

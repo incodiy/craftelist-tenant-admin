@@ -15,7 +15,7 @@ export function FinanceHub() {
           Keuangan, Laba Rugi &amp; CapEx
         </h1>
         <p className="mt-1 text-sm text-[var(--color-espresso-muted)]">
-          Buku arus kas terpisah BISNIS vs PRIBADI (SP-07), Laba Rugi Dual-Costing (PRD-F-13), dan pelacakan investasi CapEx / ROI Payback (PRD-F-18).
+          Kelola arus kas terpisah antara bisnis dan pribadi, laporan Laba Rugi, serta pelacakan investasi aset dan balik modal.
         </p>
       </div>
 

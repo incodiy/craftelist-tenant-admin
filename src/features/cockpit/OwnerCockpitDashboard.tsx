@@ -129,7 +129,7 @@ export function OwnerCockpitDashboard() {
           <StatusBadge label={`Peran Aktif: ${activeRole || "STAF"}`} tone="info" />
           <h1 className="text-2xl font-bold">Workspace Operasional Craftelist</h1>
           <p className="text-sm text-[var(--text-muted)]">
-            Owner Cockpit memuat arus kas PRIBADI dan profitabilitas lintas outlet yang dibatasi khusus OWNER (ADR-016). Gunakan pintasan operasional berikut:
+            Ringkasan pemilik usaha memuat arus kas pribadi dan profitabilitas lintas outlet yang dibatasi khusus Pemilik Usaha. Gunakan pintasan operasional berikut:
           </p>
         </SurfaceCard>
         <div className="grid gap-3 sm:grid-cols-3">

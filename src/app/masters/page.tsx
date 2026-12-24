@@ -11,7 +11,7 @@ export default function MastersPage() {
             Kelola gudang, rak, kategori, satuan, konversi, pemasok, waste, metode bayar, kategori biaya, dan zona kirim.
           </p>
         </div>
-        <StatusBadge label="PRD-F-04" tone="info" />
+        <StatusBadge label="Referensi Bisnis" tone="info" dot />
       </header>
       <SurfaceCard>
         <MastersHub />

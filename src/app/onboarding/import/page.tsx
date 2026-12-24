@@ -11,7 +11,7 @@ export default function OnboardingImportPage() {
             Validasi pratinjau baris sebelum commit massal ke database tenant.
           </p>
         </div>
-        <StatusBadge label="PRD-F-23" tone="info" />
+        <StatusBadge label="Impor Massal" tone="info" dot />
       </header>
       <SurfaceCard>
         <ImportWizard />

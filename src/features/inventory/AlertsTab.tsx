@@ -18,12 +18,42 @@ import { listNotificationLogs, type NotificationLogRecord } from "@/lib/f6c-api"
 
 type LogRow = NotificationLogRecord & Record<string, unknown>;
 
+const CHANNEL_LABELS: Record<string, string> = {
+  FCM_PUSH: "Push Notifikasi",
+  EMAIL: "Email",
+  WHATSAPP: "WhatsApp",
+};
+
+const NOTIF_STATUS_LABELS: Record<string, string> = {
+  SENT: "Terkirim",
+  FAILED: "Gagal",
+  QUEUED: "Dalam Antrean",
+};
+
 const LOG_COLUMNS: CraftTableProps<LogRow>["columns"] = [
-  { key: "channel", label_id: "Kanal", label_en: "Channel" },
-  { key: "event_type", label_id: "Jenis Event", label_en: "Event" },
+  {
+    key: "channel",
+    label_id: "Kanal",
+    label_en: "Channel",
+    render: (v) => <span className="text-xs font-semibold text-[var(--text)]">{CHANNEL_LABELS[String(v ?? "")] ?? String(v ?? "-")}</span>,
+  },
+  {
+    key: "event_type",
+    label_id: "Jenis Pesan",
+    label_en: "Event",
+    render: (v) => (
+      <span className="text-xs text-[var(--text)]">
+        {String(v ?? "-")
+          .toLowerCase()
+          .split("_")
+          .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
+          .join(" ")}
+      </span>
+    ),
+  },
   {
     key: "recipient_masked",
-    label_id: "Penerima (Masked)",
+    label_id: "Penerima",
     label_en: "Recipient",
     render: (v) => <span className="font-mono text-xs">{String(v ?? "-")}</span>,
   },
@@ -31,16 +61,20 @@ const LOG_COLUMNS: CraftTableProps<LogRow>["columns"] = [
     key: "status",
     label_id: "Status",
     label_en: "Status",
-    render: (v) => (
-      <StatusBadge
-        label={String(v)}
-        tone={v === "SENT" ? "success" : v === "FAILED" ? "danger" : "warning"}
-      />
-    ),
+    render: (v) => {
+      const key = String(v ?? "");
+      return (
+        <StatusBadge
+          label={NOTIF_STATUS_LABELS[key] ?? "Dalam Antrean"}
+          tone={key === "SENT" ? "success" : key === "FAILED" ? "danger" : "warning"}
+          dot
+        />
+      );
+    },
   },
   {
     key: "dedup_key",
-    label_id: "Dedup Key (24j)",
+    label_id: "Kode Unik (24j)",
     label_en: "Dedup Key",
     render: (v) => <span className="font-mono text-[11px] text-[var(--text-muted)]">{String(v ?? "-")}</span>,
   },

@@ -11,7 +11,7 @@ export default function OutletsPage() {
             Kelola cabang bakery, status buka/tutup, koordinat GPS, dan token QR.
           </p>
         </div>
-        <StatusBadge label="PRD-F-01" tone="success" />
+        <StatusBadge label="Multi-Cabang" tone="success" dot />
       </header>
       <SurfaceCard>
         <OutletsManager />
