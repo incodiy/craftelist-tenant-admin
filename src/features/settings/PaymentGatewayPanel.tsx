@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   ActionButton,
   ConfirmDialog,
+  CraftSelect,
   EmptyState,
   ErrorState,
   SkeletonBlock,
@@ -28,6 +29,11 @@ interface RotationDto {
   webhook_token: string;
   key_version: number;
 }
+
+const PROVIDER_OPTIONS = [
+  { value: "XENDIT", label: "Xendit", description: "QRIS Dinamis, Virtual Account, dan E-Wallet" },
+  { value: "MIDTRANS", label: "Midtrans", description: "Pembayaran Snap dan Core API" },
+];
 
 export function PaymentGatewayPanel() {
   const qc = useQueryClient();
@@ -65,7 +71,7 @@ export function PaymentGatewayPanel() {
       setOnceToken(res.data.webhook_token);
       setApiKey("");
       setWebhookSecret("");
-      setMsg("Konfigurasi gateway tersimpan terenkripsi AES-256-GCM.");
+      setMsg("Konfigurasi gateway tersimpan dengan enkripsi aman.");
       void qc.invalidateQueries({ queryKey: ["tenant", "gateway"] });
     },
     onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal menyimpan gateway."),
@@ -77,52 +83,56 @@ export function PaymentGatewayPanel() {
     onSuccess: (res) => {
       setConfirmRotate(false);
       setOnceToken(res.data.webhook_token);
-      setMsg("Webhook token berhasil dirotasi.");
+      setMsg("Token webhook berhasil diperbarui.");
       void qc.invalidateQueries({ queryKey: ["tenant", "gateway"] });
     },
   });
 
   if (!accessToken || !activeTenantId) {
     return (
-      <SurfaceCard>
-        <EmptyState title="Sesi tenant belum aktif" description="Masuk terlebih dahulu untuk mengatur BYO Payment Gateway." />
-        <Link href="/login" className="mt-3 inline-block text-sm font-semibold underline">Buka Halaman Login</Link>
+      <SurfaceCard className="mx-auto max-w-lg p-6">
+        <EmptyState title="Sesi tenant belum aktif" description="Masuk terlebih dahulu untuk mengatur pembayaran otomatis." />
+        <Link href="/login" className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)]">
+          Masuk ke Craftelist →
+        </Link>
       </SurfaceCard>
     );
   }
   if (metaQuery.isLoading) return <SkeletonBlock className="h-28 w-full" />;
   if (metaQuery.isError) return <ErrorState message={metaQuery.error.message} onRetry={() => void metaQuery.refetch()} />;
 
+  const meta = metaQuery.data?.data;
+
   return (
     <div className="space-y-4">
-      {metaQuery.data?.data ? (
-        <SurfaceCard className="flex items-center justify-between gap-2 text-sm">
+      {meta ? (
+        <SurfaceCard className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <div>
-            <p className="font-semibold">{metaQuery.data.data.provider}</p>
+            <p className="font-bold text-[var(--text)]">{meta.provider === "XENDIT" ? "Xendit" : "Midtrans"}</p>
             <p className="text-xs text-[var(--text-muted)]">
-              Versi kunci: v{metaQuery.data.data.key_version} · API Key: {metaQuery.data.data.has_api_key ? "Tersimpan" : "Kosong"}
+              Versi kunci: v{meta.key_version} · Kunci API: {meta.has_api_key ? "Tersimpan" : "Belum diisi"}
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <StatusBadge label={metaQuery.data.data.is_enabled ? "AKTIF" : "NONAKTIF"} tone={metaQuery.data.data.is_enabled ? "success" : "warning"} />
+            <StatusBadge label={meta.is_enabled ? "Aktif" : "Nonaktif"} tone={meta.is_enabled ? "success" : "warning"} dot />
             <ActionButton onClick={() => setConfirmRotate(true)}>Rotasi Token</ActionButton>
           </div>
         </SurfaceCard>
       ) : null}
 
       {onceToken ? (
-        <SurfaceCard className="space-y-1 text-xs">
-          <p className="font-semibold">Simpan Webhook Token ini (hanya tampil sekali):</p>
-          <p className="break-all font-mono">{onceToken}</p>
+        <SurfaceCard className="space-y-1 border-[var(--warning)]/35 bg-[var(--warning-bg)]/40 text-xs">
+          <p className="font-semibold text-[var(--warning-fg)]">Simpan token webhook ini (hanya ditampilkan sekali):</p>
+          <p className="break-all font-mono text-[var(--text)]">{onceToken}</p>
         </SurfaceCard>
       ) : null}
-      {msg ? <p className="text-xs text-[var(--text-muted)]">{msg}</p> : null}
+      {msg ? <p className="text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
 
       <SurfaceCard className="space-y-4">
         <div>
-          <h2 className="text-base font-bold">Kredensial Provider (BYO Gateway)</h2>
+          <h2 className="text-base font-bold text-[var(--text)]">Kredensial Provider Pembayaran</h2>
           <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-            Kunci API dan Webhook Secret dienkripsi AES-256-GCM di server dan tidak pernah ditampilkan kembali setelah disimpan.
+            Kunci API dan Webhook Secret dienkripsi di server dan tidak pernah ditampilkan kembali setelah disimpan.
           </p>
         </div>
         <form
@@ -132,23 +142,16 @@ export function PaymentGatewayPanel() {
           }}
           className="space-y-4 text-sm"
         >
-          <div className="space-y-1.5">
-            <label htmlFor="gw-provider" className="text-xs font-semibold text-[var(--text-muted)]">
-              Provider Pembayaran
-            </label>
-            <select
-              id="gw-provider"
-              value={provider}
-              onChange={(e) => setProvider(e.target.value)}
-              className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3.5 text-sm font-medium"
-            >
-              <option value="XENDIT">Xendit (QRIS Dinamis, VA, E-Wallet)</option>
-              <option value="MIDTRANS">Midtrans (Snap / Core API)</option>
-            </select>
-          </div>
+          <CraftSelect
+            id="gw-provider"
+            label="Provider Pembayaran"
+            value={provider}
+            onChange={setProvider}
+            options={PROVIDER_OPTIONS}
+          />
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
-              <label htmlFor="gw-api-key" className="text-xs font-semibold text-[var(--text-muted)]">
+              <label htmlFor="gw-api-key" className="block text-xs font-semibold text-[var(--text)]">
                 Secret / Server API Key
               </label>
               <input
@@ -159,11 +162,11 @@ export function PaymentGatewayPanel() {
                 placeholder="Masukkan API Key provider"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3.5 text-sm"
+                className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm"
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="gw-webhook-secret" className="text-xs font-semibold text-[var(--text-muted)]">
+              <label htmlFor="gw-webhook-secret" className="block text-xs font-semibold text-[var(--text)]">
                 Webhook Verification Secret
               </label>
               <input
@@ -174,21 +177,21 @@ export function PaymentGatewayPanel() {
                 placeholder="Masukkan Webhook Secret"
                 value={webhookSecret}
                 onChange={(e) => setWebhookSecret(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3.5 text-sm"
+                className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm"
               />
             </div>
           </div>
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3.5 py-2.5">
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 px-3.5 py-2.5">
             <input type="checkbox" checked={isEnabled} onChange={(e) => setIsEnabled(e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
             <div>
-              <span className="block text-sm font-semibold">Aktifkan Gateway Otomatis</span>
+              <span className="block text-sm font-semibold text-[var(--text)]">Aktifkan Gateway Otomatis</span>
               <span className="block text-[11px] text-[var(--text-muted)]">
-                Pelanggan dapat membayar lewat QRIS dinamis, Virtual Account, dan E-Wallet di storefront.
+                Pelanggan dapat membayar lewat QRIS dinamis, Virtual Account, dan E-Wallet di toko online.
               </span>
             </div>
           </label>
           <div className="flex justify-end">
-            <ActionButton type="submit" disabled={saveMutation.isPending} className="min-h-11 px-6">
+            <ActionButton type="submit" disabled={saveMutation.isPending} className="min-h-10 px-6">
               {saveMutation.isPending ? "Menyimpan..." : "Simpan Konfigurasi"}
             </ActionButton>
           </div>
@@ -197,8 +200,8 @@ export function PaymentGatewayPanel() {
 
       <ConfirmDialog
         open={confirmRotate}
-        title="Rotasi Webhook Token?"
-        description="Token webhook lama akan langsung ditolak (HTTP 401)."
+        title="Rotasi Token Webhook?"
+        description="Token webhook lama akan langsung tidak berlaku setelah rotasi."
         confirmLabel="Rotasi Sekarang"
         onCancel={() => setConfirmRotate(false)}
         onConfirm={() => rotateMutation.mutate()}

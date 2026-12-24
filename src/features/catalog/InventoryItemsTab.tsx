@@ -2,30 +2,40 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { CraftTable } from "@craftelist/ui/table";
 import {
   ActionButton,
-  EmptyState,
+  CraftSelect,
   ErrorState,
   MoneyText,
-  SkeletonBlock,
+  StatCard,
   StatusBadge,
   SurfaceCard,
+  type StatusTone,
 } from "@craftelist/ui/primitives";
 import { tenantRequest, type TenantAuthOptions } from "@/lib/api-client";
 import {
   createInventoryItem,
   deleteInventoryItem,
   listInventoryItems,
+  type InventoryItemDto,
   type InventoryItemType,
   type MasterRefItem,
 } from "@/lib/f3-api";
 
-const ITEM_TYPES: InventoryItemType[] = [
-  "RAW_MATERIAL",
-  "PACKAGING",
-  "SUB_RECIPE",
-  "FINISHED_GOOD",
-];
+type ItemRow = InventoryItemDto & Record<string, unknown>;
+
+const ITEM_TYPE_META: Record<InventoryItemType, { label: string; tone: StatusTone }> = {
+  RAW_MATERIAL: { label: "Bahan Baku", tone: "info" },
+  PACKAGING: { label: "Kemasan", tone: "neutral" },
+  SUB_RECIPE: { label: "Sub-Resep", tone: "warning" },
+  FINISHED_GOOD: { label: "Produk Jadi", tone: "success" },
+};
+
+const ITEM_TYPE_OPTIONS = (Object.keys(ITEM_TYPE_META) as InventoryItemType[]).map((key) => ({
+  value: key,
+  label: ITEM_TYPE_META[key].label,
+}));
 
 export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
   const qc = useQueryClient();
@@ -90,83 +100,155 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
     onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal menghapus item."),
   });
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    setMsg(null);
-    createMut.mutate();
-  }
+  const items = itemsQuery.data?.data ?? [];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <StatCard
+          label="Total Item"
+          value={items.length}
+          tone="neutral"
+          loading={itemsQuery.isLoading}
+          active={filterType === ""}
+          onClick={() => setFilterType("")}
+        />
+        <StatCard
+          label="Bahan Baku"
+          value={items.filter((i) => i.item_type === "RAW_MATERIAL").length}
+          tone="info"
+          loading={itemsQuery.isLoading}
+          active={filterType === "RAW_MATERIAL"}
+          onClick={() => setFilterType((p) => (p === "RAW_MATERIAL" ? "" : "RAW_MATERIAL"))}
+        />
+        <StatCard
+          label="Sub-Resep"
+          value={items.filter((i) => i.item_type === "SUB_RECIPE").length}
+          tone="warning"
+          loading={itemsQuery.isLoading}
+          active={filterType === "SUB_RECIPE"}
+          onClick={() => setFilterType((p) => (p === "SUB_RECIPE" ? "" : "SUB_RECIPE"))}
+        />
+        <StatCard
+          label="Kemasan & Produk Jadi"
+          value={items.filter((i) => i.item_type === "PACKAGING" || i.item_type === "FINISHED_GOOD").length}
+          tone="success"
+          loading={itemsQuery.isLoading}
+        />
+      </div>
+
       <SurfaceCard>
-        <h2 className="text-base font-semibold">Tambah Bahan / Kemasan / Sub-Recipe</h2>
-        <form onSubmit={onSubmit} className="mt-4 grid gap-3 md:grid-cols-4">
-          <input value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Kode SKU (mis. BHN-01)" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama item" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-          <select value={itemType} onChange={(e) => setItemType(e.target.value as InventoryItemType)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-            {ITEM_TYPES.map((t) => (
-              <option key={t} value={t}>{t}</option>
-            ))}
-          </select>
-          <input value={unitCost} onChange={(e) => setUnitCost(e.target.value)} placeholder="Biaya / unit dasar (Rp)" required className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-          <select value={categoryId || catsQuery.data?.data[0]?.id || ""} onChange={(e) => setCategoryId(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-            {(catsQuery.data?.data ?? []).map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
-          <select value={unitId || unitsQuery.data?.data[0]?.id || ""} onChange={(e) => setUnitId(e.target.value)} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm">
-            {(unitsQuery.data?.data ?? []).map((u) => (
-              <option key={u.id} value={u.id}>{u.code ? `${u.code} — ${u.name}` : u.name}</option>
-            ))}
-          </select>
-          <input value={subGroup} onChange={(e) => setSubGroup(e.target.value)} placeholder="Grup Substitusi (opsional)" className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
-          <ActionButton type="submit" disabled={createMut.isPending}>
-            {createMut.isPending ? "Menyimpan..." : "Simpan Item"}
+        <h2 className="text-base font-bold text-[var(--text)]">Tambah Bahan / Kemasan / Sub-Resep</h2>
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            setMsg(null);
+            createMut.mutate();
+          }}
+          className="mt-3 grid gap-3 md:grid-cols-4 md:items-end"
+        >
+          <input value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Kode SKU (mis. BHN-01)" required className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama item" required className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+          <CraftSelect
+            id="inv-item-type"
+            value={itemType}
+            onChange={(v) => setItemType(v as InventoryItemType)}
+            options={ITEM_TYPE_OPTIONS}
+          />
+          <input value={unitCost} onChange={(e) => setUnitCost(e.target.value)} placeholder="Biaya / unit dasar (Rp)" required className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+          <CraftSelect
+            id="inv-item-cat"
+            value={categoryId || catsQuery.data?.data[0]?.id || ""}
+            onChange={setCategoryId}
+            placeholder="Pilih kategori"
+            options={(catsQuery.data?.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+          />
+          <CraftSelect
+            id="inv-item-unit"
+            value={unitId || unitsQuery.data?.data[0]?.id || ""}
+            onChange={setUnitId}
+            placeholder="Pilih satuan"
+            options={(unitsQuery.data?.data ?? []).map((u) => ({
+              value: u.id,
+              label: u.code ? `${u.code} — ${u.name}` : u.name,
+            }))}
+          />
+          <input value={subGroup} onChange={(e) => setSubGroup(e.target.value)} placeholder="Grup Substitusi (opsional)" className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+          <ActionButton type="submit" disabled={createMut.isPending} className="min-h-10">
+            {createMut.isPending ? "Menyimpan..." : "+ Simpan Item"}
           </ActionButton>
         </form>
         {msg ? <p className="mt-3 text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
       </SurfaceCard>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">Daftar Item Persediaan</h2>
-        <select value={filterType} onChange={(e) => setFilterType(e.target.value as InventoryItemType | "")} aria-label="Filter tipe item" className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs">
-          <option value="">Semua Tipe</option>
-          {ITEM_TYPES.map((t) => (
-            <option key={t} value={t}>{t}</option>
-          ))}
-        </select>
-      </div>
-
-      {itemsQuery.isLoading ? <SkeletonBlock className="h-32 w-full" /> : null}
       {itemsQuery.isError ? <ErrorState message={itemsQuery.error.message} onRetry={() => void itemsQuery.refetch()} /> : null}
-      {!itemsQuery.isLoading && !itemsQuery.isError && (itemsQuery.data?.data.length ?? 0) === 0 ? (
-        <EmptyState title="Belum ada item persediaan" description="Tambahkan bahan baku, kemasan, atau sub-recipe terlebih dahulu." />
-      ) : null}
-      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {(itemsQuery.data?.data ?? []).map((item) => (
-          <SurfaceCard key={item.id}>
-            <div className="flex items-start justify-between gap-2">
+
+      <CraftTable<ItemRow>
+        tableId="tenant-inventory-items"
+        tier="enterprise"
+        language="id"
+        data={items as ItemRow[]}
+        isLoading={itemsQuery.isLoading}
+        searchPlaceholder="Cari SKU, nama item, atau grup substitusi..."
+        emptyMessage="Belum ada item persediaan."
+        enableExport
+        exportFilename="craftelist-inventory-items"
+        enableColumnToggle
+        onRefresh={() => void itemsQuery.refetch()}
+        columns={[
+          {
+            key: "sku_code",
+            label_id: "SKU",
+            label_en: "SKU",
+            sortable: true,
+            render: (v) => <span className="font-mono text-xs font-bold text-[var(--primary)]">{String(v)}</span>,
+          },
+          {
+            key: "name",
+            label_id: "Nama Item",
+            label_en: "Name",
+            sortable: true,
+            render: (_v, row) => (
               <div>
-                <p className="text-xs font-semibold text-[var(--text-muted)]">{item.sku_code}</p>
-                <p className="font-semibold">{item.name}</p>
+                <p className="text-xs font-semibold text-[var(--text)]">{row.name}</p>
+                {row.substitution_group ? (
+                  <p className="text-[11px] text-[var(--text-muted)]">Substitusi: {row.substitution_group}</p>
+                ) : null}
               </div>
-              <StatusBadge label={item.item_type} tone={item.item_type === "SUB_RECIPE" ? "warning" : "info"} />
-            </div>
-            <div className="mt-3 flex items-center justify-between text-sm">
-              <span className="text-[var(--text-muted)]">Biaya / unit:</span>
-              <MoneyText value={item.reference_unit_cost} />
-            </div>
-            {item.substitution_group ? (
-              <p className="mt-1 text-xs text-[var(--text-muted)]">Grup substitusi: {item.substitution_group}</p>
-            ) : null}
-            <div className="mt-3 flex justify-end">
-              <ActionButton variant="danger" onClick={() => delMut.mutate(item.id)}>
-                Hapus
-              </ActionButton>
-            </div>
-          </SurfaceCard>
-        ))}
-      </div>
+            ),
+          },
+          {
+            key: "item_type",
+            label_id: "Jenis",
+            label_en: "Type",
+            sortable: true,
+            filterType: "select",
+            render: (v) => {
+              const key = String(v) as InventoryItemType;
+              const meta = ITEM_TYPE_META[key] ?? { label: String(v), tone: "neutral" as StatusTone };
+              return <StatusBadge label={meta.label} tone={meta.tone} dot />;
+            },
+          },
+          {
+            key: "reference_unit_cost",
+            label_id: "Biaya / Unit",
+            label_en: "Unit Cost",
+            align: "right",
+            sortable: true,
+            render: (v) => <MoneyText value={String(v ?? "0")} />,
+          },
+        ]}
+        actions={(row) => (
+          <button
+            type="button"
+            disabled={delMut.isPending}
+            onClick={() => delMut.mutate(row.id)}
+            className="inline-flex h-8 items-center rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-bg)]/50 px-2.5 text-[11px] font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)] disabled:opacity-50"
+          >
+            Hapus
+          </button>
+        )}
+      />
     </div>
   );
 }
