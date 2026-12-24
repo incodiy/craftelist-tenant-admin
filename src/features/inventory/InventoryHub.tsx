@@ -7,12 +7,18 @@ import { useTenantContextStore } from "@/stores/tenant-context";
 import { AlertsTab } from "./AlertsTab";
 import { InventoryLotsTab } from "./InventoryLotsTab";
 import { PurchasesTab } from "./PurchasesTab";
+import { StockOpnamesTab } from "./StockOpnamesTab";
+import { StockTransfersTab } from "./StockTransfersTab";
+import { SupplierPayablesTab } from "./SupplierPayablesTab";
 
-type TabId = "purchases" | "lots" | "alerts";
+type TabId = "purchases" | "payables" | "lots" | "opnames" | "transfers" | "alerts";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "purchases", label: "Pembelian Bahan" },
+  { id: "payables", label: "Hutang Supplier (TEMPO)" },
   { id: "lots", label: "Lot FEFO & Write-Off" },
+  { id: "opnames", label: "Stock Opname & Waste" },
+  { id: "transfers", label: "Transfer Antar-Outlet" },
   { id: "alerts", label: "Panel Alert (6 Kategori)" },
 ];
 
@@ -28,7 +34,11 @@ export function InventoryHub() {
     return (
       <SurfaceCard>
         <p className="text-sm">
-          Silakan <Link href="/login" className="font-semibold text-[var(--primary)] underline">masuk terlebih dahulu</Link> untuk mengelola pembelian, lot FEFO, dan peringatan persediaan.
+          Silakan{" "}
+          <Link href="/login" className="font-semibold text-[var(--primary)] underline">
+            masuk terlebih dahulu
+          </Link>{" "}
+          untuk mengelola pembelian, hutang supplier, lot FEFO, opname, transfer, dan peringatan persediaan.
         </p>
       </SurfaceCard>
     );
@@ -39,9 +49,9 @@ export function InventoryHub() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold">Pembelian, Lot FEFO & Alert</h1>
+        <h1 className="text-2xl font-bold">Pembelian, Lot FEFO, Opname &amp; Transfer</h1>
         <p className="text-sm text-[var(--text-muted)]">
-          Catat pembelian Actual Lot Cost, pantau urutan FEFO (0g == Rp 0), write-off lot fisik, dan cek 6 kategori alert.
+          Catat pembelian Actual Lot Cost, kelola hutang TEMPO, stock opname &amp; analitik waste, mutasi FEFO antar-outlet, dan 6 kategori alert.
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -61,7 +71,10 @@ export function InventoryHub() {
         ))}
       </div>
       {tab === "purchases" ? <PurchasesTab auth={auth} /> : null}
+      {tab === "payables" ? <SupplierPayablesTab /> : null}
       {tab === "lots" ? <InventoryLotsTab auth={auth} /> : null}
+      {tab === "opnames" ? <StockOpnamesTab /> : null}
+      {tab === "transfers" ? <StockTransfersTab /> : null}
       {tab === "alerts" ? <AlertsTab auth={auth} /> : null}
     </div>
   );
