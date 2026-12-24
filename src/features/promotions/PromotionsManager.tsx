@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import {
   ActionButton,
+  CraftSelect,
   EmptyState,
   ErrorState,
   MoneyText,
@@ -173,11 +174,16 @@ export function PromotionsManager() {
           className="grid gap-3 text-sm md:grid-cols-6"
         >
           <input required placeholder="Kode (mis. HEMAT10)" value={code} onChange={(e) => setCode(e.target.value)} className="rounded-lg border border-[var(--border)] px-3 py-2 font-mono uppercase" />
-          <select value={promoType} onChange={(e) => setPromoType(e.target.value as PromoType)} className="rounded-lg border border-[var(--border)] px-3 py-2">
-            <option value="PERCENT">Persentase (%)</option>
-            <option value="FIXED_AMOUNT">Nominal (Rp)</option>
-            <option value="BUNDLE">Bundling (Min 2 Item)</option>
-          </select>
+          <CraftSelect
+            id="promo-type"
+            value={promoType}
+            onChange={(v) => setPromoType(v as PromoType)}
+            options={[
+              { value: "PERCENT", label: "Persentase (%)" },
+              { value: "FIXED_AMOUNT", label: "Nominal (Rp)" },
+              { value: "BUNDLE", label: "Bundling (Min 2 Item)" },
+            ]}
+          />
           <input required type="number" min="1" placeholder="Nilai Diskon" value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} className="rounded-lg border border-[var(--border)] px-3 py-2 font-mono tabular-nums" />
           <input type="number" min="0" placeholder="Min. Belanja (Rp)" value={minOrder} onChange={(e) => setMinOrder(e.target.value)} className="rounded-lg border border-[var(--border)] px-3 py-2 font-mono tabular-nums" />
           <input type="number" min="1" placeholder="Kuota" value={quotaTotal} onChange={(e) => setQuotaTotal(e.target.value)} className="rounded-lg border border-[var(--border)] px-3 py-2 font-mono tabular-nums" />

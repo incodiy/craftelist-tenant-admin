@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ActionButton, StatusBadge, SurfaceCard } from "@craftelist/ui/primitives";
+import { ActionButton, CraftSelect, StatusBadge, SurfaceCard } from "@craftelist/ui/primitives";
 import type { OrderRecord } from "@/lib/f5-api";
 
 export interface PaymentMethodOption {
@@ -85,21 +85,14 @@ export function PosPaymentSheet({
               </ActionButton>
             ) : null}
           </div>
-          <label className="block space-y-1">
-            <span className="font-medium">Metode Pembayaran</span>
-            <select
-              value={pmId}
-              onChange={(e) => setPmId(e.target.value)}
-              required
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2"
-            >
-              {paymentMethods.map((pm) => (
-                <option key={pm.id} value={pm.id}>
-                  {pm.name} ({pm.channel_type})
-                </option>
-              ))}
-            </select>
-          </label>
+          <CraftSelect
+            id="pos-payment-method"
+            label="Metode Pembayaran"
+            value={pmId}
+            onChange={setPmId}
+            placeholder="Pilih metode pembayaran"
+            options={paymentMethods.map((pm) => ({ value: pm.id, label: pm.name }))}
+          />
           <label className="block space-y-1">
             <span className="font-medium">Nominal Dibayar (Rp)</span>
             <input

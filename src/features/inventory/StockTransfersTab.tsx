@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { StatusBadge } from "@craftelist/ui/primitives";
+import { CraftSelect, StatusBadge } from "@craftelist/ui/primitives";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import { useState, type FormEvent } from "react";
 import {
@@ -193,48 +193,33 @@ export function StockTransfersTab() {
           onSubmit={handleCreate}
           className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4"
         >
-          <div className="grid gap-3 md:grid-cols-4">
-            <select
+          <div className="grid gap-3 md:grid-cols-4 md:items-end">
+            <CraftSelect
               value={fromOutletId}
-              onChange={(e) => {
-                setFromOutletId(e.target.value);
+              onChange={(v) => {
+                setFromOutletId(v);
                 setSourceLotId("");
               }}
-              className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm"
-            >
-              <option value="">-- Outlet Asal --</option>
-              {(refs?.outlets ?? []).map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}
-                </option>
-              ))}
-            </select>
-            <select
+              placeholder="Outlet Asal"
+              options={(refs?.outlets ?? []).map((o) => ({ value: o.id, label: o.name }))}
+            />
+            <CraftSelect
               value={toOutletId}
-              onChange={(e) => setToOutletId(e.target.value)}
-              className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm"
-            >
-              <option value="">-- Outlet Tujuan --</option>
-              {(refs?.outlets ?? [])
+              onChange={setToOutletId}
+              placeholder="Outlet Tujuan"
+              options={(refs?.outlets ?? [])
                 .filter((o) => o.id !== fromOutletId)
-                .map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-            </select>
-            <select
+                .map((o) => ({ value: o.id, label: o.name }))}
+            />
+            <CraftSelect
               value={sourceLotId}
-              onChange={(e) => setSourceLotId(e.target.value)}
-              className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm"
-            >
-              <option value="">-- Lot Sumber --</option>
-              {sourceLots.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.lot_code} (sisa {l.qty_remaining})
-                </option>
-              ))}
-            </select>
+              onChange={setSourceLotId}
+              placeholder="Lot Sumber"
+              options={sourceLots.map((l) => ({
+                value: l.id,
+                label: `${l.lot_code} (sisa ${l.qty_remaining})`,
+              }))}
+            />
             <input
               type="number"
               min="0.0001"
@@ -242,7 +227,7 @@ export function StockTransfersTab() {
               placeholder="Kuantitas Kirim"
               value={qtySent}
               onChange={(e) => setQtySent(e.target.value)}
-              className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 font-mono text-sm tabular-nums"
+              className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums"
             />
           </div>
           <button
@@ -261,18 +246,13 @@ export function StockTransfersTab() {
             Terima Transfer {receiveTarget.transfer_code} di Outlet Tujuan
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <select
+            <CraftSelect
               value={destLocId}
-              onChange={(e) => setDestLocId(e.target.value)}
-              className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm"
-            >
-              <option value="">-- Pilih Lokasi Simpan Tujuan --</option>
-              {(refs?.locations ?? []).map((loc) => (
-                <option key={loc.id} value={loc.id}>
-                  {loc.name}
-                </option>
-              ))}
-            </select>
+              onChange={setDestLocId}
+              placeholder="Pilih Lokasi Simpan Tujuan"
+              className="min-w-60"
+              options={(refs?.locations ?? []).map((loc) => ({ value: loc.id, label: loc.name }))}
+            />
             <button
               type="button"
               disabled={!destLocId || receiveMut.isPending}

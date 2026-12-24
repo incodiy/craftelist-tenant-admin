@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { formatIdr, StatCard, StatusBadge } from "@craftelist/ui/primitives";
+import { CraftSelect, formatIdr, StatCard, StatusBadge } from "@craftelist/ui/primitives";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import { useState, type FormEvent } from "react";
 import {
@@ -220,47 +220,32 @@ export function StockOpnamesTab() {
               {formErr}
             </div>
           ) : null}
-          <div className="grid gap-3 md:grid-cols-5">
-            <select
+          <div className="grid gap-3 md:grid-cols-5 md:items-end">
+            <CraftSelect
               value={outletId}
-              onChange={(e) => {
-                setOutletId(e.target.value);
+              onChange={(v) => {
+                setOutletId(v);
                 setWarehouseId("");
                 setLotId("");
               }}
-              className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm"
-            >
-              <option value="">-- Pilih Outlet --</option>
-              {(refs?.outlets ?? []).map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}
-                </option>
-              ))}
-            </select>
-            <select
+              placeholder="Pilih Outlet"
+              options={(refs?.outlets ?? []).map((o) => ({ value: o.id, label: o.name }))}
+            />
+            <CraftSelect
               value={warehouseId}
-              onChange={(e) => setWarehouseId(e.target.value)}
-              className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm"
-            >
-              <option value="">-- Pilih Gudang --</option>
-              {filteredWarehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
-            <select
+              onChange={setWarehouseId}
+              placeholder="Pilih Gudang"
+              options={filteredWarehouses.map((w) => ({ value: w.id, label: w.name }))}
+            />
+            <CraftSelect
               value={lotId}
-              onChange={(e) => setLotId(e.target.value)}
-              className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm"
-            >
-              <option value="">-- Pilih Lot --</option>
-              {filteredLots.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.lot_code} (sisa {l.qty_remaining})
-                </option>
-              ))}
-            </select>
+              onChange={setLotId}
+              placeholder="Pilih Lot"
+              options={filteredLots.map((l) => ({
+                value: l.id,
+                label: `${l.lot_code} (sisa ${l.qty_remaining})`,
+              }))}
+            />
             <input
               type="number"
               min="0"
@@ -268,20 +253,14 @@ export function StockOpnamesTab() {
               placeholder="Hitung Fisik"
               value={countedQty}
               onChange={(e) => setCountedQty(e.target.value)}
-              className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 font-mono text-sm tabular-nums"
+              className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums"
             />
-            <select
+            <CraftSelect
               value={wasteReasonId}
-              onChange={(e) => setWasteReasonId(e.target.value)}
-              className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm"
-            >
-              <option value="">-- Alasan Waste (jika kurang) --</option>
-              {(refs?.wasteReasons ?? []).map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
+              onChange={setWasteReasonId}
+              placeholder="Alasan (jika kurang)"
+              options={(refs?.wasteReasons ?? []).map((r) => ({ value: r.id, label: r.name }))}
+            />
           </div>
           <button
             type="submit"

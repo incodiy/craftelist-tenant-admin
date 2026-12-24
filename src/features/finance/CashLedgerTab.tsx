@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { formatIdr } from "@craftelist/ui/primitives";
+import { CraftSelect, formatIdr } from "@craftelist/ui/primitives";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import { useState, type FormEvent } from "react";
 import {
@@ -165,18 +165,20 @@ export function CashLedgerTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <select
+          <CraftSelect
+            id="cash-alloc-filter"
             value={allocFilter}
-            onChange={(e) => {
+            onChange={(v) => {
               setPage(1);
-              setAllocFilter(e.target.value as "" | "BISNIS" | "PRIBADI");
+              setAllocFilter(v as "" | "BISNIS" | "PRIBADI");
             }}
-            className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-surface-card)] px-3 py-2 text-sm text-[var(--color-espresso-ink)]"
-          >
-            {isOwner ? <option value="">Semua Alokasi</option> : null}
-            <option value="BISNIS">BISNIS</option>
-            {isOwner ? <option value="PRIBADI">PRIBADI</option> : null}
-          </select>
+            className="w-44"
+            options={[
+              ...(isOwner ? [{ value: "", label: "Semua Alokasi" }] : []),
+              { value: "BISNIS", label: "Kas Bisnis" },
+              ...(isOwner ? [{ value: "PRIBADI", label: "Kas Pribadi" }] : []),
+            ]}
+          />
         </div>
 
         <button
@@ -201,38 +203,39 @@ export function CashLedgerTab() {
               {formError}
             </div>
           ) : null}
-          <div className="grid gap-3 md:grid-cols-4">
-            <select
+          <div className="grid gap-3 md:grid-cols-4 md:items-end">
+            <CraftSelect
+              id="cash-alloc"
               value={allocation}
-              onChange={(e) => setAllocation(e.target.value as "" | "BISNIS" | "PRIBADI")}
-              required
-              className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-surface-bg)] px-3 py-2 text-sm"
-            >
-              <option value="">-- Pilih Alokasi (Wajib) --</option>
-              <option value="BISNIS">BISNIS</option>
-              {isOwner ? <option value="PRIBADI">PRIBADI</option> : null}
-            </select>
-            <select
+              onChange={(v) => setAllocation(v as "" | "BISNIS" | "PRIBADI")}
+              placeholder="Pilih Alokasi (Wajib)"
+              options={[
+                { value: "BISNIS", label: "Kas Bisnis" },
+                ...(isOwner ? [{ value: "PRIBADI", label: "Kas Pribadi" }] : []),
+              ]}
+            />
+            <CraftSelect
+              id="cash-dir"
               value={direction}
-              onChange={(e) => setDirection(e.target.value as "IN" | "OUT")}
-              className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-surface-bg)] px-3 py-2 text-sm"
-            >
-              <option value="OUT">OUT (Keluar)</option>
-              <option value="IN">IN (Masuk)</option>
-            </select>
-            <select
+              onChange={(v) => setDirection(v as "IN" | "OUT")}
+              options={[
+                { value: "OUT", label: "Kas Keluar" },
+                { value: "IN", label: "Kas Masuk" },
+              ]}
+            />
+            <CraftSelect
+              id="cash-kind"
               value={entryKind}
-              onChange={(e) =>
-                setEntryKind(e.target.value as CreateCashLedgerRequest["entry_kind"])
-              }
-              className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-surface-bg)] px-3 py-2 text-sm"
-            >
-              {ENTRY_KIND_OPTIONS.map((k) => (
-                <option key={k} value={k}>
-                  {k}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setEntryKind(v as CreateCashLedgerRequest["entry_kind"])}
+              options={ENTRY_KIND_OPTIONS.map((k) => ({
+                value: k,
+                label: k
+                  .toLowerCase()
+                  .split("_")
+                  .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
+                  .join(" "),
+              }))}
+            />
             <input
               type="number"
               min="1"
@@ -241,7 +244,7 @@ export function CashLedgerTab() {
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               required
-              className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-surface-bg)] px-3 py-2 font-mono text-sm tabular-nums"
+              className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums"
             />
           </div>
           <input

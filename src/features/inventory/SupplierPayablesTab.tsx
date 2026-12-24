@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { formatIdr, StatusBadge } from "@craftelist/ui/primitives";
+import { CraftSelect, formatIdr, StatusBadge } from "@craftelist/ui/primitives";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import { useState, type FormEvent } from "react";
 import {
@@ -185,19 +185,16 @@ export function SupplierPayablesTab() {
             </div>
           ) : null}
           <div className="grid gap-3 md:grid-cols-3">
-            <select
+            <CraftSelect
+              id="payable-pm"
               value={paymentMethodId}
-              onChange={(e) => setPaymentMethodId(e.target.value)}
-              required
-              className="rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-sm"
-            >
-              <option value="">-- Metode Pembayaran --</option>
-              {(refsQuery.data?.paymentMethods ?? []).map((pm) => (
-                <option key={pm.id} value={pm.id}>
-                  {pm.name}
-                </option>
-              ))}
-            </select>
+              onChange={setPaymentMethodId}
+              placeholder="Pilih metode pembayaran"
+              options={(refsQuery.data?.paymentMethods ?? []).map((pm) => ({
+                value: pm.id,
+                label: pm.name,
+              }))}
+            />
             <input
               type="number"
               min="1"

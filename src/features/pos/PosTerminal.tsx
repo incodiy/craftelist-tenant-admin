@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  CraftSelect,
   EmptyState,
   ErrorState,
   SkeletonBlock,
@@ -283,19 +284,14 @@ export function PosTerminal() {
         </div>
 
         <div className="flex items-center gap-2">
-          <select
-            aria-label="Pilih Outlet Aktif"
+          <CraftSelect
+            id="pos-outlet-select"
             value={outletId}
-            onChange={(e) => setOutletId(e.target.value)}
-            className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm font-medium"
-          >
-            {outlets.length === 0 ? <option value="">Memuat outlet...</option> : null}
-            {outlets.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
+            onChange={setOutletId}
+            placeholder="Memuat outlet..."
+            className="w-52"
+            options={outlets.map((o) => ({ value: o.id, label: o.name }))}
+          />
           <button
             type="button"
             onClick={() => void loadData()}

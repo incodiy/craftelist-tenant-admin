@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import {
+  CraftSelect,
   EmptyState,
   ErrorState,
   MoneyText,
@@ -152,20 +153,19 @@ export function OwnerCockpitDashboard() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Owner Cockpit Lintas Outlet</h1>
           <p className="text-sm text-[var(--text-muted)]">
-            Ringkasan eksekutif real-time per {data.as_of_date} (PRD-F-21).
+            Ringkasan eksekutif real-time per {data.as_of_date}.
           </p>
         </div>
-        <select
-          aria-label="Filter Outlet Cockpit"
+        <CraftSelect
+          id="cockpit-outlet-filter"
           value={outletId}
-          onChange={(e) => setOutletId(e.target.value)}
-          className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
-        >
-          <option value="">Semua Outlet ({data.outlets.length})</option>
-          {data.outlets.map((o) => (
-            <option key={o.outlet_id} value={o.outlet_id}>{o.outlet_name}</option>
-          ))}
-        </select>
+          onChange={setOutletId}
+          className="w-56"
+          options={[
+            { value: "", label: `Semua Outlet (${data.outlets.length})` },
+            ...data.outlets.map((o) => ({ value: o.outlet_id, label: o.outlet_name })),
+          ]}
+        />
       </header>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

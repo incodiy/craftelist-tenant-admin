@@ -7,6 +7,7 @@ import {
   CraftInspectTrigger,
 } from "@craftelist/ui";
 import {
+  CraftSelect,
   EmptyState,
   ErrorState,
   MoneyText,
@@ -119,19 +120,16 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
         <SurfaceCard>
           <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-4">
             <CraftInspectTrigger id="kpi-hpp-unit">
-              <div>
-                <label htmlFor="sim-recipe" className="text-xs font-semibold text-[var(--text-muted)]">1. Pilih Resep / SKU</label>
-                <select
-                  id="sim-recipe"
-                  value={activeRecipe?.id ?? ""}
-                  onChange={(e) => { setRecipeId(e.target.value); setSubs({}); }}
-                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm"
-                >
-                  {(recipesQuery.data?.data ?? []).map((r) => (
-                    <option key={r.id} value={r.id}>{r.name} (v{r.version})</option>
-                  ))}
-                </select>
-              </div>
+              <CraftSelect
+                id="sim-recipe"
+                label="1. Pilih Resep / SKU"
+                value={activeRecipe?.id ?? ""}
+                onChange={(v) => { setRecipeId(v); setSubs({}); }}
+                options={(recipesQuery.data?.data ?? []).map((r) => ({
+                  value: r.id,
+                  label: `${r.name} (v${r.version})`,
+                }))}
+              />
             </CraftInspectTrigger>
 
             <CraftInspectTrigger id="kpi-hpp-unit">
@@ -150,20 +148,18 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
 
             {subGroups.map((grp) => (
               <CraftInspectTrigger key={grp} id="kpi-breakdown">
-                <div>
-                  <label htmlFor={`sub-${grp}`} className="text-xs font-semibold text-[var(--text-muted)]">Substitusi: {grp}</label>
-                  <select
-                    id={`sub-${grp}`}
-                    value={subs[grp] ?? ""}
-                    onChange={(e) => setSubs((prev) => ({ ...prev, [grp]: e.target.value }))}
-                    className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm"
-                  >
-                    <option value="">Default resep</option>
-                    {allItems.filter((it) => it.substitution_group === grp).map((it) => (
-                      <option key={it.id} value={it.id}>{it.sku_code} — {it.name}</option>
-                    ))}
-                  </select>
-                </div>
+                <CraftSelect
+                  id={`sub-${grp}`}
+                  label={`Substitusi: ${grp}`}
+                  value={subs[grp] ?? ""}
+                  onChange={(v) => setSubs((prev) => ({ ...prev, [grp]: v }))}
+                  options={[
+                    { value: "", label: "Default resep" },
+                    ...allItems
+                      .filter((it) => it.substitution_group === grp)
+                      .map((it) => ({ value: it.id, label: `${it.sku_code} — ${it.name}` })),
+                  ]}
+                />
               </CraftInspectTrigger>
             ))}
           </div>
