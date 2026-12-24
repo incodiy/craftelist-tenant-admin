@@ -109,20 +109,6 @@ export function CapexTab() {
       label_en: "Remaining",
       render: (v) => <MoneyText value={String(v ?? "0")} className="font-mono tabular-nums" />,
     },
-    {
-      key: "id",
-      label_id: "Aksi",
-      label_en: "Action",
-      render: (v) => (
-        <button
-          type="button"
-          onClick={() => deleteMut.mutate(String(v))}
-          className="text-xs font-semibold text-rose-600 hover:underline"
-        >
-          Hapus
-        </button>
-      ),
-    },
   ];
 
   return (
@@ -173,6 +159,15 @@ export function CapexTab() {
             language="id"
             data={items as CapexRow[]}
             columns={columns}
+            actions={(row) => (
+              <button
+                type="button"
+                onClick={() => deleteMut.mutate(String(row.id))}
+                className="h-8 rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-bg)]/50 px-2.5 text-[11px] font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]"
+              >
+                Hapus
+              </button>
+            )}
           />
         )}
       </SurfaceCard>

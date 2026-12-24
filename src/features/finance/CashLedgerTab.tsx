@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CraftSelect, formatIdr } from "@craftelist/ui/primitives";
+import { CraftSelect, formatIdr, StatusBadge } from "@craftelist/ui/primitives";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import { useState, type FormEvent } from "react";
 import {
@@ -24,6 +24,16 @@ const ENTRY_KIND_OPTIONS: CreateCashLedgerRequest["entry_kind"][] = [
 
 type CashTableRow = CashLedgerEntryDto & Record<string, unknown>;
 
+const ENTRY_KIND_LABELS: Record<string, string> = {
+  OPERATIONAL_EXPENSE: "Beban Operasional",
+  OWNER_DRAW: "Prive Pemilik",
+  PO_DEPOSIT_LIABILITY: "Titipan DP PO",
+  SUPPLIER_PAYMENT: "Pembayaran Pemasok",
+  REFUND_OUT: "Pengembalian Dana",
+  CAPITAL_INJECTION: "Setoran Modal",
+  CAPEX_OUT: "Investasi Aset",
+};
+
 const COLUMNS: CraftTableProps<CashTableRow>["columns"] = [
   {
     key: "occurred_at",
@@ -44,15 +54,11 @@ const COLUMNS: CraftTableProps<CashTableRow>["columns"] = [
     render: (val: unknown) => {
       const alloc = String(val);
       return (
-        <span
-          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-            alloc === "BISNIS"
-              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-              : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-          }`}
-        >
-          {alloc}
-        </span>
+        <StatusBadge
+          label={alloc === "BISNIS" ? "Bisnis" : "Pribadi"}
+          tone={alloc === "BISNIS" ? "success" : "warning"}
+          dot
+        />
       );
     },
   },
@@ -64,27 +70,40 @@ const COLUMNS: CraftTableProps<CashTableRow>["columns"] = [
     render: (val: unknown) => {
       const dir = String(val);
       return (
-        <span className={dir === "IN" ? "font-medium text-emerald-700" : "font-medium text-red-700"}>
-          {dir}
+        <span className={`text-xs font-semibold ${dir === "IN" ? "text-[var(--success-fg)]" : "text-[var(--danger-fg)]"}`}>
+          {dir === "IN" ? "Masuk" : "Keluar"}
         </span>
       );
     },
   },
-  { key: "entry_kind", label_id: "Jenis Entri", label_en: "Entry Kind", sortable: true },
+  {
+    key: "entry_kind",
+    label_id: "Jenis Entri",
+    label_en: "Entry Kind",
+    sortable: true,
+    render: (val: unknown) => (
+      <span className="text-xs font-medium text-[var(--text)]">
+        {ENTRY_KIND_LABELS[String(val ?? "")] ?? String(val ?? "-")}
+      </span>
+    ),
+  },
   {
     key: "amount",
     label_id: "Nominal",
     label_en: "Amount",
     sortable: true,
+    align: "right",
     render: (val: unknown) => (
-      <span className="font-mono tabular-nums">{formatIdr(String(val))}</span>
+      <span className="font-mono text-xs font-bold text-[var(--text)] tabular-nums">
+        {formatIdr(String(val))}
+      </span>
     ),
   },
   {
     key: "notes",
     label_id: "Catatan",
     label_en: "Notes",
-    render: (val: unknown) => (val ? String(val) : "-"),
+    render: (val: unknown) => <span className="text-xs text-[var(--text-muted)]">{val ? String(val) : "-"}</span>,
   },
 ];
 
@@ -184,7 +203,7 @@ export function CashLedgerTab() {
         <button
           type="button"
           onClick={() => setShowForm((v) => !v)}
-          className="rounded-lg bg-[var(--color-oven-terracotta)] px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+          className="min-h-10 rounded-xl bg-[var(--primary)] px-4 text-xs font-semibold text-[var(--primary-fg)] shadow-sm transition hover:bg-[var(--primary-hover)]"
         >
           {showForm ? "Tutup Form" : "+ Catat Kas"}
         </button>
@@ -193,10 +212,10 @@ export function CashLedgerTab() {
       {showForm ? (
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-card)] p-4"
+          className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm"
         >
-          <div className="text-sm font-semibold text-[var(--color-espresso-ink)]">
-            Catat Arus Kas Baru (Wajib Pilih Alokasi BISNIS / PRIBADI)
+          <div className="text-sm font-bold text-[var(--text)]">
+            Catat Arus Kas Baru
           </div>
           {formError ? (
             <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
