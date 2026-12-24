@@ -6,6 +6,7 @@ import {
   CraftInspectTarget,
   CraftInspectTrigger,
 } from "@craftelist/ui";
+import { CraftTable } from "@craftelist/ui/table";
 import {
   CraftSelect,
   EmptyState,
@@ -113,7 +114,7 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
         <div>
           <h1 className="text-2xl font-bold">Kalkulator HPP Interaktif 1-Layar</h1>
           <p className="text-sm text-[var(--text-muted)]">
-            Seluruh kalkulasi dihitung server-authoritative via <code>craftelist-core</code> (paritas BROCIT_SYSTEM v2.1). Arahkan kursor pada input untuk menyorot metrik terdampak.
+            Seluruh kalkulasi dihitung otomatis secara presisi oleh sistem. Arahkan kursor pada input untuk menyorot metrik terdampak.
           </p>
         </div>
 
@@ -264,31 +265,90 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
             </div>
 
             <CraftInspectTarget id="kpi-breakdown" label="Rincian Bahan">
-              <SurfaceCard>
+              <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-base font-semibold">Rincian Bahan Ter-Ekspansi ({sim.sku_code})</h2>
+                  <h2 className="text-base font-bold text-[var(--text)]">Rincian Bahan ({sim.sku_code})</h2>
                   <span className="text-xs text-[var(--text-muted)]">
-                    Total Bahan & Kemasan: <MoneyText value={sim.direct_cogs_batch} /> · Berat/unit: {sim.net_weight_grams_per_unit} gr
+                    Total Bahan &amp; Kemasan: <MoneyText value={sim.direct_cogs_batch} /> · Berat/unit: {sim.net_weight_grams_per_unit} gr
                   </span>
                 </div>
-                <div className="mt-3 space-y-2">
-                  {sim.expanded_lines.map((line) => (
-                    <div key={`${line.item_code}-${line.kind}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-elevated)] px-3 py-2 text-xs">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold">{line.item_code}</span>
-                        <span>{line.item_name}</span>
-                        <StatusBadge label={line.kind} tone={line.kind === "PACKAGING" ? "neutral" : "info"} />
-                        {line.substituted_from ? <StatusBadge label={`Substitusi dari ${line.substituted_from}`} tone="warning" /> : null}
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <span>Qty: {line.total_qty}</span>
-                        <span>@ <MoneyText value={line.effective_unit_cost} /></span>
-                        <span className="font-semibold"><MoneyText value={line.batch_cost} /></span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </SurfaceCard>
+                <CraftTable<Record<string, unknown>>
+                  tableId="hpp-expanded-lines"
+                  tier="basic"
+                  language="id"
+                  data={sim.expanded_lines as unknown as Array<Record<string, unknown>>}
+                  emptyMessage="Belum ada rincian bahan."
+                  columns={[
+                    {
+                      key: "item_code",
+                      label_id: "Kode",
+                      label_en: "Code",
+                      sortable: true,
+                      render: (v) => <span className="font-mono text-xs font-bold text-[var(--primary)]">{String(v ?? "")}</span>,
+                    },
+                    {
+                      key: "item_name",
+                      label_id: "Nama Bahan",
+                      label_en: "Item Name",
+                      sortable: true,
+                      render: (v, row) => (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-semibold text-[var(--text)]">{String(v ?? "")}</span>
+                          {row.substituted_from ? (
+                            <StatusBadge label={`Substitusi ${String(row.substituted_from)}`} tone="warning" dot />
+                          ) : null}
+                        </div>
+                      ),
+                    },
+                    {
+                      key: "kind",
+                      label_id: "Jenis",
+                      label_en: "Kind",
+                      sortable: true,
+                      render: (v) => {
+                        const key = String(v ?? "");
+                        const label =
+                          key === "RAW_MATERIAL"
+                            ? "Bahan Baku"
+                            : key === "PACKAGING"
+                              ? "Kemasan"
+                              : key === "SUB_RECIPE"
+                                ? "Sub-Resep"
+                                : key;
+                        return (
+                          <StatusBadge
+                            label={label}
+                            tone={key === "PACKAGING" ? "neutral" : key === "SUB_RECIPE" ? "warning" : "info"}
+                            dot
+                          />
+                        );
+                      },
+                    },
+                    {
+                      key: "total_qty",
+                      label_id: "Qty",
+                      label_en: "Qty",
+                      align: "right",
+                      render: (v) => <span className="font-mono text-xs tabular-nums">{String(v ?? "0")}</span>,
+                    },
+                    {
+                      key: "effective_unit_cost",
+                      label_id: "Harga / Unit",
+                      label_en: "Unit Cost",
+                      align: "right",
+                      render: (v) => <MoneyText value={String(v ?? "0")} />,
+                    },
+                    {
+                      key: "batch_cost",
+                      label_id: "Total Biaya",
+                      label_en: "Batch Cost",
+                      align: "right",
+                      sortable: true,
+                      render: (v) => <MoneyText value={String(v ?? "0")} className="font-bold" />,
+                    },
+                  ]}
+                />
+              </div>
             </CraftInspectTarget>
           </>
         ) : null}

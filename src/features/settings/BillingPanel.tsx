@@ -85,22 +85,39 @@ export function BillingPanel() {
   const sub = subQuery.data?.data;
   if (!sub) return <EmptyState title="Belum ada langganan" description="Hubungi administrator platform." />;
 
+  const BILLING_MODE_LABELS: Record<string, string> = {
+    INTERNAL_COMPED: "Gratis Internal",
+    MANUAL_TRANSFER: "Transfer Manual",
+    AUTO_GATEWAY: "Otomatis Gateway",
+    PAID: "Berbayar",
+  };
+  const SUB_STATUS_META: Record<string, { label: string; tone: "success" | "warning" | "danger" }> = {
+    ACTIVE: { label: "Aktif", tone: "success" },
+    TRIAL: { label: "Uji Coba", tone: "warning" },
+    PAST_DUE: { label: "Menunggu Bayar", tone: "danger" },
+    CANCELLED: { label: "Berakhir", tone: "danger" },
+  };
+  const sMeta = SUB_STATUS_META[sub.status] ?? { label: sub.status, tone: "warning" as const };
+
   return (
     <div className="space-y-4">
-      <SurfaceCard className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{sub.plan_name} ({sub.plan_code})</h2>
-          <StatusBadge label={sub.status} tone={sub.status === "ACTIVE" ? "success" : "warning"} />
+      <SurfaceCard className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold text-[var(--text)]">{sub.plan_name}</h2>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              Mode Tagihan: <span className="font-semibold text-[var(--text)]">{BILLING_MODE_LABELS[sub.billing_mode] ?? sub.billing_mode}</span> · Outlet:{" "}
+              <span className="font-mono font-semibold text-[var(--text)]">{sub.active_outlets}/{sub.max_outlets === 0 ? "∞" : sub.max_outlets}</span> · Staf:{" "}
+              <span className="font-mono font-semibold text-[var(--text)]">{sub.active_users}/{sub.max_users === 0 ? "∞" : sub.max_users}</span>
+            </p>
+          </div>
+          <StatusBadge label={sMeta.label} tone={sMeta.tone} dot />
         </div>
-        <p className="text-sm text-[var(--text-muted)]">
-          Mode Tagihan: {sub.billing_mode} · Outlet: {sub.active_outlets}/{sub.max_outlets === 0 ? "∞" : sub.max_outlets} · Staf:{" "}
-          {sub.active_users}/{sub.max_users === 0 ? "∞" : sub.max_users}
-        </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <ActionButton disabled={checkoutMutation.isPending} onClick={() => checkoutMutation.mutate("MONTHLY")}>
             Perpanjang Bulanan
           </ActionButton>
-          <ActionButton disabled={checkoutMutation.isPending} onClick={() => checkoutMutation.mutate("ANNUAL")}>
+          <ActionButton variant="secondary" disabled={checkoutMutation.isPending} onClick={() => checkoutMutation.mutate("ANNUAL")}>
             Perpanjang Tahunan
           </ActionButton>
         </div>

@@ -92,10 +92,24 @@ export function PromotionsManager() {
   if (query.isLoading) return <SkeletonBlock className="h-48 w-full" />;
   if (query.isError) return <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />;
 
+  const PROMO_TYPE_LABELS: Record<string, string> = {
+    PERCENT: "Persentase",
+    FIXED_AMOUNT: "Nominal Tetap",
+    BUNDLE: "Bundling",
+  };
   const rows = query.data?.data ?? [];
   const columns: CraftTableProps<PromoRow>["columns"] = [
-    { key: "code", label_id: "Kode", label_en: "Code", render: (v) => <span className="font-mono font-bold">{String(v)}</span> },
-    { key: "promo_type", label_id: "Tipe", label_en: "Type" },
+    { key: "code", label_id: "Kode", label_en: "Code", render: (v) => <span className="font-mono font-bold text-[var(--primary)]">{String(v)}</span> },
+    {
+      key: "promo_type",
+      label_id: "Tipe",
+      label_en: "Type",
+      render: (v) => (
+        <span className="rounded-md bg-[var(--surface-elevated)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text)]">
+          {PROMO_TYPE_LABELS[String(v ?? "")] ?? String(v ?? "")}
+        </span>
+      ),
+    },
     {
       key: "discount_value",
       label_id: "Diskon",
@@ -127,30 +141,7 @@ export function PromotionsManager() {
       key: "is_active",
       label_id: "Status",
       label_en: "Status",
-      render: (v) => <StatusBadge label={v ? "Aktif" : "Nonaktif"} tone={v ? "success" : "neutral"} />,
-    },
-    {
-      key: "id",
-      label_id: "Aksi",
-      label_en: "Actions",
-      render: (v, row) => (
-        <div className="flex gap-2 text-xs">
-          <button
-            type="button"
-            onClick={() => toggleMut.mutate({ id: String(v), next: !row.is_active })}
-            className="font-semibold text-[var(--primary)] hover:underline"
-          >
-            {row.is_active ? "Nonaktifkan" : "Aktifkan"}
-          </button>
-          <button
-            type="button"
-            onClick={() => deleteMut.mutate(String(v))}
-            className="font-semibold text-rose-600 hover:underline"
-          >
-            Hapus
-          </button>
-        </div>
-      ),
+      render: (v) => <StatusBadge label={v ? "Aktif" : "Nonaktif"} tone={v ? "success" : "neutral"} dot />,
     },
   ];
 
@@ -206,6 +197,24 @@ export function PromotionsManager() {
             language="id"
             data={rows as PromoRow[]}
             columns={columns}
+            actions={(row) => (
+              <div className="flex flex-nowrap items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => toggleMut.mutate({ id: String(row.id), next: !row.is_active })}
+                  className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--primary)] transition hover:bg-[var(--surface-elevated)]"
+                >
+                  {row.is_active ? "Nonaktifkan" : "Aktifkan"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deleteMut.mutate(String(row.id))}
+                  className="h-8 rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-bg)]/50 px-2.5 text-[11px] font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]"
+                >
+                  Hapus
+                </button>
+              </div>
+            )}
           />
         )}
       </SurfaceCard>

@@ -19,40 +19,25 @@ export function FinanceHub() {
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-[var(--color-border-subtle)]">
-        <button
-          type="button"
-          onClick={() => setTab("pnl")}
-          className={`border-b-2 px-4 py-2 text-sm font-medium transition ${
-            tab === "pnl"
-              ? "border-[var(--color-oven-terracotta)] text-[var(--color-oven-terracotta)]"
-              : "border-transparent text-[var(--color-espresso-muted)] hover:text-[var(--color-espresso-ink)]"
-          }`}
-        >
-          Laporan Laba Rugi (P&amp;L)
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("ledger")}
-          className={`border-b-2 px-4 py-2 text-sm font-medium transition ${
-            tab === "ledger"
-              ? "border-[var(--color-oven-terracotta)] text-[var(--color-oven-terracotta)]"
-              : "border-transparent text-[var(--color-espresso-muted)] hover:text-[var(--color-espresso-ink)]"
-          }`}
-        >
-          Buku Kas (BISNIS / PRIBADI)
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("capex")}
-          className={`border-b-2 px-4 py-2 text-sm font-medium transition ${
-            tab === "capex"
-              ? "border-[var(--color-oven-terracotta)] text-[var(--color-oven-terracotta)]"
-              : "border-transparent text-[var(--color-espresso-muted)] hover:text-[var(--color-espresso-ink)]"
-          }`}
-        >
-          Investasi CapEx &amp; ROI
-        </button>
+      <div className="inline-flex flex-wrap gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 p-1">
+        {[
+          { id: "pnl" as const, label: "Laporan Laba Rugi" },
+          { id: "ledger" as const, label: "Buku Kas (Bisnis & Pribadi)" },
+          { id: "capex" as const, label: "Investasi Aset & ROI" },
+        ].map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setTab(item.id)}
+            className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              tab === item.id
+                ? "bg-[var(--primary)] text-[var(--primary-fg)] shadow-sm"
+                : "text-[var(--text-muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
 
       {tab === "pnl" ? <PnlReportTab /> : tab === "ledger" ? <CashLedgerTab /> : <CapexTab />}

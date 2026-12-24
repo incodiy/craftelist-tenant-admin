@@ -1,4 +1,5 @@
-import { tenantRequest, type ApiEnvelope } from "./api-client";
+import { tenantRequest, type ApiEnvelope, type TenantAuthOptions } from "./api-client";
+import { useTenantContextStore } from "../stores/tenant-context";
 import type { components } from "../types/api";
 
 export type CashLedgerEntryDto = components["schemas"]["CashLedgerEntryDto"];
@@ -22,6 +23,15 @@ export interface PnlQueryParams {
   outlet_id?: string;
 }
 
+function resolveAuth(auth?: TenantAuthOptions): TenantAuthOptions {
+  if (auth?.token && auth?.tenantId) return auth;
+  const st = useTenantContextStore.getState();
+  return {
+    token: auth?.token ?? st.accessToken,
+    tenantId: auth?.tenantId ?? st.activeTenantId,
+  };
+}
+
 function buildQuery(params: Record<string, string | number | undefined>): string {
   const sp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
@@ -33,6 +43,7 @@ function buildQuery(params: Record<string, string | number | undefined>): string
 
 export async function listCashLedger(
   params: CashLedgerQueryParams = {},
+  auth?: TenantAuthOptions,
 ): Promise<ApiEnvelope<CashLedgerEntryDto[]>> {
   const qs = buildQuery({
     page: params.page,
@@ -44,28 +55,34 @@ export async function listCashLedger(
     date_from: params.date_from,
     date_to: params.date_to,
   });
-  return tenantRequest<CashLedgerEntryDto[]>(`/finance/cash-ledger${qs}`);
+  return tenantRequest<CashLedgerEntryDto[]>(`/finance/cash-ledger${qs}`, { method: "GET" }, resolveAuth(auth));
 }
 
 export async function createCashLedgerEntry(
   body: CreateCashLedgerRequest,
   idempotencyKey?: string,
+  auth?: TenantAuthOptions,
 ): Promise<ApiEnvelope<CashLedgerEntryDto>> {
   const key = idempotencyKey ?? `cash-${crypto.randomUUID()}`;
-  return tenantRequest<CashLedgerEntryDto>("/finance/cash-ledger", {
-    method: "POST",
-    headers: { "Idempotency-Key": key },
-    body: JSON.stringify(body),
-  });
+  return tenantRequest<CashLedgerEntryDto>(
+    "/finance/cash-ledger",
+    {
+      method: "POST",
+      headers: { "Idempotency-Key": key },
+      body: JSON.stringify(body),
+    },
+    resolveAuth(auth),
+  );
 }
 
 export async function getProfitAndLoss(
   params: PnlQueryParams,
+  auth?: TenantAuthOptions,
 ): Promise<ApiEnvelope<ProfitAndLossDto>> {
   const qs = buildQuery({
     date_from: params.date_from,
     date_to: params.date_to,
     outlet_id: params.outlet_id,
   });
-  return tenantRequest<ProfitAndLossDto>(`/finance/pnl${qs}`);
+  return tenantRequest<ProfitAndLossDto>(`/finance/pnl${qs}`, { method: "GET" }, resolveAuth(auth));
 }

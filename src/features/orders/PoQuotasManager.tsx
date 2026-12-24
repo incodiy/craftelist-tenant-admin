@@ -194,8 +194,8 @@ export function PoQuotasManager() {
           { key: "target_date", label_id: "Tanggal", label_en: "Target Date", sortable: true },
           { key: "outlet_name", label_id: "Outlet", label_en: "Outlet", sortable: true },
           { key: "quota_limit", label_id: "Batas", label_en: "Limit", sortable: true, align: "right" as const },
-          { key: "quota_reserved", label_id: "Reserved (TTL)", label_en: "Reserved", sortable: true, align: "right" as const },
-          { key: "quota_confirmed", label_id: "Confirmed", label_en: "Confirmed", sortable: true, align: "right" as const },
+          { key: "quota_reserved", label_id: "Dipesan Sementara", label_en: "Reserved", sortable: true, align: "right" as const },
+          { key: "quota_confirmed", label_id: "Terkonfirmasi", label_en: "Confirmed", sortable: true, align: "right" as const },
           {
             key: "quota_available",
             label_id: "Sisa Tersedia",
@@ -209,6 +209,24 @@ export function PoQuotasManager() {
             ),
           },
         ]}
+        actions={
+          isOwnerOrAdmin
+            ? (row) => (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOutletId(row.outlet_id);
+                    setTargetDate(row.target_date);
+                    setLimit(String(row.quota_limit));
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50 hover:bg-[var(--surface-elevated)]"
+                >
+                  Edit
+                </button>
+              )
+            : undefined
+        }
       />
     </div>
   );
