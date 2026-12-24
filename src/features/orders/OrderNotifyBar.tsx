@@ -106,8 +106,13 @@ export function OrderNotifyBar({
         <CraftSelect
           id="order-notify-channel"
           value={channel}
+          placement="top"
           onChange={(val) => {
-            setChannel(val as "WHATSAPP" | "EMAIL");
+            const next = val as "WHATSAPP" | "EMAIL";
+            setChannel(next);
+            setRecipient((prev) =>
+              next === "WHATSAPP" ? prev.replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "") : prev,
+            );
             setErr(null);
           }}
           className="w-44"
@@ -115,12 +120,17 @@ export function OrderNotifyBar({
         />
         <input
           type={channel === "WHATSAPP" ? "tel" : "email"}
-          inputMode={channel === "WHATSAPP" ? "tel" : "email"}
+          inputMode={channel === "WHATSAPP" ? "numeric" : "email"}
           aria-label={channel === "WHATSAPP" ? "Nomor WhatsApp pelanggan" : "Email pelanggan"}
           placeholder={channel === "WHATSAPP" ? "Nomor WA (contoh: 081234567890)" : "Alamat email pelanggan"}
           value={recipient}
           onChange={(e) => {
-            setRecipient(e.target.value);
+            const raw = e.target.value;
+            const next =
+              channel === "WHATSAPP"
+                ? raw.replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "").slice(0, 16)
+                : raw;
+            setRecipient(next);
             if (err) setErr(null);
           }}
           className={`min-h-10 min-w-[220px] flex-1 rounded-xl border bg-[var(--surface)] px-3.5 text-sm ${
