@@ -9,6 +9,7 @@ import {
   ConfirmDialog,
   EmptyState,
   ErrorState,
+  RowActions,
   StatCard,
   StatusBadge,
   SurfaceCard,
@@ -229,23 +230,20 @@ export function OutletsManager() {
           },
         ]}
         actions={(row) => (
-          <div className="flex items-center justify-end gap-1.5">
-            <button
-              type="button"
-              disabled={toggleMutation.isPending}
-              onClick={() => toggleMutation.mutate(row)}
-              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50 hover:bg-[var(--surface-elevated)] disabled:opacity-50"
-            >
-              {row.is_open ? "Tutup" : "Buka"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setDeleteTarget(row)}
-              className="inline-flex h-8 items-center rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-bg)]/50 px-2.5 text-[11px] font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]"
-            >
-              Hapus
-            </button>
-          </div>
+          <RowActions
+            primaryAction={
+              <button
+                type="button"
+                disabled={toggleMutation.isPending}
+                onClick={() => toggleMutation.mutate(row)}
+                className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50 hover:bg-[var(--surface-elevated)] disabled:opacity-50"
+              >
+                {row.is_open ? "Tutup" : "Buka"}
+              </button>
+            }
+            onDelete={() => setDeleteTarget(row)}
+            deleteLabel="Hapus outlet"
+          />
         )}
       />
 

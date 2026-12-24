@@ -8,6 +8,7 @@ import {
   EmptyState,
   ErrorState,
   MoneyText,
+  RowActions,
   SkeletonBlock,
   StatusBadge,
   SurfaceCard,
@@ -160,13 +161,10 @@ export function CapexTab() {
             data={items as CapexRow[]}
             columns={columns}
             actions={(row) => (
-              <button
-                type="button"
-                onClick={() => deleteMut.mutate(String(row.id))}
-                className="h-8 rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-bg)]/50 px-2.5 text-[11px] font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]"
-              >
-                Hapus
-              </button>
+              <RowActions
+                onDelete={() => deleteMut.mutate(String(row.id))}
+                deleteLabel="Hapus aset CapEx"
+              />
             )}
           />
         )}

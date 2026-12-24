@@ -9,6 +9,7 @@ import {
   CraftSelect,
   EmptyState,
   ErrorState,
+  RowActions,
   StatCard,
   StatusBadge,
   SurfaceCard,
@@ -250,6 +251,10 @@ export function RecipesManager() {
         exportFilename="craftelist-recipes"
         enableColumnToggle
         onRefresh={() => void recipesQuery.refetch()}
+        onDuplicateRow={(sourceRow) => {
+          setCloneSourceId(sourceRow.id);
+          setCloneName(`${sourceRow.name} (Salinan)`);
+        }}
         columns={[
           {
             key: "name",
@@ -292,49 +297,36 @@ export function RecipesManager() {
           },
         ]}
         actions={(row) => (
-          <div className="flex flex-nowrap items-center justify-end gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setEditingId(row.id);
-                setName(row.name);
-                setOutputId(row.output_inventory_item_id);
-                setMult(String(row.base_recipe_multiplier ?? "1"));
-                setYieldQty(String(row.expected_yield_qty ?? "1"));
-                setIngs(
-                  row.ingredients.length > 0
-                    ? row.ingredients.map((i) => ({
-                        inventory_item_id: i.inventory_item_id,
-                        qty_per_base_recipe: String(i.qty_per_base_recipe ?? "1"),
-                        scales_with_yield: Boolean(i.scales_with_yield),
-                        is_packaging: Boolean(i.is_packaging),
-                      }))
-                    : [{ inventory_item_id: "", qty_per_base_recipe: "1", scales_with_yield: true, is_packaging: false }],
-                );
-                setMsg(null);
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-              className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50 hover:bg-[var(--surface-elevated)]"
-            >
-              Edit
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setCloneSourceId(row.id);
-                setCloneName(`${row.name} (Salinan)`);
-              }}
-              className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold hover:bg-[var(--surface-elevated)]"
-            >
-              Duplikasi
-            </button>
-            <Link
-              href={`/hpp-simulator?recipeId=${row.id}`}
-              className="inline-flex h-8 items-center rounded-lg bg-[var(--primary)] px-2.5 text-[11px] font-semibold text-[var(--primary-fg)] hover:bg-[var(--primary-hover)]"
-            >
-              Simulasi HPP
-            </Link>
-          </div>
+          <RowActions
+            onEdit={() => {
+              setEditingId(row.id);
+              setName(row.name);
+              setOutputId(row.output_inventory_item_id);
+              setMult(String(row.base_recipe_multiplier ?? "1"));
+              setYieldQty(String(row.expected_yield_qty ?? "1"));
+              setIngs(
+                row.ingredients.length > 0
+                  ? row.ingredients.map((i) => ({
+                      inventory_item_id: i.inventory_item_id,
+                      qty_per_base_recipe: String(i.qty_per_base_recipe ?? "1"),
+                      scales_with_yield: Boolean(i.scales_with_yield),
+                      is_packaging: Boolean(i.is_packaging),
+                    }))
+                  : [{ inventory_item_id: "", qty_per_base_recipe: "1", scales_with_yield: true, is_packaging: false }],
+              );
+              setMsg(null);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            editLabel="Edit resep"
+            primaryAction={
+              <Link
+                href={`/hpp-simulator?recipeId=${row.id}`}
+                className="inline-flex h-8 items-center rounded-lg bg-[var(--primary)] px-2.5 text-[11px] font-semibold text-[var(--primary-fg)] hover:bg-[var(--primary-hover)]"
+              >
+                Simulasi HPP
+              </Link>
+            }
+          />
         )}
       />
     </div>

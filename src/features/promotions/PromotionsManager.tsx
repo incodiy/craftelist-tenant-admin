@@ -10,6 +10,7 @@ import {
   EmptyState,
   ErrorState,
   MoneyText,
+  RowActions,
   SkeletonBlock,
   StatusBadge,
   SurfaceCard,
@@ -198,22 +199,19 @@ export function PromotionsManager() {
             data={rows as PromoRow[]}
             columns={columns}
             actions={(row) => (
-              <div className="flex flex-nowrap items-center justify-end gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => toggleMut.mutate({ id: String(row.id), next: !row.is_active })}
-                  className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--primary)] transition hover:bg-[var(--surface-elevated)]"
-                >
-                  {row.is_active ? "Nonaktifkan" : "Aktifkan"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => deleteMut.mutate(String(row.id))}
-                  className="h-8 rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-bg)]/50 px-2.5 text-[11px] font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]"
-                >
-                  Hapus
-                </button>
-              </div>
+              <RowActions
+                primaryAction={
+                  <button
+                    type="button"
+                    onClick={() => toggleMut.mutate({ id: String(row.id), next: !row.is_active })}
+                    className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--primary)] transition hover:bg-[var(--surface-elevated)]"
+                  >
+                    {row.is_active ? "Nonaktifkan" : "Aktifkan"}
+                  </button>
+                }
+                onDelete={() => deleteMut.mutate(String(row.id))}
+                deleteLabel="Hapus promo"
+              />
             )}
           />
         )}

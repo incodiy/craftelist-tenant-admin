@@ -8,6 +8,7 @@ import {
   CraftSelect,
   ErrorState,
   MoneyText,
+  RowActions,
   StatCard,
   StatusBadge,
   SurfaceCard,
@@ -264,34 +265,24 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
           },
         ]}
         actions={(row) => (
-          <div className="flex flex-nowrap items-center justify-end gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setEditingId(row.id);
-                setSku(row.sku_code);
-                setName(row.name);
-                setItemType(row.item_type);
-                setCategoryId(row.category_id);
-                setUnitId(row.base_unit_id);
-                setUnitCost(String(row.reference_unit_cost ?? "0"));
-                setSubGroup(row.substitution_group ?? "");
-                setMsg(null);
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50 hover:bg-[var(--surface-elevated)]"
-            >
-              Edit
-            </button>
-            <button
-              type="button"
-              disabled={delMut.isPending}
-              onClick={() => delMut.mutate(row.id)}
-              className="inline-flex h-8 items-center rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-bg)]/50 px-2.5 text-[11px] font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)] disabled:opacity-50"
-            >
-              Hapus
-            </button>
-          </div>
+          <RowActions
+            onEdit={() => {
+              setEditingId(row.id);
+              setSku(row.sku_code);
+              setName(row.name);
+              setItemType(row.item_type);
+              setCategoryId(row.category_id);
+              setUnitId(row.base_unit_id);
+              setUnitCost(String(row.reference_unit_cost ?? "0"));
+              setSubGroup(row.substitution_group ?? "");
+              setMsg(null);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            editLabel="Edit item"
+            onDelete={() => delMut.mutate(row.id)}
+            deleteLabel="Hapus item"
+            deleteDisabled={delMut.isPending}
+          />
         )}
       />
     </div>

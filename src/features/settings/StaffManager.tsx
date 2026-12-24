@@ -9,6 +9,7 @@ import {
   CraftSelect,
   EmptyState,
   ErrorState,
+  RowActions,
   StatCard,
   StatusBadge,
   SurfaceCard,
@@ -197,14 +198,11 @@ export function StaffManager() {
           },
         ]}
         actions={(row) => (
-          <button
-            type="button"
-            disabled={deleteMutation.isPending}
-            onClick={() => deleteMutation.mutate(row.id)}
-            className="inline-flex h-8 items-center rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-bg)]/50 px-2.5 text-[11px] font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)] disabled:opacity-50"
-          >
-            Hapus
-          </button>
+          <RowActions
+            onDelete={() => deleteMutation.mutate(row.id)}
+            deleteLabel="Hapus staf"
+            deleteDisabled={deleteMutation.isPending}
+          />
         )}
       />
     </div>
