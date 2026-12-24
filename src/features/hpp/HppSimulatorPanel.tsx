@@ -26,6 +26,17 @@ import {
 } from "@/lib/f3-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 
+function formatDecimalPct(raw: string): string {
+  const s = raw.trim();
+  if (!s) return "0.0%";
+  const neg = s.startsWith("-");
+  const clean = neg ? s.slice(1) : s;
+  const [intPart = "0", fracPart = ""] = clean.split(".");
+  const padded = `${fracPart}000`.slice(0, 3);
+  const whole = `${intPart}${padded.slice(0, 2)}`.replace(/^0+(?=\d)/, "") || "0";
+  return `${neg ? "-" : ""}${whole}.${padded.slice(2, 3)}%`;
+}
+
 export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: string }) {
   const { accessToken, activeTenantId, hydrate } = useTenantContextStore();
   useEffect(() => {
@@ -97,10 +108,14 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
 
   if (!accessToken || !activeTenantId) {
     return (
-      <SurfaceCard>
-        <p className="text-sm">
-          Silakan <Link href="/login" className="font-semibold text-[var(--primary)] underline">masuk terlebih dahulu</Link> untuk menggunakan Kalkulator HPP Interaktif.
-        </p>
+      <SurfaceCard className="mx-auto max-w-lg p-6">
+        <EmptyState
+          title="Sesi tenant belum aktif"
+          description="Masuk terlebih dahulu untuk menggunakan Kalkulator HPP Interaktif."
+        />
+        <Link href="/login" className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)]">
+          Masuk ke Craftelist →
+        </Link>
       </SurfaceCard>
     );
   }
@@ -109,7 +124,7 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
   const sim = simQuery.data?.data;
 
   return (
-    <CraftInspector accentColor="#b45309" showBadges pulseAnimation>
+    <CraftInspector accentColor="var(--primary)" showBadges pulseAnimation>
       <div className="space-y-5">
         <div>
           <h1 className="text-2xl font-bold">Kalkulator HPP Interaktif 1-Layar</h1>
@@ -211,7 +226,9 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
           </div>
         </SurfaceCard>
 
-        {!recipesQuery.isLoading && (recipesQuery.data?.data.length ?? 0) === 0 ? (
+        {recipesQuery.isError ? <ErrorState message={recipesQuery.error.message} onRetry={() => void recipesQuery.refetch()} /> : null}
+        {itemsQuery.isError ? <ErrorState message={itemsQuery.error.message} onRetry={() => void itemsQuery.refetch()} /> : null}
+        {!recipesQuery.isLoading && !recipesQuery.isError && (recipesQuery.data?.data.length ?? 0) === 0 ? (
           <EmptyState title="Belum ada resep untuk disimulasikan" description="Buat resep di halaman Resep & BOM atau Wizard Produk + Resep terlebih dahulu." />
         ) : null}
         {simQuery.isLoading ? <SkeletonBlock className="h-36 w-full" /> : null}
@@ -220,8 +237,8 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
         {sim ? (
           <>
             {sim.negative_margin_warning ? (
-              <SurfaceCard>
-                <div className="flex items-center justify-between gap-2 text-sm font-semibold text-red-700">
+              <SurfaceCard className="border-[var(--danger)]/40 bg-[var(--danger-bg)]/50">
+                <div className="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--danger-fg)]">
                   <span>MARGIN EROSI TERDETEKSI: Harga jual aktif berada di bawah HPP Murni / Unit!</span>
                   <StatusBadge label="RUGI" tone="danger" />
                 </div>
@@ -240,10 +257,10 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
               <CraftInspectTarget id="kpi-net-profit" label="Net Profit">
                 <SurfaceCard>
                   <p className="text-xs font-semibold text-[var(--text-muted)]">Net Profit / Unit (Low)</p>
-                  <p className={`mt-1 text-2xl font-bold ${sim.negative_margin_warning ? "text-red-600" : "text-emerald-700"}`}>
+                  <p className={`mt-1 text-2xl font-bold ${sim.negative_margin_warning ? "text-[var(--danger-fg)]" : "text-[var(--success-fg)]"}`}>
                     <MoneyText value={sim.net_profit_unit_low_rounded} />
                   </p>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">Margin: {(Number(sim.net_margin_pct_low) * 100).toFixed(1)}% · Jual: <MoneyText value={sim.active_selling_price_low} /></p>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">Margin: {formatDecimalPct(sim.net_margin_pct_low)} · Jual: <MoneyText value={sim.active_selling_price_low} /></p>
                 </SurfaceCard>
               </CraftInspectTarget>
 

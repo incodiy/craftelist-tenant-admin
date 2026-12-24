@@ -363,6 +363,14 @@ export function updateRecipe(
   );
 }
 
+export function deleteRecipe(auth: TenantAuthOptions, recipeId: string) {
+  return tenantRequest<{ deleted: boolean }>(
+    `/recipes/${recipeId}`,
+    { method: "DELETE" },
+    auth,
+  );
+}
+
 export function cloneRecipe(
   auth: TenantAuthOptions,
   recipeId: string,

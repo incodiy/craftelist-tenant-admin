@@ -2,10 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { CraftTable } from "@craftelist/ui/table";
 import {
   ActionButton,
+  ConfirmDialog,
   CraftSelect,
   EmptyState,
   ErrorState,
@@ -16,18 +18,22 @@ import {
 } from "@craftelist/ui/primitives";
 import {
   cloneRecipe,
-  createRecipe,
+  deleteRecipe,
   listInventoryItems,
   listRecipes,
-  updateRecipe,
   type RecipeDto,
-  type RecipeIngredientInput,
 } from "@/lib/f3-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 
 type RecipeRow = RecipeDto & Record<string, unknown>;
 
+interface FeedbackState {
+  kind: "success" | "error";
+  text: string;
+}
+
 export function RecipesManager() {
+  const router = useRouter();
   const qc = useQueryClient();
   const { accessToken, activeTenantId, hydrate } = useTenantContextStore();
   useEffect(() => {
@@ -35,26 +41,11 @@ export function RecipesManager() {
   }, [hydrate]);
   const auth = { token: accessToken, tenantId: activeTenantId };
 
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [outputId, setOutputId] = useState("");
-  const [mult, setMult] = useState("1");
-  const [yieldQty, setYieldQty] = useState("1");
-  const [ings, setIngs] = useState<RecipeIngredientInput[]>([
-    { inventory_item_id: "", qty_per_base_recipe: "100", scales_with_yield: true, is_packaging: false },
-  ]);
   const [cloneSourceId, setCloneSourceId] = useState<string | null>(null);
   const [cloneName, setCloneName] = useState("");
   const [cloneTarget, setCloneTarget] = useState("");
-  const [msg, setMsg] = useState<string | null>(null);
-
-  const resetForm = () => {
-    setEditingId(null);
-    setName("");
-    setMult("1");
-    setYieldQty("1");
-    setIngs([{ inventory_item_id: "", qty_per_base_recipe: "100", scales_with_yield: true, is_packaging: false }]);
-  };
+  const [deleteTarget, setDeleteTarget] = useState<RecipeDto | null>(null);
+  const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
   const recipesQuery = useQuery({
     queryKey: ["tenant", "recipes", activeTenantId],
@@ -67,28 +58,6 @@ export function RecipesManager() {
     enabled: Boolean(accessToken && activeTenantId),
   });
 
-  const saveMut = useMutation({
-    mutationFn: () => {
-      const payload = {
-        output_inventory_item_id: outputId || itemsQuery.data?.data[0]?.id || "",
-        name: name.trim(),
-        base_recipe_multiplier: mult.trim() || "1",
-        expected_yield_qty: yieldQty.trim() || "1",
-        ingredients: ings.filter((i) => i.inventory_item_id),
-      };
-      return editingId
-        ? updateRecipe(auth, editingId, payload)
-        : createRecipe(auth, payload);
-    },
-    onSuccess: () => {
-      const wasEditing = Boolean(editingId);
-      resetForm();
-      setMsg(wasEditing ? "Resep berhasil diperbarui." : "Resep berhasil disimpan.");
-      void qc.invalidateQueries({ queryKey: ["tenant", "recipes"] });
-    },
-    onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal menyimpan resep."),
-  });
-
   const cloneMut = useMutation({
     mutationFn: () =>
       cloneRecipe(auth, cloneSourceId ?? "", {
@@ -98,10 +67,30 @@ export function RecipesManager() {
     onSuccess: () => {
       setCloneSourceId(null);
       setCloneName("");
-      setMsg("Resep berhasil diduplikasi.");
+      setFeedback({ kind: "success", text: "Resep berhasil diduplikasi." });
       void qc.invalidateQueries({ queryKey: ["tenant", "recipes"] });
     },
-    onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal menduplikasi resep."),
+    onError: (err) =>
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Gagal menduplikasi resep.",
+      }),
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: (id: string) => deleteRecipe(auth, id),
+    onSuccess: () => {
+      setDeleteTarget(null);
+      setFeedback({ kind: "success", text: "Resep berhasil dihapus." });
+      void qc.invalidateQueries({ queryKey: ["tenant", "recipes"] });
+    },
+    onError: (err) => {
+      setDeleteTarget(null);
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Gagal menghapus resep.",
+      });
+    },
   });
 
   if (!accessToken || !activeTenantId) {
@@ -115,10 +104,6 @@ export function RecipesManager() {
     );
   }
 
-  function updateIng(idx: number, patch: Partial<RecipeIngredientInput>) {
-    setIngs((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
-  }
-
   const allItems = itemsQuery.data?.data ?? [];
   const itemOptions = allItems.map((it) => ({
     value: it.id,
@@ -128,11 +113,19 @@ export function RecipesManager() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">Resep &amp; BOM</h1>
-        <p className="mt-1 text-sm text-[var(--text-muted)]">
-          Susun komposisi resep, sub-resep, dan duplikasi resep untuk varian baru secara aman.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">Resep &amp; BOM</h1>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
+            Kelola komposisi resep, sub-resep 1 level, parameter overhead HPP, dan duplikasi varian secara aman.
+          </p>
+        </div>
+        <Link
+          href="/recipes/create"
+          className="inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] transition hover:bg-[var(--primary-hover)]"
+        >
+          + Buat Resep
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -146,84 +139,17 @@ export function RecipesManager() {
         <StatCard label="Bahan Tersedia" value={allItems.length} tone="info" loading={itemsQuery.isLoading} />
       </div>
 
-      <SurfaceCard className={`space-y-3 ${editingId ? "border-[var(--primary)]/45" : ""}`}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-[var(--text)]">
-            {editingId ? "Edit Resep" : "Buat Resep Baru"}
-          </h2>
-          {editingId ? (
-            <button
-              type="button"
-              onClick={resetForm}
-              className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--surface-elevated)]"
-            >
-              Batal Edit
-            </button>
-          ) : null}
-        </div>
-        <form
-          onSubmit={(e: FormEvent) => {
-            e.preventDefault();
-            setMsg(null);
-            saveMut.mutate();
-          }}
-          className="space-y-3"
+      {feedback ? (
+        <div
+          className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+            feedback.kind === "error"
+              ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/60 text-[var(--danger-fg)]"
+              : "border-[var(--success)]/40 bg-[var(--success-bg)]/60 text-[var(--success-fg)]"
+          }`}
         >
-          <div className="grid gap-3 md:grid-cols-4 md:items-end">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[var(--text)]">Nama Resep</label>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Contoh: Brownies Klasik" required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
-            </div>
-            <CraftSelect id="recipe-output" label="Item Output" value={outputId || allItems[0]?.id || ""} onChange={setOutputId} options={itemOptions} />
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[var(--text)]">Skala (x)</label>
-              <input value={mult} onChange={(e) => setMult(e.target.value)} required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
-            </div>
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[var(--text)]">Hasil (Yield)</label>
-              <input value={yieldQty} onChange={(e) => setYieldQty(e.target.value)} required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            {ings.map((ing, idx) => (
-              <div key={idx} className="flex flex-wrap items-center gap-2">
-                <CraftSelect
-                  value={ing.inventory_item_id}
-                  onChange={(v) => updateIng(idx, { inventory_item_id: v })}
-                  placeholder="Pilih bahan / sub-resep..."
-                  className="min-w-60 flex-1"
-                  options={itemOptions}
-                />
-                <input value={ing.qty_per_base_recipe} onChange={(e) => updateIng(idx, { qty_per_base_recipe: e.target.value })} placeholder="Qty" required className="min-h-10 w-24 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-                <label className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 px-3 text-xs font-medium">
-                  <input type="checkbox" checked={ing.is_packaging} onChange={(e) => updateIng(idx, { is_packaging: e.target.checked, scales_with_yield: !e.target.checked })} className="accent-[var(--primary)]" />
-                  Kemasan
-                </label>
-                {ings.length > 1 ? (
-                  <button
-                    type="button"
-                    onClick={() => setIngs((p) => p.filter((_, i) => i !== idx))}
-                    className="h-10 rounded-xl border border-[var(--danger)]/30 px-2.5 text-xs font-semibold text-[var(--danger-fg)] hover:bg-[var(--danger-bg)]"
-                  >
-                    Hapus
-                  </button>
-                ) : null}
-              </div>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <ActionButton type="button" variant="secondary" onClick={() => setIngs((p) => [...p, { inventory_item_id: "", qty_per_base_recipe: "1", scales_with_yield: true, is_packaging: false }])}>
-              + Tambah Bahan
-            </ActionButton>
-            <ActionButton type="submit" disabled={saveMut.isPending}>
-              {saveMut.isPending ? "Menyimpan..." : editingId ? "Simpan Perubahan" : "Simpan Resep"}
-            </ActionButton>
-          </div>
-        </form>
-        {msg ? <p className="text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
-      </SurfaceCard>
+          {feedback.text}
+        </div>
+      ) : null}
 
       {cloneSourceId ? (
         <SurfaceCard className="space-y-3 border-[var(--primary)]/35">
@@ -238,6 +164,7 @@ export function RecipesManager() {
       ) : null}
 
       {recipesQuery.isError ? <ErrorState message={recipesQuery.error.message} onRetry={() => void recipesQuery.refetch()} /> : null}
+      {itemsQuery.isError ? <ErrorState message={itemsQuery.error.message} onRetry={() => void itemsQuery.refetch()} /> : null}
 
       <CraftTable<RecipeRow>
         tableId="tenant-recipes-table"
@@ -246,7 +173,7 @@ export function RecipesManager() {
         data={recipes as RecipeRow[]}
         isLoading={recipesQuery.isLoading}
         searchPlaceholder="Cari nama resep..."
-        emptyMessage="Belum ada resep. Buat resep baru melalui formulir di atas."
+        emptyMessage="Belum ada resep. Klik + Buat Resep untuk menambahkan resep baru."
         enableExport
         exportFilename="craftelist-recipes"
         enableColumnToggle
@@ -254,6 +181,7 @@ export function RecipesManager() {
         onDuplicateRow={(sourceRow) => {
           setCloneSourceId(sourceRow.id);
           setCloneName(`${sourceRow.name} (Salinan)`);
+          setCloneTarget(sourceRow.output_inventory_item_id);
         }}
         columns={[
           {
@@ -298,26 +226,11 @@ export function RecipesManager() {
         ]}
         actions={(row) => (
           <RowActions
-            onEdit={() => {
-              setEditingId(row.id);
-              setName(row.name);
-              setOutputId(row.output_inventory_item_id);
-              setMult(String(row.base_recipe_multiplier ?? "1"));
-              setYieldQty(String(row.expected_yield_qty ?? "1"));
-              setIngs(
-                row.ingredients.length > 0
-                  ? row.ingredients.map((i) => ({
-                      inventory_item_id: i.inventory_item_id,
-                      qty_per_base_recipe: String(i.qty_per_base_recipe ?? "1"),
-                      scales_with_yield: Boolean(i.scales_with_yield),
-                      is_packaging: Boolean(i.is_packaging),
-                    }))
-                  : [{ inventory_item_id: "", qty_per_base_recipe: "1", scales_with_yield: true, is_packaging: false }],
-              );
-              setMsg(null);
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
+            onEdit={() => router.push(`/recipes/${row.id}/edit`)}
             editLabel="Edit resep"
+            onDelete={() => setDeleteTarget(row)}
+            deleteLabel="Hapus resep"
+            deleteDisabled={deleteMut.isPending}
             primaryAction={
               <Link
                 href={`/hpp-simulator?recipeId=${row.id}`}
@@ -328,6 +241,15 @@ export function RecipesManager() {
             }
           />
         )}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={`Hapus Resep "${deleteTarget?.name ?? ""}"?`}
+        description="Resep akan dinonaktifkan secara aman (soft-delete) tanpa menghapus histori batch produksi yang sudah tercatat."
+        confirmLabel="Hapus"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteMut.mutate(deleteTarget.id)}
       />
     </div>
   );
