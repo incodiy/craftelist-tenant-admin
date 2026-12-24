@@ -1629,6 +1629,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders/{order_id}/notifications/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kirim struk digital atau pembaruan status PO via WhatsApp / Email (PRD-F-16) */
+        post: operations["sendOrderNotification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat notifikasi multi-channel (FCM_PUSH, EMAIL, WHATSAPP) dengan dedup_key 24 jam (PRD-F-15, PRD-F-16) */
+        get: operations["listNotificationLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finance/cash-ledger": {
         parameters: {
             query?: never;
@@ -3963,6 +3997,54 @@ export interface components {
                 signed_url: string;
                 expires_in_seconds: number;
             };
+        };
+        NotificationLogDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            channel: "FCM_PUSH" | "EMAIL" | "WHATSAPP";
+            event_type: string;
+            dedup_key?: string | null;
+            recipient_masked: string;
+            /** @enum {string} */
+            status: "QUEUED" | "SENT" | "FAILED";
+            error_summary?: string | null;
+            /** Format: date-time */
+            sent_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        NotificationLogListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["NotificationLogDto"][];
+            meta: components["schemas"]["PaginatedMeta"];
+        };
+        SendOrderNotificationRequest: {
+            /** @enum {string} */
+            channel: "EMAIL" | "WHATSAPP";
+            /** @enum {string} */
+            event_type: "DIGITAL_RECEIPT" | "PO_CONFIRMED" | "PO_IN_PRODUCTION" | "PO_READY" | "PO_BALANCE_REMINDER";
+            recipient?: string | null;
+        };
+        OrderNotificationResultDto: {
+            /** Format: uuid */
+            log_id: string;
+            /** @enum {string} */
+            channel: "EMAIL" | "WHATSAPP";
+            event_type: string;
+            /** @enum {string} */
+            status: "QUEUED" | "SENT" | "FAILED";
+            recipient_masked: string;
+            message_preview: string;
+            whatsapp_share_url?: string | null;
+        };
+        OrderNotificationResultEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["OrderNotificationResultDto"];
         };
     };
     responses: {
@@ -7149,6 +7231,58 @@ export interface operations {
                 };
             };
             409: components["responses"]["ConflictError"];
+        };
+    };
+    sendOrderNotification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: components["parameters"]["OrderIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendOrderNotificationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderNotificationResultEnvelope"];
+                };
+            };
+        };
+    };
+    listNotificationLogs: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["PageParam"];
+                per_page?: components["parameters"]["PerPageParam"];
+                channel?: "FCM_PUSH" | "EMAIL" | "WHATSAPP";
+                status?: "QUEUED" | "SENT" | "FAILED";
+                event_type?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationLogListEnvelope"];
+                };
+            };
         };
     };
     listCashLedger: {

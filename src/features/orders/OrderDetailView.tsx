@@ -33,6 +33,7 @@ import {
   ORDER_STATUS_META,
   TERMINAL_ORDER_STATUSES,
 } from "./orderColumns";
+import { OrderNotifyBar } from "./OrderNotifyBar";
 import { PaymentProofModal } from "./PaymentProofModal";
 
 export function OrderDetailView({ orderId }: { orderId: string }) {
@@ -341,6 +342,13 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           ))
         )}
       </SurfaceCard>
+
+      <OrderNotifyBar
+        auth={auth}
+        orderId={order.id}
+        orderStatus={order.status}
+        customerPhone={order.customer_phone}
+      />
 
       {settleOpen ? (
         <SettleBalanceModal
