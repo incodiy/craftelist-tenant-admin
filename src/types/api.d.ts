@@ -3396,6 +3396,10 @@ export interface components {
                 products: components["schemas"]["ProductDto"][];
                 payment_methods: components["schemas"]["PaymentMethodDto"][];
                 lots: components["schemas"]["InventoryLotDto"][];
+                tax_enabled?: boolean;
+                tax_rate_pct?: components["schemas"]["DecimalString"];
+                service_charge_pct?: components["schemas"]["DecimalString"];
+                promotions?: components["schemas"]["PublicPromotionDto"][];
             };
         };
         UpsertPoQuotaRequest: {
