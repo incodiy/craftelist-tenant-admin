@@ -90,19 +90,26 @@ export async function tenantRequest<T>(
   const resolvedBase = (baseUrl ?? readApiBaseUrl()).replace(/\/$/, "");
   const url = `${resolvedBase}${normPath}`;
 
+  const isPublicAuth = SKIP_REFRESH_PATHS.has(normPath);
+  const store = useTenantContextStore.getState();
+  const resolvedTenantId =
+    auth.tenantId !== undefined ? auth.tenantId : isPublicAuth ? null : store.activeTenantId;
+  const resolvedToken =
+    auth.token !== undefined ? auth.token : isPublicAuth ? null : store.accessToken;
+
   const exec = (token: string | null) =>
     fetch(url, {
       ...init,
       credentials: "include",
       headers: {
         "Content-Type": "application/json",
-        ...buildTenantHeaders(auth.tenantId ?? null, token),
+        ...buildTenantHeaders(resolvedTenantId ?? null, token),
         ...(init.headers as Record<string, string> | undefined),
       },
     });
 
-  let res = await exec(auth.token ?? null);
-  if (res.status === 401 && !SKIP_REFRESH_PATHS.has(normPath)) {
+  let res = await exec(resolvedToken ?? null);
+  if (res.status === 401 && !isPublicAuth) {
     const renewed = await refreshAccessToken(resolvedBase);
     if (renewed) {
       res = await exec(renewed);

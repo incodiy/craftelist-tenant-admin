@@ -79,4 +79,58 @@ describe("tenant api-client", () => {
     expect(useTenantContextStore.getState().accessToken).toBe("fresh-jwt");
     expect(useTenantContextStore.getState().refreshToken).toBe("fresh-refresh");
   });
+
+  it("auto-injects active store token and X-Tenant-Id when auth arg is omitted", async () => {
+    useTenantContextStore.getState().setSession({
+      accessToken: "store-jwt",
+      refreshToken: "store-refresh",
+      userEmail: "owner@demo.local",
+      tenantId: "t-store",
+    });
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, message: "ok", data: [] }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await tenantRequest(
+      "/inventory/opnames",
+      { method: "GET" },
+      undefined,
+      "https://api.example.test/api/v1",
+    );
+
+    const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer store-jwt");
+    expect(headers["X-Tenant-Id"]).toBe("t-store");
+  });
+
+  it("respects explicit tenantId: null without falling back to store tenant", async () => {
+    useTenantContextStore.getState().setSession({
+      accessToken: "store-jwt",
+      refreshToken: "store-refresh",
+      userEmail: "owner@demo.local",
+      tenantId: "t-store",
+    });
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, message: "ok", data: { email: "owner@demo.local" } }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await tenantRequest(
+      "/auth/me",
+      { method: "GET" },
+      { token: "login-jwt", tenantId: null },
+      "https://api.example.test/api/v1",
+    );
+
+    const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer login-jwt");
+    expect(headers["X-Tenant-Id"]).toBeUndefined();
+  });
 });
