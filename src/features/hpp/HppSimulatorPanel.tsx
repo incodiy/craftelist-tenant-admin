@@ -37,6 +37,24 @@ function formatDecimalPct(raw: string): string {
   return `${neg ? "-" : ""}${whole}.${padded.slice(2, 3)}%`;
 }
 
+function humanizeGroupLabel(raw: string): string {
+  return raw
+    .split(/[_-]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+}
+
+function isZeroDecimalString(raw: string): boolean {
+  const clean = raw.trim().replace(/^-/, "");
+  return !clean || clean.replace(/[0.]/g, "") === "";
+}
+
+const NUM_INPUT =
+  "mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 font-mono text-sm tabular-nums";
+const OH_INPUT =
+  "min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 font-mono text-xs tabular-nums";
+
 export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: string }) {
   const { accessToken, activeTenantId, hydrate } = useTenantContextStore();
   useEffect(() => {
@@ -55,6 +73,32 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
   const [profitLow, setProfitLow] = useState("");
   const [profitHigh, setProfitHigh] = useState("");
   const [subs, setSubs] = useState<Record<string, string>>({});
+
+  const hasOverrides = Boolean(
+    multOverride.trim() ||
+      sellOverride.trim() ||
+      laborLow.trim() ||
+      laborHigh.trim() ||
+      opsLow.trim() ||
+      opsHigh.trim() ||
+      riskPct.trim() ||
+      profitLow.trim() ||
+      profitHigh.trim() ||
+      Object.values(subs).some(Boolean),
+  );
+
+  const resetSimulation = () => {
+    setMultOverride("");
+    setSellOverride("");
+    setLaborLow("");
+    setLaborHigh("");
+    setOpsLow("");
+    setOpsHigh("");
+    setRiskPct("");
+    setProfitLow("");
+    setProfitHigh("");
+    setSubs({});
+  };
 
   const recipesQuery = useQuery({
     queryKey: ["tenant", "recipes", activeTenantId],
@@ -100,10 +144,17 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
     };
   }, [multOverride, sellOverride, laborLow, laborHigh, opsLow, opsHigh, riskPct, profitLow, profitHigh, subs]);
 
+  const [debouncedPayload, setDebouncedPayload] = useState<HppSimulatePayload>(simPayload);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedPayload(simPayload), 300);
+    return () => window.clearTimeout(timer);
+  }, [simPayload]);
+
   const simQuery = useQuery({
-    queryKey: ["tenant", "hpp-sim", activeTenantId, activeRecipe?.id, simPayload],
-    queryFn: () => simulateRecipeHpp(auth, activeRecipe!.id, simPayload),
+    queryKey: ["tenant", "hpp-sim", activeTenantId, activeRecipe?.id, debouncedPayload],
+    queryFn: () => simulateRecipeHpp(auth, activeRecipe!.id, debouncedPayload),
     enabled: Boolean(accessToken && activeTenantId && activeRecipe?.id),
+    placeholderData: (prev) => prev,
   });
 
   if (!accessToken || !activeTenantId) {
@@ -126,11 +177,32 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
   return (
     <CraftInspector accentColor="var(--primary)" showBadges pulseAnimation>
       <div className="space-y-5">
-        <div>
-          <h1 className="text-2xl font-bold">Kalkulator HPP Interaktif 1-Layar</h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Seluruh kalkulasi dihitung otomatis secara presisi oleh sistem. Arahkan kursor pada input untuk menyorot metrik terdampak.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold">Kalkulator HPP Interaktif 1-Layar</h1>
+            <p className="text-sm text-[var(--text-muted)]">
+              Seluruh kalkulasi dihitung otomatis secara presisi oleh server. Arahkan kursor pada input untuk menyorot metrik terdampak.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {hasOverrides ? (
+              <button
+                type="button"
+                onClick={resetSimulation}
+                className="inline-flex min-h-9 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] transition hover:bg-[var(--surface-elevated)]"
+              >
+                Reset Simulasi
+              </button>
+            ) : null}
+            {activeRecipe ? (
+              <Link
+                href={`/recipes/${activeRecipe.id}/edit`}
+                className="inline-flex min-h-9 items-center rounded-xl border border-[var(--primary)]/40 bg-[var(--primary)]/10 px-3 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)]/20"
+              >
+                Edit Resep
+              </Link>
+            ) : null}
+          </div>
         </div>
 
         <SurfaceCard>
@@ -150,15 +222,15 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
 
             <CraftInspectTrigger id="kpi-hpp-unit">
               <div>
-                <label htmlFor="sim-mult" className="text-xs font-semibold text-[var(--text-muted)]">2. Multiplier Resep (x)</label>
-                <input id="sim-mult" value={multOverride} onChange={(e) => setMultOverride(e.target.value)} placeholder={`Default: ${activeRecipe?.base_recipe_multiplier ?? "1"}`} className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
+                <label htmlFor="sim-mult" className="text-xs font-semibold text-[var(--text-muted)]">2. Skala Resep (x)</label>
+                <input id="sim-mult" value={multOverride} onChange={(e) => setMultOverride(e.target.value)} placeholder={`Default: ${activeRecipe?.base_recipe_multiplier ?? "1"}`} className={NUM_INPUT} />
               </div>
             </CraftInspectTrigger>
 
             <CraftInspectTrigger id="kpi-net-profit">
               <div>
-                <label htmlFor="sim-sell" className="text-xs font-semibold text-[var(--text-muted)]">3. Simulasi Harga Jual Custom</label>
-                <input id="sim-sell" value={sellOverride} onChange={(e) => setSellOverride(e.target.value)} placeholder="Kosong = ikut harga varian" className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-sm" />
+                <label htmlFor="sim-sell" className="text-xs font-semibold text-[var(--text-muted)]">3. Simulasi Harga Jual (Rp)</label>
+                <input id="sim-sell" value={sellOverride} onChange={(e) => setSellOverride(e.target.value)} placeholder="Kosong = ikut harga varian" className={NUM_INPUT} />
               </div>
             </CraftInspectTrigger>
 
@@ -166,7 +238,7 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
               <CraftInspectTrigger key={grp} id="kpi-breakdown">
                 <CraftSelect
                   id={`sub-${grp}`}
-                  label={`Substitusi: ${grp}`}
+                  label={`Substitusi: ${humanizeGroupLabel(grp)}`}
                   value={subs[grp] ?? ""}
                   onChange={(v) => setSubs((prev) => ({ ...prev, [grp]: v }))}
                   options={[
@@ -183,44 +255,44 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
           <div className="mt-4 grid gap-3 border-t border-[var(--border)] pt-4 sm:grid-cols-4 lg:grid-cols-7">
             <CraftInspectTrigger id="kpi-take-home">
               <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-[var(--text-muted)]">Tenaga Low (%)</label>
-                <input value={laborLow} onChange={(e) => setLaborLow(e.target.value)} placeholder={activeRecipe?.labor_low_pct ?? "20"} className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 text-xs" />
+                <label htmlFor="oh-labor-low" className="block text-[11px] font-semibold text-[var(--text-muted)]">Tenaga Rendah (%)</label>
+                <input id="oh-labor-low" value={laborLow} onChange={(e) => setLaborLow(e.target.value)} placeholder={activeRecipe?.labor_low_pct ?? "20"} className={OH_INPUT} />
               </div>
             </CraftInspectTrigger>
             <CraftInspectTrigger id="kpi-hpp-unit">
               <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-[var(--text-muted)]">Tenaga High (%)</label>
-                <input value={laborHigh} onChange={(e) => setLaborHigh(e.target.value)} placeholder={activeRecipe?.labor_high_pct ?? "30"} className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 text-xs" />
+                <label htmlFor="oh-labor-high" className="block text-[11px] font-semibold text-[var(--text-muted)]">Tenaga Tinggi (%)</label>
+                <input id="oh-labor-high" value={laborHigh} onChange={(e) => setLaborHigh(e.target.value)} placeholder={activeRecipe?.labor_high_pct ?? "30"} className={OH_INPUT} />
               </div>
             </CraftInspectTrigger>
             <CraftInspectTrigger id="kpi-hpp-unit">
               <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-[var(--text-muted)]">Ops Low (%)</label>
-                <input value={opsLow} onChange={(e) => setOpsLow(e.target.value)} placeholder={activeRecipe?.ops_low_pct ?? "10"} className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 text-xs" />
+                <label htmlFor="oh-ops-low" className="block text-[11px] font-semibold text-[var(--text-muted)]">Operasional Rendah (%)</label>
+                <input id="oh-ops-low" value={opsLow} onChange={(e) => setOpsLow(e.target.value)} placeholder={activeRecipe?.ops_low_pct ?? "10"} className={OH_INPUT} />
               </div>
             </CraftInspectTrigger>
             <CraftInspectTrigger id="kpi-hpp-unit">
               <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-[var(--text-muted)]">Ops High (%)</label>
-                <input value={opsHigh} onChange={(e) => setOpsHigh(e.target.value)} placeholder={activeRecipe?.ops_high_pct ?? "20"} className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 text-xs" />
+                <label htmlFor="oh-ops-high" className="block text-[11px] font-semibold text-[var(--text-muted)]">Operasional Tinggi (%)</label>
+                <input id="oh-ops-high" value={opsHigh} onChange={(e) => setOpsHigh(e.target.value)} placeholder={activeRecipe?.ops_high_pct ?? "20"} className={OH_INPUT} />
               </div>
             </CraftInspectTrigger>
             <CraftInspectTrigger id="kpi-hpp-unit">
               <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-[var(--text-muted)]">Risiko (%)</label>
-                <input value={riskPct} onChange={(e) => setRiskPct(e.target.value)} placeholder={activeRecipe?.risk_pct ?? "5"} className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 text-xs" />
+                <label htmlFor="oh-risk" className="block text-[11px] font-semibold text-[var(--text-muted)]">Risiko (%)</label>
+                <input id="oh-risk" value={riskPct} onChange={(e) => setRiskPct(e.target.value)} placeholder={activeRecipe?.risk_pct ?? "5"} className={OH_INPUT} />
               </div>
             </CraftInspectTrigger>
             <CraftInspectTrigger id="kpi-rec-price">
               <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-[var(--text-muted)]">Profit Low (%)</label>
-                <input value={profitLow} onChange={(e) => setProfitLow(e.target.value)} placeholder={activeRecipe?.profit_low_pct ?? "30"} className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 text-xs" />
+                <label htmlFor="oh-profit-low" className="block text-[11px] font-semibold text-[var(--text-muted)]">Profit Rendah (%)</label>
+                <input id="oh-profit-low" value={profitLow} onChange={(e) => setProfitLow(e.target.value)} placeholder={activeRecipe?.profit_low_pct ?? "30"} className={OH_INPUT} />
               </div>
             </CraftInspectTrigger>
             <CraftInspectTrigger id="kpi-rec-price">
               <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-[var(--text-muted)]">Profit High (%)</label>
-                <input value={profitHigh} onChange={(e) => setProfitHigh(e.target.value)} placeholder={activeRecipe?.profit_high_pct ?? "50"} className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 text-xs" />
+                <label htmlFor="oh-profit-high" className="block text-[11px] font-semibold text-[var(--text-muted)]">Profit Tinggi (%)</label>
+                <input id="oh-profit-high" value={profitHigh} onChange={(e) => setProfitHigh(e.target.value)} placeholder={activeRecipe?.profit_high_pct ?? "50"} className={OH_INPUT} />
               </div>
             </CraftInspectTrigger>
           </div>
@@ -236,11 +308,18 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
 
         {sim ? (
           <>
-            {sim.negative_margin_warning ? (
+            {isZeroDecimalString(sim.active_selling_price_low) ? (
+              <SurfaceCard className="border-[var(--info)]/35 bg-[var(--info-bg)]/45">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[var(--info-fg)]">
+                  <span>Belum ada harga jual varian untuk resep ini. Isi Simulasi Harga Jual di atas untuk menguji margin.</span>
+                  <StatusBadge label="Belum Ada Harga" tone="info" />
+                </div>
+              </SurfaceCard>
+            ) : sim.negative_margin_warning ? (
               <SurfaceCard className="border-[var(--danger)]/40 bg-[var(--danger-bg)]/50">
-                <div className="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--danger-fg)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-[var(--danger-fg)]">
                   <span>MARGIN EROSI TERDETEKSI: Harga jual aktif berada di bawah HPP Murni / Unit!</span>
-                  <StatusBadge label="RUGI" tone="danger" />
+                  <StatusBadge label="Rugi" tone="danger" dot />
                 </div>
               </SurfaceCard>
             ) : null}
@@ -248,25 +327,25 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               <CraftInspectTarget id="kpi-hpp-unit" label="HPP Murni">
                 <SurfaceCard>
-                  <p className="text-xs font-semibold text-[var(--text-muted)]">HPP Murni / Unit (BEP Low)</p>
+                  <p className="text-xs font-semibold text-[var(--text-muted)]">HPP Murni / Unit (BEP Rendah)</p>
                   <p className="mt-1 text-2xl font-bold"><MoneyText value={sim.hpp_murni_unit_low_rounded} /></p>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">High: <MoneyText value={sim.hpp_murni_unit_high_rounded} /> · Yield: {sim.effective_yield_qty}</p>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">Tinggi: <MoneyText value={sim.hpp_murni_unit_high_rounded} /> · Hasil: <span className="font-mono tabular-nums">{sim.effective_yield_qty}</span></p>
                 </SurfaceCard>
               </CraftInspectTarget>
 
-              <CraftInspectTarget id="kpi-net-profit" label="Net Profit">
+              <CraftInspectTarget id="kpi-net-profit" label="Laba Bersih">
                 <SurfaceCard>
-                  <p className="text-xs font-semibold text-[var(--text-muted)]">Net Profit / Unit (Low)</p>
-                  <p className={`mt-1 text-2xl font-bold ${sim.negative_margin_warning ? "text-[var(--danger-fg)]" : "text-[var(--success-fg)]"}`}>
+                  <p className="text-xs font-semibold text-[var(--text-muted)]">Laba Bersih / Unit (Rendah)</p>
+                  <p className={`mt-1 text-2xl font-bold ${isZeroDecimalString(sim.active_selling_price_low) ? "text-[var(--text)]" : sim.negative_margin_warning ? "text-[var(--danger-fg)]" : "text-[var(--success-fg)]"}`}>
                     <MoneyText value={sim.net_profit_unit_low_rounded} />
                   </p>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">Margin: {formatDecimalPct(sim.net_margin_pct_low)} · Jual: <MoneyText value={sim.active_selling_price_low} /></p>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">Margin: <span className="font-mono tabular-nums">{formatDecimalPct(sim.net_margin_pct_low)}</span> · Jual: <MoneyText value={sim.active_selling_price_low} /></p>
                 </SurfaceCard>
               </CraftInspectTarget>
 
-              <CraftInspectTarget id="kpi-take-home" label="Take-Home">
+              <CraftInspectTarget id="kpi-take-home" label="Laba + Upah">
                 <SurfaceCard>
-                  <p className="text-xs font-semibold text-[var(--text-muted)]">Take-Home Batch (+Tenaga)</p>
+                  <p className="text-xs font-semibold text-[var(--text-muted)]">Laba + Upah Batch</p>
                   <p className="mt-1 text-2xl font-bold"><MoneyText value={sim.take_home_pay_batch_low} /></p>
                   <p className="mt-1 text-xs text-[var(--text-muted)]">Per unit: <MoneyText value={sim.take_home_unit_low_rounded} /></p>
                 </SurfaceCard>
@@ -276,7 +355,7 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
                 <SurfaceCard>
                   <p className="text-xs font-semibold text-[var(--text-muted)]">Harga Saran (Margin 36%)</p>
                   <p className="mt-1 text-2xl font-bold"><MoneyText value={sim.benchmark_price_unit} /></p>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">Rec Low: <MoneyText value={sim.recommended_price_low} /></p>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">Saran Rendah: <MoneyText value={sim.recommended_price_low} /></p>
                 </SurfaceCard>
               </CraftInspectTarget>
             </div>
@@ -286,7 +365,7 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-base font-bold text-[var(--text)]">Rincian Bahan ({sim.sku_code})</h2>
                   <span className="text-xs text-[var(--text-muted)]">
-                    Total Bahan &amp; Kemasan: <MoneyText value={sim.direct_cogs_batch} /> · Berat/unit: {sim.net_weight_grams_per_unit} gr
+                    Total Bahan &amp; Kemasan: <MoneyText value={sim.direct_cogs_batch} /> · Berat/unit: <span className="font-mono tabular-nums">{sim.net_weight_grams_per_unit}</span> gr
                   </span>
                 </div>
                 <CraftTable<Record<string, unknown>>
@@ -312,7 +391,7 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-xs font-semibold text-[var(--text)]">{String(v ?? "")}</span>
                           {row.substituted_from ? (
-                            <StatusBadge label={`Substitusi ${String(row.substituted_from)}`} tone="warning" dot />
+                            <StatusBadge label={`Menggantikan ${String(row.substituted_from)}`} tone="warning" dot />
                           ) : null}
                         </div>
                       ),
