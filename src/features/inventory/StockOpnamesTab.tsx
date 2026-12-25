@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   ActionButton,
@@ -24,6 +23,7 @@ import {
   type StockOpnameDto,
 } from "@/lib/f6a-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
+import { InventoryTabLayout } from "./InventoryTabLayout";
 import {
   formatQty,
   OPNAME_STATUS_META,
@@ -198,114 +198,80 @@ export function StockOpnamesTab() {
   ];
 
   return (
-    <div className="space-y-5">
-      <ContextualGuideBanner
-        storageKey="opnames-waste"
-        title="Apa itu Stock Opname & Analitik Waste?"
-        summary="Stock Opname adalah pemeriksaan fisik stok di gudang/chiller untuk mencocokkan angka sistem dengan kondisi asli di lapangan. Jika ada bahan kurang, rusak, atau basi, nilainya tercatat rapi ke Analitik Waste."
-        items={[
-          { term: "Draf vs Diposting", description: "Draf belum mengubah stok sistem. Setelah diverifikasi Owner/Admin, klik Posting agar saldo lot otomatis diperbarui." },
-          { term: "Write-Off & Susut Opname", description: "Total kerugian dari bahan kedaluwarsa, dibuang (Write-Off), atau selisih kurang saat opname fisik." },
-          { term: "Batch Produksi Gagal", description: "Total nilai bahan dari batch produksi yang menghasilkan 0 produk layak jual (misal gosong)." },
-        ]}
-      />
-
-      {canPost ? (
-        <SurfaceCard className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-bold text-[var(--text)]">Analitik Waste &amp; Spoilage</h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Agregasi tunggal bebas hitung ganda dari write-off lot, susut opname, dan batch produksi gagal.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <label htmlFor="waste-from" className="sr-only">
-                Dari Tanggal
-              </label>
-              <input
-                id="waste-from"
-                type="date"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-                className="min-h-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 font-mono tabular-nums"
-              />
-              <span className="text-[var(--text-muted)]">s.d.</span>
-              <label htmlFor="waste-to" className="sr-only">
-                Sampai Tanggal
-              </label>
-              <input
-                id="waste-to"
-                type="date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                className="min-h-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 font-mono tabular-nums"
-              />
-            </div>
-          </div>
-
-          {wasteQuery.isError ? (
-            <ErrorState message={wasteQuery.error.message} onRetry={() => void wasteQuery.refetch()} />
-          ) : (
-            <>
-              <div className="grid gap-3 md:grid-cols-3">
-                <StatCard
-                  label="Total Waste & Spoilage"
-                  value={formatIdr(waste?.total_waste_value ?? "0")}
-                  tone="danger"
-                  loading={wasteQuery.isLoading}
-                />
-                <StatCard
-                  label="Write-Off & Susut Opname"
-                  value={formatIdr(waste?.lot_write_off_value ?? "0")}
-                  tone="warning"
-                  loading={wasteQuery.isLoading}
-                />
-                <StatCard
-                  label="Batch Produksi Gagal"
-                  value={formatIdr(waste?.batch_failure_value ?? "0")}
-                  tone="neutral"
-                  loading={wasteQuery.isLoading}
-                />
-              </div>
+    <InventoryTabLayout
+      sidebar={
+        <>
+          {canPost ? (
+            <div className="space-y-2.5">
+              <SurfaceCard className="space-y-2.5 p-3.5">
+                <p className="text-xs font-bold text-[var(--text)]">Periode Analitik Waste</p>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <input
+                    id="waste-from"
+                    aria-label="Dari Tanggal"
+                    type="date"
+                    value={dateFrom}
+                    onChange={(e) => setDateFrom(e.target.value)}
+                    className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2 font-mono text-[11px] tabular-nums"
+                  />
+                  <input
+                    id="waste-to"
+                    aria-label="Sampai Tanggal"
+                    type="date"
+                    value={dateTo}
+                    onChange={(e) => setDateTo(e.target.value)}
+                    className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2 font-mono text-[11px] tabular-nums"
+                  />
+                </div>
+              </SurfaceCard>
+              {wasteQuery.isError ? (
+                <ErrorState message={wasteQuery.error.message} onRetry={() => void wasteQuery.refetch()} />
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:grid-cols-1">
+                  <StatCard label="Total Waste & Spoilage" value={formatIdr(waste?.total_waste_value ?? "0")} tone="danger" loading={wasteQuery.isLoading} />
+                  <StatCard label="Write-Off & Susut Opname" value={formatIdr(waste?.lot_write_off_value ?? "0")} tone="warning" loading={wasteQuery.isLoading} />
+                  <StatCard label="Batch Produksi Gagal" value={formatIdr(waste?.batch_failure_value ?? "0")} tone="neutral" loading={wasteQuery.isLoading} />
+                </div>
+              )}
               {waste && waste.by_reason.length > 0 ? (
-                <div className="flex flex-wrap gap-2 pt-1 text-xs">
+                <div className="flex flex-wrap gap-1.5 text-[11px]">
                   {waste.by_reason.map((br, i) => (
                     <span
                       key={`${br.reason_name}-${i}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/50 px-3 py-1 font-mono tabular-nums"
+                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/60 px-2.5 py-1 font-mono tabular-nums"
                     >
-                      <span>
-                        {br.reason_name}: {formatIdr(br.total_value)} ({br.incident_count}×)
-                      </span>
+                      <span>{br.reason_name}: {formatIdr(br.total_value)} ({br.incident_count}×)</span>
                       <InfoTooltip
                         title={br.reason_name}
-                        content={`Terdapat ${br.incident_count} kejadian dengan total kerugian ${formatIdr(br.total_value)} pada periode ${dateFrom} s.d. ${dateTo}.`}
+                        content={`Terdapat ${br.incident_count} kejadian senilai ${formatIdr(br.total_value)} (${dateFrom} s.d. ${dateTo}).`}
                       />
                     </span>
                   ))}
                 </div>
               ) : null}
-            </>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-1">
+              <StatCard label="Total Sesi Opname" value={rows.length} tone="neutral" loading={opnamesQuery.isLoading} />
+              <StatCard label="Menunggu Posting" value={rows.filter((r) => r.status === "DRAFT").length} tone="warning" loading={opnamesQuery.isLoading} />
+            </div>
           )}
-        </SurfaceCard>
-      ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-[var(--text)]">Daftar Sesi Stock Opname</h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            Klik baris atau ikon mata untuk melihat detail lot yang dihitung beserta alasan waste.
-          </p>
-        </div>
-        <Link
-          href="/inventory/opnames/create"
-          className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] transition hover:opacity-90"
-        >
-          + Sesi Opname Baru
-        </Link>
-      </div>
-
+          <ContextualGuideBanner
+            storageKey="opnames-waste"
+            title="Apa itu Stock Opname & Waste?"
+            summary="Pemeriksaan fisik stok gudang/chiller untuk mencocokkan angka sistem dengan kondisi asli di lapangan."
+            compact
+            defaultOpen
+            items={[
+              { term: "Draf vs Diposting", description: "Draf belum mengubah stok. Klik Posting agar saldo lot diperbarui." },
+              { term: "Write-Off & Susut", description: "Kerugian bahan kedaluwarsa, dibuang, atau selisih kurang opname." },
+              { term: "Batch Gagal", description: "Nilai bahan batch produksi dengan hasil 0 produk layak jual." },
+            ]}
+          />
+        </>
+      }
+    >
       {feedback ? (
         <div
           className={`rounded-xl border px-4 py-3 text-xs font-medium ${
@@ -384,6 +350,6 @@ export function StockOpnamesTab() {
           if (postTarget) postMut.mutate(postTarget.id);
         }}
       />
-    </div>
+    </InventoryTabLayout>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CraftTable } from "@craftelist/ui/table";
 import {
@@ -18,6 +17,7 @@ import {
 } from "@craftelist/ui/primitives";
 import type { TenantAuthOptions } from "@/lib/api-client";
 import { listPurchases, type PurchaseOrderDto } from "@/lib/f4-api";
+import { InventoryTabLayout } from "./InventoryTabLayout";
 import {
   formatQty,
   getDueCountdown,
@@ -66,60 +66,41 @@ export function PurchasesTab({
   }, [purchases]);
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[310px_minmax(0,1fr)]">
-      <aside className="space-y-3 xl:sticky xl:top-[76px] xl:self-start xl:max-h-[calc(100vh-96px)] xl:overflow-y-auto xl:pr-1">
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
-          <div>
-            <h2 className="text-base font-bold text-[var(--text)]">Riwayat Pembelian Bahan</h2>
-            <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
-              Klik baris atau ikon mata untuk melihat foto &amp; daftar lengkap bahan, profil supplier, serta riwayat pembayaran.
-            </p>
+    <InventoryTabLayout
+      sidebar={
+        <>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:grid-cols-1">
+            <StatCard label="Total Transaksi Beli" value={purchases.length} tone="neutral" loading={posQuery.isLoading} />
+            <StatCard label="Total Belanja Bahan" value={formatIdr(totalSpentStr)} tone="primary" loading={posQuery.isLoading} />
+            <StatCard
+              label="Belum Lunas / Tempo"
+              value={unpaidCount}
+              tone={unpaidCount > 0 ? "warning" : "success"}
+              pulse={unpaidCount > 0}
+              loading={posQuery.isLoading}
+            />
           </div>
-          <Link
-            href="/inventory/purchases/create"
-            className="inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] transition hover:opacity-90"
-          >
-            + Catat Pembelian
-          </Link>
-        </div>
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:grid-cols-1">
-          <StatCard label="Total Transaksi Beli" value={purchases.length} tone="neutral" loading={posQuery.isLoading} />
-          <StatCard
-            label="Total Belanja Bahan"
-            value={formatIdr(totalSpentStr)}
-            tone="primary"
-            loading={posQuery.isLoading}
+          <ContextualGuideBanner
+            storageKey="purchases"
+            title="Panduan Pembelian Bahan & Lot"
+            summary="Setiap nota pembelian otomatis membuat Lot FEFO baru sesuai tanggal kedaluwarsa dan mencatat pembayaran awal ke buku kas bisnis."
+            compact
+            defaultOpen
+            items={[
+              { term: "Total & Dibayar", description: "Tagihan nota dibanding nominal sudah dibayar. Sisanya masuk ke tab Hutang Supplier." },
+              { term: "Item Dibeli", description: "Menampilkan bahan/kemasan utama beserta foto. Klik baris untuk rincian lengkap." },
+              { term: "Lot FEFO", description: "Setiap baris barang mendapat nomor lot agar stok lama terpakai lebih dulu saat produksi." },
+            ]}
           />
-          <StatCard
-            label="Belum Lunas / Tempo"
-            value={unpaidCount}
-            tone={unpaidCount > 0 ? "warning" : "success"}
-            pulse={unpaidCount > 0}
-            loading={posQuery.isLoading}
-          />
-        </div>
+        </>
+      }
+    >
+      {posQuery.isError ? (
+        <ErrorState message={posQuery.error.message} onRetry={() => void posQuery.refetch()} />
+      ) : null}
 
-        <ContextualGuideBanner
-          storageKey="purchases"
-          title="Panduan Pembelian Bahan & Lot"
-          summary="Setiap nota pembelian otomatis membuat Lot FEFO baru sesuai tanggal kedaluwarsa dan mencatat pembayaran awal ke buku kas bisnis."
-          compact
-          defaultOpen
-          items={[
-            { term: "Total & Dibayar", description: "Tagihan nota dibanding nominal sudah dibayar. Sisanya masuk ke tab Hutang Supplier." },
-            { term: "Item Dibeli", description: "Menampilkan bahan/kemasan utama beserta foto. Klik baris untuk rincian lengkap." },
-            { term: "Lot FEFO", description: "Setiap baris barang mendapat nomor lot agar stok lama terpakai lebih dulu saat produksi." },
-          ]}
-        />
-      </aside>
-
-      <section className="min-w-0 space-y-4">
-        {posQuery.isError ? (
-          <ErrorState message={posQuery.error.message} onRetry={() => void posQuery.refetch()} />
-        ) : null}
-
-        <CraftTable<PurchaseRow>
+      <CraftTable<PurchaseRow>
         tableId="tenant-purchases-table"
         tier="enterprise"
         language="id"
@@ -234,8 +215,7 @@ export function PurchasesTab({
         actions={(row) => (
           <RowActions onView={() => setDetailId(row.id)} viewLabel="Lihat detail pembelian" />
         )}
-        />
-      </section>
+      />
 
       <PurchaseDetailDrawer
         auth={auth}
@@ -244,6 +224,6 @@ export function PurchasesTab({
         onJumpToLots={onNavigateTab ? () => onNavigateTab("lots") : undefined}
         onPayNow={onNavigateTab ? () => { setDetailId(null); onNavigateTab("payables"); } : undefined}
       />
-    </div>
+    </InventoryTabLayout>
   );
 }

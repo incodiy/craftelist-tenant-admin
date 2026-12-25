@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import {
-  ActionButton,
   AlertTriangle,
   ContextualGuideBanner,
   CraftSelect,
@@ -22,6 +21,7 @@ import { getInventoryAlerts, type InventoryAlertItemDto } from "@/lib/f4-api";
 import { listNotificationLogs, type NotificationLogRecord } from "@/lib/f6c-api";
 import { AlertDetailDrawer, NotificationDetailDrawer } from "./AlertDetailDrawer";
 import type { InventoryTabId } from "./InventoryHub";
+import { InventoryTabLayout } from "./InventoryTabLayout";
 import {
   ALERT_CATEGORY_LABEL,
   ALERT_SEVERITY_META,
@@ -170,67 +170,59 @@ export function AlertsTab({
   ];
 
   return (
-    <div className="space-y-6">
-      <ContextualGuideBanner
-        storageKey="alerts"
-        title="Cara Membaca Peringatan Stok"
-        summary="Panel ini merangkum seluruh risiko operasional yang butuh perhatian cepat: stok menipis, lot mendekati atau lewat kedaluwarsa, kekurangan bahan Pre-Order, konflik sinkronisasi offline, dan margin jual tergerus."
-        defaultOpen={false}
-        items={[
-          { term: "Prioritas Kritis (Merah)", description: "Wajib segera ditangani (contoh: bahan kedaluwarsa masih tersisa atau harga jual di bawah HPP)." },
-          { term: "Peringatan (Kuning)", description: "Perlu dijadwalkan tindak lanjut (contoh: stok di bawah batas minimum atau kedaluwarsa ≤ 7 hari)." },
-          { term: "Status Dalam Antrean", description: "Notifikasi sudah dicatat otomatis namun menunggu kanal WhatsApp/Email/Push diaktifkan oleh admin." },
-        ]}
-      />
+    <InventoryTabLayout
+      sidebar={
+        <>
+          <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-1">
+            <StatCard label="Total Peringatan" value={sortedAlerts.length} tone="neutral" loading={alertsQ.isLoading} />
+            <StatCard
+              label="Butuh Tindakan Kritis"
+              value={criticalCount}
+              tone={criticalCount > 0 ? "danger" : "success"}
+              pulse={criticalCount > 0}
+              loading={alertsQ.isLoading}
+            />
+            <StatCard label="Peringatan Dini" value={warnCount} tone={warnCount > 0 ? "warning" : "success"} loading={alertsQ.isLoading} />
+            <StatCard label="Kedaluwarsa / ≤7h" value={expCount} tone={expCount > 0 ? "warning" : "success"} loading={alertsQ.isLoading} />
+          </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-[var(--text)]">Panel Peringatan Persediaan</h2>
-          {alertsQ.data?.data.generated_at ? (
-            <p className="text-xs text-[var(--text-muted)]">
-              Diperbarui: {formatHumanDateTime(alertsQ.data.data.generated_at)}
-            </p>
-          ) : null}
+          <ContextualGuideBanner
+            storageKey="alerts"
+            title="Cara Membaca Peringatan Stok"
+            summary="Merangkum stok menipis, lot mendekati/lewat kedaluwarsa, kekurangan bahan PO, konflik offline, dan margin tergerus."
+            compact
+            defaultOpen
+            items={[
+              { term: "Kritis (Merah)", description: "Wajib segera ditangani (contoh: lot kedaluwarsa masih tersisa)." },
+              { term: "Peringatan (Kuning)", description: "Jadwalkan tindak lanjut (stok di bawah minimum atau exp ≤ 7 hari)." },
+              { term: "Dalam Antrean", description: "Menunggu kanal WhatsApp/Email/Push diaktifkan admin." },
+            ]}
+          />
+        </>
+      }
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
+          {chips.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setAlertFilter(c.id)}
+              className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                alertFilter === c.id
+                  ? "bg-[var(--primary)] text-[var(--primary-fg)]"
+                  : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text)]"
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
         </div>
-        <ActionButton
-          variant="secondary"
-          onClick={() => {
-            void alertsQ.refetch();
-            void logsQ.refetch();
-          }}
-        >
-          Muat Ulang
-        </ActionButton>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Total Peringatan" value={sortedAlerts.length} tone="neutral" loading={alertsQ.isLoading} />
-        <StatCard
-          label="Butuh Tindakan Kritis"
-          value={criticalCount}
-          tone={criticalCount > 0 ? "danger" : "success"}
-          pulse={criticalCount > 0}
-          loading={alertsQ.isLoading}
-        />
-        <StatCard label="Peringatan Dini" value={warnCount} tone={warnCount > 0 ? "warning" : "success"} loading={alertsQ.isLoading} />
-        <StatCard label="Lot Kedaluwarsa / ≤7h" value={expCount} tone={expCount > 0 ? "warning" : "success"} loading={alertsQ.isLoading} />
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {chips.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            onClick={() => setAlertFilter(c.id)}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-              alertFilter === c.id
-                ? "bg-[var(--primary)] text-[var(--primary-fg)]"
-                : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text)]"
-            }`}
-          >
-            {c.label}
-          </button>
-        ))}
+        {alertsQ.data?.data.generated_at ? (
+          <p className="text-[11px] text-[var(--text-muted)]">
+            Diperbarui: {formatHumanDateTime(alertsQ.data.data.generated_at)}
+          </p>
+        ) : null}
       </div>
 
       {alertsQ.isLoading ? <SkeletonBlock className="h-32 w-full" /> : null}
@@ -376,6 +368,6 @@ export function AlertsTab({
       />
 
       <NotificationDetailDrawer log={selectedLog} onClose={() => setSelectedLog(null)} />
-    </div>
+    </InventoryTabLayout>
   );
 }

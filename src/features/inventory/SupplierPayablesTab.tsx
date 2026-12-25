@@ -11,6 +11,7 @@ import {
   formatIdr,
   ItemThumbnail,
   RowActions,
+  StatCard,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
@@ -22,9 +23,11 @@ import {
   type SupplierPayableDto,
 } from "@/lib/f6a-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
+import { InventoryTabLayout } from "./InventoryTabLayout";
 import {
   getDueCountdown,
   PAY_STATUS_META,
+  sumDecimalStrings,
   type FeedbackState,
 } from "./inventory-labels";
 import { PurchaseDetailDrawer } from "./PurchaseDetailDrawer";
@@ -215,38 +218,52 @@ export function SupplierPayablesTab() {
   ];
 
   const auth = { token: accessToken ?? "", tenantId: activeTenantId ?? "" };
+  const unpaidRows = rows.filter((r) => r.payment_status !== "LUNAS");
+  const overdueCnt = rows.filter((r) => r.is_overdue).length;
+  const totalBalanceStr = sumDecimalStrings(unpaidRows.map((r) => r.balance_due));
 
   return (
-    <div className="space-y-4">
-      <ContextualGuideBanner
-        storageKey="payables"
-        title="Panduan Hutang Supplier"
-        summary="Menampilkan nota pembelian yang belum dibayar penuh (Tempo atau Sebagian). Klik baris atau ikon mata untuk melihat alamat/kontak lengkap supplier, daftar barang yang dibeli, dan riwayat cicilan pembayaran."
-        defaultOpen={false}
-        items={[
-          { term: "Cicilan & Pelunasan", description: "Setiap pembayaran dicatat otomatis ke buku kas bisnis tanpa menggandakan beban di Laba Rugi." },
-          { term: "Sisa Hutang", description: "Dihitung otomatis: Total Tagihan dikurangi seluruh pembayaran yang sudah masuk." },
-        ]}
-      />
+    <InventoryTabLayout
+      sidebar={
+        <>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:grid-cols-1">
+            <StatCard label="Nota Belum Lunas" value={unpaidRows.length} tone="neutral" loading={payablesQuery.isLoading} />
+            <StatCard label="Total Sisa Hutang" value={formatIdr(totalBalanceStr)} tone="primary" loading={payablesQuery.isLoading} />
+            <StatCard
+              label="Lewat Jatuh Tempo"
+              value={overdueCnt}
+              tone={overdueCnt > 0 ? "danger" : "success"}
+              pulse={overdueCnt > 0}
+              loading={payablesQuery.isLoading}
+            />
+          </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-[var(--text)]">Daftar Hutang Supplier</h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            Klik baris untuk melihat profil lokasi supplier, produk yang dibeli, dan riwayat pembayaran.
-          </p>
-        </div>
-        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text)]">
-          <input
-            type="checkbox"
-            checked={includeSettled}
-            onChange={(e) => setIncludeSettled(e.target.checked)}
-            className="h-4 w-4 accent-[var(--primary)]"
+          <SurfaceCard className="p-3.5">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text)]">
+              <input
+                type="checkbox"
+                checked={includeSettled}
+                onChange={(e) => setIncludeSettled(e.target.checked)}
+                className="h-4 w-4 accent-[var(--primary)]"
+              />
+              Tampilkan yang sudah Lunas
+            </label>
+          </SurfaceCard>
+
+          <ContextualGuideBanner
+            storageKey="payables"
+            title="Panduan Hutang Supplier"
+            summary="Menampilkan nota pembelian yang belum dibayar penuh (Tempo atau Sebagian). Klik baris untuk melihat kontak supplier, produk, dan riwayat cicilan."
+            compact
+            defaultOpen
+            items={[
+              { term: "Cicilan & Pelunasan", description: "Setiap pembayaran dicatat otomatis ke buku kas bisnis tanpa menggandakan beban di Laba Rugi." },
+              { term: "Sisa Hutang", description: "Total Tagihan dikurangi seluruh pembayaran yang sudah masuk." },
+            ]}
           />
-          Tampilkan yang sudah Lunas
-        </label>
-      </div>
-
+        </>
+      }
+    >
       {refsQuery.isError ? (
         <ErrorState message={refsQuery.error.message} onRetry={() => void refsQuery.refetch()} />
       ) : null}
@@ -393,6 +410,6 @@ export function SupplierPayablesTab() {
         onCancel={() => setConfirmOpen(false)}
         onConfirm={() => payMut.mutate()}
       />
-    </div>
+    </InventoryTabLayout>
   );
 }

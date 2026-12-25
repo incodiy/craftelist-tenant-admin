@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   ActionButton,
@@ -13,6 +12,7 @@ import {
   InfoTooltip,
   ItemThumbnail,
   RowActions,
+  StatCard,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
@@ -25,8 +25,10 @@ import {
   type StockTransferDto,
 } from "@/lib/f6a-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
+import { InventoryTabLayout } from "./InventoryTabLayout";
 import {
   formatQty,
+  sumDecimalStrings,
   TRANSFER_STATUS_META,
   type FeedbackState,
 } from "./inventory-labels";
@@ -38,7 +40,7 @@ export function StockTransfersTab() {
   const qc = useQueryClient();
   const activeTenantId = useTenantContextStore((s) => s.activeTenantId);
   const activeRole = useTenantContextStore((s) => s.activeRole);
-  const canCreate = activeRole === "OWNER" || activeRole === "ADMIN_OUTLET";
+  void activeRole;
 
   const [detailTarget, setDetailTarget] = useState<StockTransferDto | null>(null);
   const [shipTarget, setShipTarget] = useState<StockTransferDto | null>(null);
@@ -261,36 +263,33 @@ export function StockTransfersTab() {
     },
   ];
 
+  const transitCnt = rows.filter((r) => r.status === "IN_TRANSIT" || r.status === "DRAFT").length;
+  const totalTransferVal = sumDecimalStrings(rows.map((r) => r.total_transfer_value));
+
   return (
-    <div className="space-y-4">
-      <ContextualGuideBanner
-        storageKey="transfers-fefo"
-        title="Panduan Transfer Lot Antar-Outlet"
-        summary="Memindahkan stok bahan/produk antar cabang tanpa mengubah biaya beli asli maupun tanggal kedaluwarsanya (aturan FEFO tetap terjaga). Lot yang sudah kedaluwarsa otomatis diblokir agar tidak berpindah cabang."
-        defaultOpen={false}
-        items={[
-          { term: "Alur 3 Tahap", description: "Draf (belum potong stok) → Dalam Pengiriman (potong stok asal) → Diterima (terbit lot baru di cabang tujuan)." },
-          { term: "Susut Perjalanan", description: "Jika jumlah yang diterima lebih sedikit dari yang dikirim, selisihnya wajib disertai alasan waste." },
-        ]}
-      />
+    <InventoryTabLayout
+      sidebar={
+        <>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:grid-cols-1">
+            <StatCard label="Total Transfer" value={rows.length} tone="neutral" loading={transfersQuery.isLoading} />
+            <StatCard label="Nilai Transfer" value={formatIdr(totalTransferVal)} tone="primary" loading={transfersQuery.isLoading} />
+            <StatCard label="Draf / Dalam Jalan" value={transitCnt} tone={transitCnt > 0 ? "warning" : "success"} loading={transfersQuery.isLoading} />
+          </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-[var(--text)]">Mutasi Lot Antar-Outlet</h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            Klik baris atau ikon mata untuk melihat timeline pengiriman, kode lot tujuan, dan nilai transfer.
-          </p>
-        </div>
-        {canCreate ? (
-          <Link
-            href="/inventory/transfers/create"
-            className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] transition hover:opacity-90"
-          >
-            + Transfer Lot Baru
-          </Link>
-        ) : null}
-      </div>
-
+          <ContextualGuideBanner
+            storageKey="transfers-fefo"
+            title="Panduan Transfer Antar-Outlet"
+            summary="Memindahkan stok antar cabang tanpa mengubah biaya beli asli maupun tanggal kedaluwarsanya (aturan FEFO terjaga)."
+            compact
+            defaultOpen
+            items={[
+              { term: "Alur 3 Tahap", description: "Draf → Dalam Pengiriman (potong stok asal) → Diterima (lot baru di tujuan)." },
+              { term: "Susut Perjalanan", description: "Selisih kurang saat terima wajib disertai alasan waste." },
+            ]}
+          />
+        </>
+      }
+    >
       {refsQuery.isError ? (
         <ErrorState message={refsQuery.error.message} onRetry={() => void refsQuery.refetch()} />
       ) : null}
@@ -466,6 +465,6 @@ export function StockTransfersTab() {
           if (receiveTarget) receiveMut.mutate(receiveTarget);
         }}
       />
-    </div>
+    </InventoryTabLayout>
   );
 }

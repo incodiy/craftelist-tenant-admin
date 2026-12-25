@@ -27,6 +27,7 @@ import {
   type InventoryLotDto,
   type WriteOffSourceContext,
 } from "@/lib/f4-api";
+import { InventoryTabLayout } from "./InventoryTabLayout";
 import {
   formatQty,
   getExpiryState,
@@ -153,35 +154,63 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
   }, [lots]);
 
   return (
-    <div className="space-y-4">
-      <ContextualGuideBanner
-        storageKey="lots-fefo"
-        title="Apa itu Lot FEFO & Write-Off?"
-        summary="Halaman ini melacak setiap tumpukan (batch/lot) bahan maupun produk jadi secara terpisah beserta tanggal kedaluwarsa dan harga beli aslinya — agar stok selalu segar dan nilai persediaan akurat."
-        items={[
-          { term: "FEFO (First Expired, First Out)", description: "Stok yang paling cepat kedaluwarsa selalu diletakkan di urutan atas dan otomatis dipotong lebih dulu saat produksi atau penjualan." },
-          { term: "Write-Off (Hapus Stok)", description: "Mencatat pembuangan stok karena basi, rusak, atau lewat tanggal kedaluwarsa agar tidak ikut terpakai dan langsung masuk analitik waste." },
-          { term: "Nilai Sisa", description: "Nilai uang stok yang masih tersisa: Sisa Qty × Biaya Aktual per satuan dasar (contoh: 1.500 gr × Rp 18/gr = Rp 27.000)." },
-        ]}
-      />
+    <InventoryTabLayout
+      sidebar={
+        <>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:grid-cols-1">
+            <StatCard label="Total Lot Aktif" value={lots.length} tone="neutral" loading={lotsQ.isLoading} />
+            <StatCard label="Total Nilai Stok" value={formatIdr(totalValueStr)} tone="primary" loading={lotsQ.isLoading} />
+            <StatCard
+              label="Kedaluwarsa / Konflik"
+              value={conflictCount + expiredCount}
+              tone={conflictCount + expiredCount > 0 ? "danger" : "success"}
+              pulse={conflictCount + expiredCount > 0}
+              loading={lotsQ.isLoading}
+            />
+          </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatCard label="Total Lot Aktif" value={lots.length} tone="neutral" loading={lotsQ.isLoading} />
-        <StatCard
-          label="Total Nilai Stok"
-          value={formatIdr(totalValueStr)}
-          tone="primary"
-          loading={lotsQ.isLoading}
-        />
-        <StatCard
-          label="Kedaluwarsa / Konflik"
-          value={conflictCount + expiredCount}
-          tone={conflictCount + expiredCount > 0 ? "danger" : "success"}
-          pulse={conflictCount + expiredCount > 0}
-          loading={lotsQ.isLoading}
-        />
-      </div>
+          <SurfaceCard className="space-y-3 p-3.5">
+            <CraftSelect
+              id="lot-outlet-filter"
+              label="Filter Outlet"
+              value={outletFilter}
+              onChange={setOutletFilter}
+              options={[
+                { value: "", label: "Semua Outlet" },
+                ...(outletsQ.data?.data ?? []).map((o) => ({ value: o.id, label: o.name })),
+              ]}
+            />
+            <div className="space-y-1.5">
+              <label htmlFor="lot-exp-days" className="block text-xs font-semibold text-[var(--text)]">
+                Kedaluwarsa ≤ N Hari
+              </label>
+              <input
+                id="lot-exp-days"
+                value={expDays}
+                onChange={(e) => setExpDays(e.target.value)}
+                type="number"
+                min={0}
+                placeholder="Mis. 7"
+                className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs tabular-nums"
+              />
+            </div>
+          </SurfaceCard>
 
+          <ContextualGuideBanner
+            storageKey="lots-fefo"
+            title="Apa itu Lot FEFO & Write-Off?"
+            summary="Melacak setiap batch bahan maupun produk jadi beserta tanggal kedaluwarsa dan harga beli aslinya agar stok segar dan akurat."
+            compact
+            defaultOpen
+            items={[
+              { term: "FEFO (First Expired, First Out)", description: "Stok paling cepat kedaluwarsa dipotong lebih dulu saat produksi atau penjualan." },
+              { term: "Write-Off (Hapus Stok)", description: "Mencatat pembuangan stok basi/rusak agar tidak ikut terpakai dan masuk analitik waste." },
+              { term: "Nilai Sisa", description: "Sisa Qty × Biaya Aktual per satuan dasar." },
+            ]}
+          />
+        </>
+      }
+    >
       {refError ? (
         <ErrorState
           message={refError instanceof Error ? refError.message : "Gagal memuat filter outlet atau alasan waste."}
@@ -191,34 +220,6 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
           }}
         />
       ) : null}
-
-      <div className="flex flex-wrap items-end gap-3">
-        <CraftSelect
-          id="lot-outlet-filter"
-          label="Filter Outlet"
-          value={outletFilter}
-          onChange={setOutletFilter}
-          className="w-56"
-          options={[
-            { value: "", label: "Semua Outlet" },
-            ...(outletsQ.data?.data ?? []).map((o) => ({ value: o.id, label: o.name })),
-          ]}
-        />
-        <div className="space-y-1.5">
-          <label htmlFor="lot-exp-days" className="block text-xs font-semibold text-[var(--text)]">
-            Kedaluwarsa ≤ N Hari
-          </label>
-          <input
-            id="lot-exp-days"
-            value={expDays}
-            onChange={(e) => setExpDays(e.target.value)}
-            type="number"
-            min={0}
-            placeholder="Mis. 7"
-            className="min-h-10 w-36 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs tabular-nums"
-          />
-        </div>
-      </div>
 
       {woTarget ? (
         <SurfaceCard className="space-y-3 border-[var(--danger)]/35">
@@ -468,6 +469,6 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
         onCancel={() => setConfirmOpen(false)}
         onConfirm={() => woMut.mutate()}
       />
-    </div>
+    </InventoryTabLayout>
   );
 }
