@@ -2408,6 +2408,10 @@ export interface components {
         StorageLocationDto: components["schemas"]["StorageLocationRequest"] & {
             /** Format: uuid */
             id: string;
+            warehouse_name?: string | null;
+            /** Format: uuid */
+            outlet_id?: string | null;
+            is_central_kitchen: boolean;
         };
         StorageLocationEnvelope: {
             /** @constant */

@@ -1,0 +1,201 @@
+"use client";
+
+import {
+  CraftSelect,
+  InfoTooltip,
+  SkeletonBlock,
+  SurfaceCard,
+} from "@craftelist/ui/primitives";
+import type { PurchasePaymentStatus } from "@/lib/f4-api";
+import { PAY_STATUS_OPTIONS } from "./inventory-labels";
+import {
+  sanitizeDecimalInput,
+  type PurchaseOutletRef,
+  type PurchasePaymentMethodRef,
+  type PurchaseSupplierRef,
+} from "./purchase-form-utils";
+
+interface PurchaseHeaderCardProps {
+  loading: boolean;
+  loadingOutlets: boolean;
+  loadingSuppliers: boolean;
+  loadingPaymentMethods: boolean;
+  outlets: ReadonlyArray<PurchaseOutletRef>;
+  suppliers: ReadonlyArray<PurchaseSupplierRef>;
+  paymentMethods: ReadonlyArray<PurchasePaymentMethodRef>;
+  selectedSupplier: PurchaseSupplierRef | null;
+  outletId: string;
+  supplierId: string;
+  purchaseDate: string;
+  payStatus: PurchasePaymentStatus;
+  paymentMethodId: string;
+  paidAmount: string;
+  dueDate: string;
+  onOutletChange: (val: string) => void;
+  onSupplierChange: (val: string) => void;
+  onPurchaseDateChange: (val: string) => void;
+  onPayStatusChange: (val: PurchasePaymentStatus) => void;
+  onPaymentMethodChange: (val: string) => void;
+  onPaidAmountChange: (val: string) => void;
+  onDueDateChange: (val: string) => void;
+}
+
+export function PurchaseHeaderCard({
+  loading,
+  loadingOutlets,
+  loadingSuppliers,
+  loadingPaymentMethods,
+  outlets,
+  suppliers,
+  paymentMethods,
+  selectedSupplier,
+  outletId,
+  supplierId,
+  purchaseDate,
+  payStatus,
+  paymentMethodId,
+  paidAmount,
+  dueDate,
+  onOutletChange,
+  onSupplierChange,
+  onPurchaseDateChange,
+  onPayStatusChange,
+  onPaymentMethodChange,
+  onPaidAmountChange,
+  onDueDateChange,
+}: PurchaseHeaderCardProps) {
+  return (
+    <SurfaceCard className="space-y-4">
+      <h2 className="text-base font-bold text-[var(--text)]">Informasi Header Pembelian</h2>
+      {loading ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          <SkeletonBlock className="h-14 w-full" />
+          <SkeletonBlock className="h-14 w-full" />
+          <SkeletonBlock className="h-14 w-full" />
+          <SkeletonBlock className="h-14 w-full" />
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          <CraftSelect
+            id="po-outlet"
+            label="Outlet Penerima"
+            searchable
+            loading={loadingOutlets}
+            emptyMessage="Belum ada outlet aktif."
+            value={outletId}
+            onChange={onOutletChange}
+            placeholder="Pilih outlet..."
+            options={outlets.map((o) => ({
+              value: o.id,
+              label: o.name,
+              description: o.code,
+            }))}
+          />
+          <CraftSelect
+            id="po-supplier"
+            label="Pemasok"
+            searchable
+            loading={loadingSuppliers}
+            emptyMessage="Belum ada pemasok di Master Data."
+            value={supplierId}
+            onChange={onSupplierChange}
+            placeholder="Pilih pemasok..."
+            options={suppliers.map((s) => ({
+              value: s.id,
+              label: s.name,
+              badge: s.default_payment_terms_days > 0 ? `Termin ${s.default_payment_terms_days}h` : "Tunai",
+              description: `${s.code}${s.phone ? ` · ${s.phone}` : ""}`,
+            }))}
+          />
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="po-date" className="block text-xs font-semibold text-[var(--text)]">
+                Tanggal Pembelian
+              </label>
+              <InfoTooltip
+                title="Tanggal Nota"
+                content="Sesuai zona waktu bisnis Asia/Jakarta (WIB). Dipakai sebagai acuan kode lot dan periode kas."
+              />
+            </div>
+            <input
+              id="po-date"
+              type="date"
+              value={purchaseDate}
+              onChange={(e) => onPurchaseDateChange(e.target.value)}
+              required
+              className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums"
+            />
+          </div>
+          <CraftSelect
+            id="po-pay-status"
+            label="Status Pembayaran"
+            value={payStatus}
+            onChange={(v) => onPayStatusChange(v as PurchasePaymentStatus)}
+            options={PAY_STATUS_OPTIONS}
+          />
+          {payStatus !== "TEMPO" ? (
+            <CraftSelect
+              id="po-pay-method"
+              label="Metode Pembayaran"
+              loading={loadingPaymentMethods}
+              emptyMessage="Belum ada metode bayar aktif."
+              value={paymentMethodId}
+              onChange={onPaymentMethodChange}
+              placeholder="Pilih metode bayar..."
+              options={paymentMethods.map((pm) => ({
+                value: pm.id,
+                label: pm.name,
+                description: pm.code,
+              }))}
+            />
+          ) : null}
+          {payStatus === "PARTIAL" ? (
+            <div className="space-y-1.5">
+              <label htmlFor="po-paid-amt" className="block text-xs font-semibold text-[var(--text)]">
+                Nominal Dibayar Awal (Rp)
+              </label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--text-muted)]">
+                  Rp
+                </span>
+                <input
+                  id="po-paid-amt"
+                  type="text"
+                  inputMode="decimal"
+                  value={paidAmount}
+                  onChange={(e) => onPaidAmountChange(sanitizeDecimalInput(e.target.value))}
+                  placeholder="0"
+                  required
+                  className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 font-mono text-sm tabular-nums"
+                />
+              </div>
+            </div>
+          ) : null}
+          {payStatus !== "LUNAS" ? (
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="po-due-date" className="block text-xs font-semibold text-[var(--text)]">
+                  Tanggal Jatuh Tempo
+                </label>
+                {selectedSupplier && selectedSupplier.default_payment_terms_days > 0 ? (
+                  <InfoTooltip
+                    title="Termin Standar Supplier"
+                    content={`Otomatis mengikuti termin ${selectedSupplier.default_payment_terms_days} hari dari data master ${selectedSupplier.name}.`}
+                  />
+                ) : null}
+              </div>
+              <input
+                id="po-due-date"
+                type="date"
+                value={dueDate}
+                min={purchaseDate}
+                onChange={(e) => onDueDateChange(e.target.value)}
+                className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums"
+              />
+            </div>
+          ) : null}
+        </div>
+      )}
+    </SurfaceCard>
+  );
+}
