@@ -355,7 +355,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Daftar outlet milik tenant sendiri (terisolasi RLS, GPS, status buka/tutup) */
+        /** Daftar outlet milik tenant sendiri (terisolasi RLS, GPS, status buka/tutup & relasi) */
         get: operations["listOutlets"];
         put?: never;
         /** Membuat cabang/outlet baru */
@@ -373,14 +373,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Detail lengkap outlet beserta ringkasan relasi (gudang, staf, zona kirim, lot, order, batch) */
+        get: operations["getOutletDetail"];
         put?: never;
         post?: never;
-        /** Soft-delete outlet */
+        /** Soft-delete outlet (ditolak 409 bila ada shift OPEN atau order aktif) */
         delete: operations["deleteOutlet"];
         options?: never;
         head?: never;
-        /** Memperbarui profil, alamat, GPS, production_source_warehouse_id & jam operasional outlet */
+        /** Memperbarui sebagian/seluruh profil, alamat, GPS, gudang produksi, jam operasional & aturan PO outlet (anti-silent-reset) */
         patch: operations["updateOutlet"];
         trace?: never;
     };
@@ -399,6 +400,23 @@ export interface paths {
         head?: never;
         /** Mengubah status buka/tutup, directory_opt_in, strict_po_material_check & kuota PO */
         patch: operations["updateOutletStatus"];
+        trace?: never;
+    };
+    "/outlets/{outlet_id}/rotate-qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Memutar token QR publik outlet dengan token acak baru (UUIDv4) */
+        post: operations["rotateOutletQr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/masters/warehouses": {
@@ -2348,41 +2366,107 @@ export interface components {
             data: components["schemas"]["TenantMemberDto"][];
             meta: components["schemas"]["PaginatedMeta"];
         };
-        UpsertOutletRequest: {
+        CreateOutletRequest: {
             code: string;
             name: string;
-            address: string;
-            city: string;
-            district?: string;
+            address?: string;
+            city?: string;
+            district?: string | null;
             latitude?: components["schemas"]["DecimalString"];
             longitude?: components["schemas"]["DecimalString"];
+            operating_hours_json?: {
+                [key: string]: unknown;
+            } | null;
+            directory_opt_in?: boolean;
             /** Format: uuid */
-            production_source_warehouse_id?: string;
+            production_source_warehouse_id?: string | null;
             strict_po_material_check?: boolean;
+            daily_po_quota?: number;
+            po_cutoff_time?: string | null;
+            po_reservation_ttl_minutes?: number;
+        };
+        UpdateOutletRequest: {
+            code?: string;
+            name?: string;
+            address?: string;
+            city?: string;
+            district?: string | null;
+            latitude?: components["schemas"]["DecimalString"];
+            longitude?: components["schemas"]["DecimalString"];
+            clear_coordinates?: boolean;
+            operating_hours_json?: {
+                [key: string]: unknown;
+            } | null;
+            directory_opt_in?: boolean;
+            /** Format: uuid */
+            production_source_warehouse_id?: string | null;
+            clear_warehouse?: boolean;
+            strict_po_material_check?: boolean;
+            daily_po_quota?: number;
+            po_cutoff_time?: string | null;
+            clear_cutoff_time?: boolean;
+            po_reservation_ttl_minutes?: number;
         };
         UpdateOutletStatusRequest: {
             is_open?: boolean;
             directory_opt_in?: boolean;
             strict_po_material_check?: boolean;
             daily_po_quota?: number;
-            po_cutoff_time?: string;
+            po_cutoff_time?: string | null;
+            clear_cutoff_time?: boolean;
             po_reservation_ttl_minutes?: number;
         };
-        OutletDto: components["schemas"]["UpsertOutletRequest"] & {
+        OutletDto: {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            tenant_id: string;
+            code: string;
+            name: string;
+            address: string;
+            city: string;
+            district?: string | null;
+            latitude?: components["schemas"]["DecimalString"];
+            longitude?: components["schemas"]["DecimalString"];
             is_open: boolean;
+            operating_hours_json?: {
+                [key: string]: unknown;
+            } | null;
             directory_opt_in: boolean;
+            /** Format: uuid */
+            production_source_warehouse_id?: string | null;
+            production_source_warehouse_name?: string | null;
+            strict_po_material_check: boolean;
             daily_po_quota: number;
-            po_cutoff_time?: string;
+            po_cutoff_time?: string | null;
             po_reservation_ttl_minutes: number;
             qr_token: string;
+            warehouse_count: number;
+            staff_count: number;
+            delivery_zone_count: number;
+            open_shift_count: number;
+            active_order_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        OutletDetailDto: components["schemas"]["OutletDto"] & {
+            lot_count: number;
+            order_count: number;
+            batch_count: number;
         };
         OutletEnvelope: {
             /** @constant */
             success: true;
             message: string;
             data: components["schemas"]["OutletDto"];
+        };
+        OutletDetailEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["OutletDetailDto"];
         };
         OutletListEnvelope: {
             /** @constant */
@@ -4275,14 +4359,19 @@ export interface components {
         };
         PublicDirectoryOutletDto: {
             /** Format: uuid */
-            outlet_id: string;
+            id: string;
+            /** Format: uuid */
+            tenant_id: string;
             tenant_slug: string;
-            business_name: string;
+            tenant_name: string;
             outlet_name: string;
             city: string;
+            district?: string | null;
             latitude?: components["schemas"]["DecimalString"];
             longitude?: components["schemas"]["DecimalString"];
             is_open: boolean;
+            qr_token: string;
+            distance_km?: string | null;
         };
         PublicDirectoryListEnvelope: {
             /** @constant */
@@ -4995,6 +5084,10 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                search?: string;
+                is_open?: boolean;
+                city?: string;
+                directory_opt_in?: boolean;
             };
             header?: never;
             path?: never;
@@ -5022,7 +5115,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpsertOutletRequest"];
+                "application/json": components["schemas"]["CreateOutletRequest"];
             };
         };
         responses: {
@@ -5035,6 +5128,32 @@ export interface operations {
                     "application/json": components["schemas"]["OutletEnvelope"];
                 };
             };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["ConflictError"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    getOutletDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                outlet_id: components["parameters"]["OutletIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Detail outlet */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutletDetailEnvelope"];
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     deleteOutlet: {
@@ -5049,6 +5168,9 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["AckOk"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ConflictError"];
         };
     };
     updateOutlet: {
@@ -5062,7 +5184,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpsertOutletRequest"];
+                "application/json": components["schemas"]["UpdateOutletRequest"];
             };
         };
         responses: {
@@ -5075,6 +5197,10 @@ export interface operations {
                     "application/json": components["schemas"]["OutletEnvelope"];
                 };
             };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ConflictError"];
+            422: components["responses"]["ValidationError"];
         };
     };
     updateOutletStatus: {
@@ -5101,6 +5227,33 @@ export interface operations {
                     "application/json": components["schemas"]["OutletEnvelope"];
                 };
             };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    rotateOutletQr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                outlet_id: components["parameters"]["OutletIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Token QR outlet diperbarui */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutletEnvelope"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listWarehouses: {
