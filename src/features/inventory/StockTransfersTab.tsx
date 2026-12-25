@@ -129,15 +129,15 @@ export function StockTransfersTab() {
     const transitCnt = rows.filter((r) => r.status === "IN_TRANSIT").length;
     const recCnt = rows.filter((r) => r.status === "RECEIVED").length;
     return [
-      { id: "__all__", label_id: "Semua", label_en: "All", count: rows.length, predicate: () => true },
+      { id: "__all__", label_id: "Semua", label_en: "All", count: rows.length, filterFn: () => true },
       ...(draftCnt > 0
-        ? [{ id: "DRAFT", label_id: "Draf", label_en: "Draft", count: draftCnt, predicate: (r: TransferRow) => r.status === "DRAFT" }]
+        ? [{ id: "DRAFT", label_id: "Draf", label_en: "Draft", count: draftCnt, filterFn: (r: TransferRow) => r.status === "DRAFT" }]
         : []),
       ...(transitCnt > 0
-        ? [{ id: "IN_TRANSIT", label_id: "Dalam Pengiriman", label_en: "In Transit", count: transitCnt, predicate: (r: TransferRow) => r.status === "IN_TRANSIT" }]
+        ? [{ id: "IN_TRANSIT", label_id: "Dalam Pengiriman", label_en: "In Transit", count: transitCnt, filterFn: (r: TransferRow) => r.status === "IN_TRANSIT" }]
         : []),
       ...(recCnt > 0
-        ? [{ id: "RECEIVED", label_id: "Diterima", label_en: "Received", count: recCnt, predicate: (r: TransferRow) => r.status === "RECEIVED" }]
+        ? [{ id: "RECEIVED", label_id: "Diterima", label_en: "Received", count: recCnt, filterFn: (r: TransferRow) => r.status === "RECEIVED" }]
         : []),
     ];
   }, [rows]);

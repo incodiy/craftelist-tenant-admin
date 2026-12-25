@@ -137,18 +137,18 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
     const trfCnt = lots.filter((l) => l.source_type === "TRANSFER").length;
     const expCnt = lots.filter((l) => Number(l.qty_remaining) > 0 && getExpiryState(l.expiry_date).kind === "expired").length;
     return [
-      { id: "__all__", label_id: "Semua", label_en: "All", count: lots.length, predicate: () => true },
+      { id: "__all__", label_id: "Semua", label_en: "All", count: lots.length, filterFn: () => true },
       ...(expCnt > 0
-        ? [{ id: "EXPIRED", label_id: "Kedaluwarsa", label_en: "Expired", count: expCnt, predicate: (r: LotRow) => Number(r.qty_remaining) > 0 && getExpiryState(r.expiry_date).kind === "expired" }]
+        ? [{ id: "EXPIRED", label_id: "Kedaluwarsa", label_en: "Expired", count: expCnt, filterFn: (r: LotRow) => Number(r.qty_remaining) > 0 && getExpiryState(r.expiry_date).kind === "expired" }]
         : []),
       ...(purCnt > 0
-        ? [{ id: "PURCHASE", label_id: "Pembelian", label_en: "Purchase", count: purCnt, predicate: (r: LotRow) => r.source_type === "PURCHASE" }]
+        ? [{ id: "PURCHASE", label_id: "Pembelian", label_en: "Purchase", count: purCnt, filterFn: (r: LotRow) => r.source_type === "PURCHASE" }]
         : []),
       ...(prodCnt > 0
-        ? [{ id: "PRODUCTION", label_id: "Produksi", label_en: "Production", count: prodCnt, predicate: (r: LotRow) => r.source_type === "PRODUCTION" }]
+        ? [{ id: "PRODUCTION", label_id: "Produksi", label_en: "Production", count: prodCnt, filterFn: (r: LotRow) => r.source_type === "PRODUCTION" }]
         : []),
       ...(trfCnt > 0
-        ? [{ id: "TRANSFER", label_id: "Transfer", label_en: "Transfer", count: trfCnt, predicate: (r: LotRow) => r.source_type === "TRANSFER" }]
+        ? [{ id: "TRANSFER", label_id: "Transfer", label_en: "Transfer", count: trfCnt, filterFn: (r: LotRow) => r.source_type === "TRANSFER" }]
         : []),
     ];
   }, [lots]);

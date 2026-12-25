@@ -52,15 +52,15 @@ export function PurchasesTab({
     const partialCnt = purchases.filter((p) => p.payment_status === "PARTIAL").length;
     const tempoCnt = purchases.filter((p) => p.payment_status === "TEMPO").length;
     return [
-      { id: "__all__", label_id: "Semua", label_en: "All", count: purchases.length, predicate: () => true },
+      { id: "__all__", label_id: "Semua", label_en: "All", count: purchases.length, filterFn: () => true },
       ...(lunasCnt > 0
-        ? [{ id: "LUNAS", label_id: "Lunas", label_en: "Paid", count: lunasCnt, predicate: (r: PurchaseRow) => r.payment_status === "LUNAS" }]
+        ? [{ id: "LUNAS", label_id: "Lunas", label_en: "Paid", count: lunasCnt, filterFn: (r: PurchaseRow) => r.payment_status === "LUNAS" }]
         : []),
       ...(partialCnt > 0
-        ? [{ id: "PARTIAL", label_id: "Sebagian", label_en: "Partial", count: partialCnt, predicate: (r: PurchaseRow) => r.payment_status === "PARTIAL" }]
+        ? [{ id: "PARTIAL", label_id: "Sebagian", label_en: "Partial", count: partialCnt, filterFn: (r: PurchaseRow) => r.payment_status === "PARTIAL" }]
         : []),
       ...(tempoCnt > 0
-        ? [{ id: "TEMPO", label_id: "Tempo", label_en: "Credit", count: tempoCnt, predicate: (r: PurchaseRow) => r.payment_status === "TEMPO" }]
+        ? [{ id: "TEMPO", label_id: "Tempo", label_en: "Credit", count: tempoCnt, filterFn: (r: PurchaseRow) => r.payment_status === "TEMPO" }]
         : []),
     ];
   }, [purchases]);

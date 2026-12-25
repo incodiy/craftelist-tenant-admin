@@ -98,18 +98,18 @@ export function SupplierPayablesTab() {
     const lunasCnt = rows.filter((p) => p.payment_status === "LUNAS").length;
     const overdueCnt = rows.filter((p) => p.is_overdue).length;
     return [
-      { id: "__all__", label_id: "Semua", label_en: "All", count: rows.length, predicate: () => true },
+      { id: "__all__", label_id: "Semua", label_en: "All", count: rows.length, filterFn: () => true },
       ...(overdueCnt > 0
-        ? [{ id: "OVERDUE", label_id: "Lewat Tempo", label_en: "Overdue", count: overdueCnt, predicate: (r: PayableRow) => Boolean(r.is_overdue) }]
+        ? [{ id: "OVERDUE", label_id: "Lewat Tempo", label_en: "Overdue", count: overdueCnt, filterFn: (r: PayableRow) => Boolean(r.is_overdue) }]
         : []),
       ...(tempoCnt > 0
-        ? [{ id: "TEMPO", label_id: "Tempo", label_en: "Credit", count: tempoCnt, predicate: (r: PayableRow) => r.payment_status === "TEMPO" }]
+        ? [{ id: "TEMPO", label_id: "Tempo", label_en: "Credit", count: tempoCnt, filterFn: (r: PayableRow) => r.payment_status === "TEMPO" }]
         : []),
       ...(partialCnt > 0
-        ? [{ id: "PARTIAL", label_id: "Sebagian", label_en: "Partial", count: partialCnt, predicate: (r: PayableRow) => r.payment_status === "PARTIAL" }]
+        ? [{ id: "PARTIAL", label_id: "Sebagian", label_en: "Partial", count: partialCnt, filterFn: (r: PayableRow) => r.payment_status === "PARTIAL" }]
         : []),
       ...(lunasCnt > 0
-        ? [{ id: "LUNAS", label_id: "Lunas", label_en: "Paid", count: lunasCnt, predicate: (r: PayableRow) => r.payment_status === "LUNAS" }]
+        ? [{ id: "LUNAS", label_id: "Lunas", label_en: "Paid", count: lunasCnt, filterFn: (r: PayableRow) => r.payment_status === "LUNAS" }]
         : []),
     ];
   }, [rows]);

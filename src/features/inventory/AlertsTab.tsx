@@ -110,15 +110,15 @@ export function AlertsTab({
     const sent = logRows.filter((r) => r.status === "SENT").length;
     const failed = logRows.filter((r) => r.status === "FAILED").length;
     return [
-      { id: "__all__", label_id: "Semua", label_en: "All", count: logRows.length, predicate: () => true },
+      { id: "__all__", label_id: "Semua", label_en: "All", count: logRows.length, filterFn: () => true },
       ...(queued > 0
-        ? [{ id: "QUEUED", label_id: "Dalam Antrean", label_en: "Queued", count: queued, predicate: (r: LogRow) => r.status === "QUEUED" }]
+        ? [{ id: "QUEUED", label_id: "Dalam Antrean", label_en: "Queued", count: queued, filterFn: (r: LogRow) => r.status === "QUEUED" }]
         : []),
       ...(sent > 0
-        ? [{ id: "SENT", label_id: "Terkirim", label_en: "Sent", count: sent, predicate: (r: LogRow) => r.status === "SENT" }]
+        ? [{ id: "SENT", label_id: "Terkirim", label_en: "Sent", count: sent, filterFn: (r: LogRow) => r.status === "SENT" }]
         : []),
       ...(failed > 0
-        ? [{ id: "FAILED", label_id: "Gagal", label_en: "Failed", count: failed, predicate: (r: LogRow) => r.status === "FAILED" }]
+        ? [{ id: "FAILED", label_id: "Gagal", label_en: "Failed", count: failed, filterFn: (r: LogRow) => r.status === "FAILED" }]
         : []),
     ];
   }, [logRows]);

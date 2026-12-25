@@ -94,12 +94,12 @@ export function StockOpnamesTab() {
     const draftCnt = rows.filter((r) => r.status === "DRAFT").length;
     const postedCnt = rows.filter((r) => r.status === "POSTED").length;
     return [
-      { id: "__all__", label_id: "Semua", label_en: "All", count: rows.length, predicate: () => true },
+      { id: "__all__", label_id: "Semua", label_en: "All", count: rows.length, filterFn: () => true },
       ...(draftCnt > 0
-        ? [{ id: "DRAFT", label_id: "Draf", label_en: "Draft", count: draftCnt, predicate: (r: OpnameRow) => r.status === "DRAFT" }]
+        ? [{ id: "DRAFT", label_id: "Draf", label_en: "Draft", count: draftCnt, filterFn: (r: OpnameRow) => r.status === "DRAFT" }]
         : []),
       ...(postedCnt > 0
-        ? [{ id: "POSTED", label_id: "Diposting", label_en: "Posted", count: postedCnt, predicate: (r: OpnameRow) => r.status === "POSTED" }]
+        ? [{ id: "POSTED", label_id: "Diposting", label_en: "Posted", count: postedCnt, filterFn: (r: OpnameRow) => r.status === "POSTED" }]
         : []),
     ];
   }, [rows]);
