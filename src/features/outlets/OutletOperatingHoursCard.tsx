@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, InfoTooltip } from "@craftelist/ui/primitives";
+import { Clock, CraftTimeInput, InfoTooltip } from "@craftelist/ui/primitives";
 import { DAYS_OF_WEEK, type DayKey, type OperatingHoursMap } from "./outlets-utils";
 
 export function OutletOperatingHoursCard({
@@ -67,23 +67,25 @@ export function OutletOperatingHoursCard({
               </label>
 
               {day.enabled ? (
-                <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
-                  <input
-                    type="time"
+                <div className="flex items-center gap-2">
+                  <CraftTimeInput
+                    size="sm"
+                    allowClear={false}
                     disabled={disabled}
-                    aria-label={`Jam buka ${label}`}
+                    ariaLabel={`Jam buka ${label}`}
                     value={day.open}
-                    onChange={(e) => updateDay(key, { open: e.target.value })}
-                    className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--text)]"
+                    onChange={(open) => updateDay(key, { open })}
+                    className="w-[104px]"
                   />
-                  <span className="text-[var(--text-muted)]">–</span>
-                  <input
-                    type="time"
+                  <span className="text-xs text-[var(--text-muted)]">–</span>
+                  <CraftTimeInput
+                    size="sm"
+                    allowClear={false}
                     disabled={disabled}
-                    aria-label={`Jam tutup ${label}`}
+                    ariaLabel={`Jam tutup ${label}`}
                     value={day.close}
-                    onChange={(e) => updateDay(key, { close: e.target.value })}
-                    className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--text)]"
+                    onChange={(close) => updateDay(key, { close })}
+                    className="w-[104px]"
                   />
                 </div>
               ) : (

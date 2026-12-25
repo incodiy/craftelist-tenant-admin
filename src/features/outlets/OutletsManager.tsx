@@ -11,7 +11,6 @@ import {
   Copy,
   EmptyState,
   ErrorState,
-  ExternalLink,
   MapPin,
   Plus,
   Power,
@@ -275,13 +274,13 @@ export function OutletsManager() {
           columns={[
             {
               key: "code",
-              label_id: "Kode & Tanggal",
+              label_id: "Kode",
               label_en: "Code",
               sortable: true,
               render: (_v, row) => (
-                <div>
+                <div className="whitespace-nowrap">
                   <p className="font-mono text-xs font-bold text-[var(--primary)]">{row.code}</p>
-                  <p className="text-[11px] text-[var(--text-muted)]">
+                  <p className="text-[10px] text-[var(--text-muted)]">
                     {formatIndoDateShort(row.created_at)}
                   </p>
                 </div>
@@ -289,15 +288,14 @@ export function OutletsManager() {
             },
             {
               key: "name",
-              label_id: "Nama Outlet & Alamat",
+              label_id: "Outlet & Alamat",
               label_en: "Outlet",
               sortable: true,
               render: (_v, row) => (
-                <div className="max-w-[260px]">
+                <div className="max-w-[190px]">
                   <p className="truncate text-xs font-semibold text-[var(--text)]">{row.name}</p>
-                  <p className="truncate text-[11px] text-[var(--text-muted)]">
+                  <p className="truncate text-[10px] text-[var(--text-muted)]">
                     {row.address || "Alamat belum diisi"}
-                    {row.district ? ` · ${row.district}` : ""}
                   </p>
                 </div>
               ),
@@ -312,21 +310,22 @@ export function OutletsManager() {
                 const coords = formatCoords(row.latitude, row.longitude);
                 const mapsUrl = buildGoogleMapsUrl(row.latitude, row.longitude);
                 return (
-                  <div className="space-y-0.5">
-                    <p className="text-xs font-medium text-[var(--text)]">{row.city || "—"}</p>
+                  <div className="max-w-[165px] space-y-0.5">
+                    <p className="truncate text-xs font-medium text-[var(--text)]">
+                      {row.city || "—"}
+                    </p>
                     {coords && mapsUrl ? (
                       <a
                         href={mapsUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-mono text-[10px] tabular-nums text-[var(--primary)] hover:underline"
+                        className="inline-flex max-w-full items-center gap-1 truncate font-mono text-[10px] tabular-nums text-[var(--primary)] hover:underline"
                       >
-                        <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        {coords}
-                        <ExternalLink className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                        <MapPin className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{coords}</span>
                       </a>
                     ) : (
-                      <span className="text-[10px] text-[var(--text-muted)]">GPS belum diatur</span>
+                      <span className="text-[10px] text-[var(--text-muted)]">GPS kosong</span>
                     )}
                   </div>
                 );
@@ -338,13 +337,13 @@ export function OutletsManager() {
               label_en: "PO Rules",
               sortable: true,
               render: (_v, row) => (
-                <div className="space-y-0.5 text-[11px]">
-                  <p className="font-mono tabular-nums text-[var(--text)]">
-                    {row.daily_po_quota > 0 ? `${row.daily_po_quota}/hari` : "Tak dibatasi"}
+                <div className="max-w-[140px] space-y-0.5 text-[11px]">
+                  <p className="truncate font-mono tabular-nums text-[var(--text)]">
+                    {row.daily_po_quota > 0 ? `${row.daily_po_quota}/hr` : "Bebas"}
                     {row.po_cutoff_time ? ` · ${row.po_cutoff_time}` : ""}
                   </p>
                   <p className="truncate text-[10px] text-[var(--text-muted)]">
-                    {row.production_source_warehouse_name || "Gudang default"} · {row.staff_count} staf
+                    {row.production_source_warehouse_name || "Default"} · {row.staff_count} staf
                   </p>
                 </div>
               ),
@@ -362,7 +361,7 @@ export function OutletsManager() {
                     dot
                   />
                   {row.directory_opt_in ? (
-                    <StatusBadge label="Direktori Publik" tone="info" />
+                    <StatusBadge label="Publik" tone="info" />
                   ) : null}
                 </div>
               ),

@@ -111,6 +111,26 @@ export function getOutletDetail(auth: TenantAuthOptions, outletId: string) {
   return tenantRequest<OutletDetailDto>(`/outlets/${outletId}`, { method: "GET" }, auth);
 }
 
+export interface SuggestedOutletCodeDto {
+  code: string;
+  base_code: string;
+  is_unique: boolean;
+}
+
+export function suggestOutletCode(
+  auth: TenantAuthOptions,
+  name: string,
+  excludeId?: string,
+) {
+  const qs = new URLSearchParams({ name: name.trim() });
+  if (excludeId) qs.set("exclude_id", excludeId);
+  return tenantRequest<SuggestedOutletCodeDto>(
+    `/outlets/suggest-code?${qs.toString()}`,
+    { method: "GET" },
+    auth,
+  );
+}
+
 export function createOutlet(auth: TenantAuthOptions, payload: CreateOutletPayload) {
   return tenantRequest<OutletDto>(
     "/outlets",

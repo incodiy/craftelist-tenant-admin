@@ -366,6 +366,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/outlets/suggest-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Menghasilkan kode outlet unik otomatis dari nama outlet */
+        get: operations["suggestOutletCode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/outlets/{outlet_id}": {
         parameters: {
             query?: never;
@@ -2366,8 +2383,19 @@ export interface components {
             data: components["schemas"]["TenantMemberDto"][];
             meta: components["schemas"]["PaginatedMeta"];
         };
-        CreateOutletRequest: {
+        SuggestedOutletCodeDto: {
             code: string;
+            base_code: string;
+            is_unique: boolean;
+        };
+        SuggestedOutletCodeEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["SuggestedOutletCodeDto"];
+        };
+        CreateOutletRequest: {
+            code?: string;
             name: string;
             address?: string;
             city?: string;
@@ -5131,6 +5159,30 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["ConflictError"];
             422: components["responses"]["ValidationError"];
+        };
+    };
+    suggestOutletCode: {
+        parameters: {
+            query: {
+                name: string;
+                exclude_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saran kode outlet unik */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestedOutletCodeEnvelope"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
         };
     };
     getOutletDetail: {

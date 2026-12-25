@@ -80,6 +80,7 @@ export function OutletsSidebar({
       ) : null}
 
       <ContextualGuideBanner
+        compact
         storageKey="outlets-hub"
         title="Panduan Outlet & Lokasi GPS"
         summary="Setiap cabang mengelola stok FEFO, shift kasir, kuota pre-order, dan token QR terpisah."

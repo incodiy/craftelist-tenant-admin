@@ -8,10 +8,12 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   CraftSelect,
+  CraftTimeInput,
   EmptyState,
   ErrorState,
   InfoTooltip,
   MapPin,
+  RotateCcw,
   SkeletonBlock,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
@@ -20,6 +22,7 @@ import {
   getOutletDetail,
   getOutletSubscriptionQuota,
   listOutletWarehouses,
+  suggestOutletCode,
   updateOutlet,
 } from "@/lib/outlets-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
@@ -64,6 +67,8 @@ export function OutletFormPage({
   const isAllowed = !activeRole || canManageOutlets(activeRole);
   const [values, setValues] = useState<OutletFormValues>(() => createEmptyOutletFormValues());
   const [initialized, setInitialized] = useState(mode === "create");
+  const [autoCode, setAutoCode] = useState(mode === "create");
+  const [codeLoading, setCodeLoading] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
   const [qrCopied, setQrCopied] = useState(false);
 
@@ -91,6 +96,49 @@ export function OutletFormPage({
       setInitialized(true);
     }
   }, [mode, detailQ.data, initialized]);
+
+  useEffect(() => {
+    if (!autoCode || !accessToken || !activeTenantId) return;
+    const trimmed = values.name.trim();
+    if (trimmed.length < 2) return;
+    const timer = window.setTimeout(() => {
+      setCodeLoading(true);
+      void suggestOutletCode(
+        { token: accessToken, tenantId: activeTenantId },
+        trimmed,
+        mode === "edit" ? outletId : undefined,
+      )
+        .then((res) => {
+          setValues((p) => (p.name.trim() === trimmed ? { ...p, code: res.data.code } : p));
+        })
+        .catch(() => {
+          // Keep current code; backend validates/auto-generates authoritatively on save.
+        })
+        .finally(() => setCodeLoading(false));
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [autoCode, values.name, accessToken, activeTenantId, mode, outletId]);
+
+  const handleRegenerateCode = () => {
+    const trimmed = values.name.trim();
+    if (!trimmed) {
+      setFeedback({ kind: "error", text: "Isi Nama Outlet terlebih dahulu untuk membuat kode otomatis." });
+      return;
+    }
+    setCodeLoading(true);
+    setAutoCode(true);
+    void suggestOutletCode(auth, trimmed, mode === "edit" ? outletId : undefined)
+      .then((res) => {
+        setValues((p) => ({ ...p, code: res.data.code }));
+      })
+      .catch((err) => {
+        setFeedback({
+          kind: "error",
+          text: err instanceof Error ? err.message : "Gagal menghasilkan kode outlet otomatis.",
+        });
+      })
+      .finally(() => setCodeLoading(false));
+  };
 
   const warehouseOptions = useMemo(
     () => [
@@ -221,13 +269,34 @@ export function OutletFormPage({
             <h2 className="text-sm font-bold text-[var(--text)]">Identitas &amp; Alamat Cabang</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="space-y-1.5 text-xs font-semibold text-[var(--text)]">
-                <span>Kode Outlet *</span>
-                <input required maxLength={40} placeholder="mis. OUT-BDG-03" value={values.code} onChange={(e) => setValues((p) => ({ ...p, code: e.target.value }))} className={`${inputCls} font-mono`} />
-              </label>
-              <label className="space-y-1.5 text-xs font-semibold text-[var(--text)]">
                 <span>Nama Outlet *</span>
                 <input required maxLength={160} placeholder="mis. Outlet Cabang Buah Batu" value={values.name} onChange={(e) => setValues((p) => ({ ...p, name: e.target.value }))} className={inputCls} />
               </label>
+              <div className="space-y-1.5 text-xs font-semibold text-[var(--text)]">
+                <div className="flex items-center justify-between gap-2">
+                  <span>Kode Outlet *</span>
+                  <button
+                    type="button"
+                    disabled={codeLoading}
+                    onClick={handleRegenerateCode}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--primary)] transition hover:underline disabled:opacity-50"
+                  >
+                    <RotateCcw className={`h-3 w-3 ${codeLoading ? "animate-spin" : ""}`} aria-hidden="true" />
+                    {codeLoading ? "Mengecek DB..." : autoCode ? "Otomatis (Unik)" : "Buat dari Nama"}
+                  </button>
+                </div>
+                <input
+                  required
+                  maxLength={40}
+                  placeholder="Otomatis dari nama outlet..."
+                  value={values.code}
+                  onChange={(e) => {
+                    setAutoCode(false);
+                    setValues((p) => ({ ...p, code: e.target.value }));
+                  }}
+                  className={`${inputCls} font-mono`}
+                />
+              </div>
               <label className="space-y-1.5 text-xs font-semibold text-[var(--text)] sm:col-span-2">
                 <span>Alamat Lengkap</span>
                 <input placeholder="Jalan, nomor, patokan..." value={values.address} onChange={(e) => setValues((p) => ({ ...p, address: e.target.value }))} className={inputCls} />
@@ -260,15 +329,30 @@ export function OutletFormPage({
               <CraftLocation
                 tier="enterprise"
                 locale="id"
-                mapHeight={280}
+                mapHeight={300}
                 zoom={hasValidCoords ? 15 : 12}
                 showAutoInputs={false}
                 initialAddress={values.address}
                 initialCity={values.city}
                 initialCoords={hasValidCoords ? { lat: latNum, lng: lngNum } : undefined}
                 searchPlaceholder="Cari alamat, gedung, atau nama jalan outlet..."
+                enableFullscreen
                 enableDarkTiles
                 enableIndonesianAddressParser
+                enableMultiProvider
+                enableGeofencing={false}
+                enableTravelRouting={false}
+                enableNearbyRadar={false}
+                enableMapExport={false}
+                enableMultiLocation={false}
+                enableGeoSpatialImportExport={false}
+                enableRoutePlanner={false}
+                enableLiveTracking={false}
+                enableRideDispatch={false}
+                enableSavedPlaces={false}
+                enableHeatmap={false}
+                enableLiveTraffic={false}
+                enableWeatherAqi={false}
                 onLocationSelected={(loc) => {
                   setValues((p) => ({
                     ...p,
@@ -309,10 +393,15 @@ export function OutletFormPage({
                 <span>Kuota PO Harian Default</span>
                 <input type="number" min={0} value={values.daily_po_quota} onChange={(e) => setValues((p) => ({ ...p, daily_po_quota: e.target.value }))} className={`${inputCls} font-mono tabular-nums`} />
               </label>
-              <label className="space-y-1.5 text-xs font-semibold text-[var(--text)]">
+              <div className="space-y-1.5 text-xs font-semibold text-[var(--text)]">
                 <span>Jam Cut-Off PO (opsional)</span>
-                <input type="time" value={values.po_cutoff_time} onChange={(e) => setValues((p) => ({ ...p, po_cutoff_time: e.target.value }))} className={`${inputCls} font-mono tabular-nums`} />
-              </label>
+                <CraftTimeInput
+                  ariaLabel="Jam Cut-Off PO"
+                  placeholder="Pilih jam cut-off (opsional)"
+                  value={values.po_cutoff_time}
+                  onChange={(po_cutoff_time) => setValues((p) => ({ ...p, po_cutoff_time }))}
+                />
+              </div>
               <label className="space-y-1.5 text-xs font-semibold text-[var(--text)]">
                 <span>TTL Reservasi PO (15–1440 mnt)</span>
                 <input type="number" min={15} max={1440} value={values.po_reservation_ttl_minutes} onChange={(e) => setValues((p) => ({ ...p, po_reservation_ttl_minutes: e.target.value }))} className={`${inputCls} font-mono tabular-nums`} />

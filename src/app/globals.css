@@ -61,6 +61,40 @@
     overflow: hidden;
   }
 
+  /* Warm Artisanal Bakery theme polish for @incodiy/cavaloc (CraftLocation) */
+  .craft-location-shell {
+    padding: 0.875rem;
+    background: var(--surface);
+  }
+
+  .craft-location-shell .leaflet-container {
+    font-family: inherit;
+    border-radius: 0.75rem;
+    background: var(--canvas);
+  }
+
+  .dark .craft-location-shell .leaflet-tile-pane {
+    filter: invert(92%) hue-rotate(180deg) brightness(0.9) contrast(0.92) sepia(16%);
+  }
+
+  .craft-location-shell .leaflet-control-zoom {
+    border: 1px solid var(--border) !important;
+    border-radius: 0.75rem !important;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28) !important;
+  }
+
+  .craft-location-shell .leaflet-control-zoom a {
+    background: color-mix(in srgb, var(--surface) 92%, transparent) !important;
+    color: var(--text) !important;
+    border-bottom-color: var(--border) !important;
+  }
+
+  .craft-location-shell .leaflet-control-zoom a:hover {
+    background: var(--surface-elevated) !important;
+    color: var(--primary) !important;
+  }
+
   html {
     scrollbar-gutter: stable;
   }
