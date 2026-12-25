@@ -1009,7 +1009,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/recipes/{id}": {
+    "/recipes/{recipe_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2905,8 +2905,10 @@ export interface components {
             /** @enum {string} */
             payment_status: "LUNAS" | "PARTIAL" | "TEMPO";
             paid_amount?: components["schemas"]["DecimalString"];
+            /** Format: uuid */
+            payment_method_id?: string | null;
             /** Format: date */
-            due_date?: string;
+            due_date?: string | null;
             items: components["schemas"]["PurchaseOrderItemInput"][];
         };
         PurchaseOrderDto: {
@@ -2917,10 +2919,14 @@ export interface components {
             outlet_id: string;
             /** Format: uuid */
             supplier_id: string;
+            /** Format: date */
+            purchase_date: string;
             total_amount: components["schemas"]["DecimalString"];
             paid_amount: components["schemas"]["DecimalString"];
             /** @enum {string} */
             payment_status: "LUNAS" | "PARTIAL" | "TEMPO";
+            /** Format: date */
+            due_date?: string | null;
             /** @enum {string} */
             status: "DRAFT" | "RECEIVED" | "CANCELLED";
         };
@@ -6152,7 +6158,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: components["parameters"]["ResourceIdPath"];
+                recipe_id: string;
             };
             cookie?: never;
         };
@@ -6166,7 +6172,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: components["parameters"]["ResourceIdPath"];
+                recipe_id: string;
             };
             cookie?: never;
         };

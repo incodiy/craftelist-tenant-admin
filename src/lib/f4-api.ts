@@ -27,6 +27,7 @@ export interface CreatePurchasePayload {
   purchase_date: string;
   payment_status: PurchasePaymentStatus;
   paid_amount?: string;
+  payment_method_id?: string | null;
   due_date?: string | null;
   items: PurchaseOrderItemInput[];
 }

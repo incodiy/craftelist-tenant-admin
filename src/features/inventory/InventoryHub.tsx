@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { SurfaceCard } from "@craftelist/ui/primitives";
 import { useTenantContextStore } from "@/stores/tenant-context";
@@ -11,24 +12,49 @@ import { StockOpnamesTab } from "./StockOpnamesTab";
 import { StockTransfersTab } from "./StockTransfersTab";
 import { SupplierPayablesTab } from "./SupplierPayablesTab";
 
-type TabId = "purchases" | "payables" | "lots" | "opnames" | "transfers" | "alerts";
+export type InventoryTabId =
+  | "purchases"
+  | "payables"
+  | "lots"
+  | "opnames"
+  | "transfers"
+  | "alerts";
 
-const TABS: { id: TabId; label: string }[] = [
+const TABS: { id: InventoryTabId; label: string }[] = [
   { id: "purchases", label: "Pembelian Bahan" },
-  { id: "payables", label: "Hutang Supplier (TEMPO)" },
+  { id: "payables", label: "Hutang Supplier" },
   { id: "lots", label: "Lot FEFO & Write-Off" },
   { id: "opnames", label: "Stock Opname & Waste" },
   { id: "transfers", label: "Transfer Antar-Outlet" },
-  { id: "alerts", label: "Panel Alert (6 Kategori)" },
+  { id: "alerts", label: "Peringatan Stok" },
 ];
 
+function isTabId(val: string | null): val is InventoryTabId {
+  return TABS.some((t) => t.id === val);
+}
+
 export function InventoryHub() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { accessToken, activeTenantId, hydrate } = useTenantContextStore();
-  const [tab, setTab] = useState<TabId>("purchases");
+  const initial = searchParams.get("tab");
+  const [tab, setTab] = useState<InventoryTabId>(isTabId(initial) ? initial : "purchases");
 
   useEffect(() => {
     hydrate();
   }, [hydrate]);
+
+  useEffect(() => {
+    const param = searchParams.get("tab");
+    if (isTabId(param) && param !== tab) {
+      setTab(param);
+    }
+  }, [searchParams, tab]);
+
+  function selectTab(next: InventoryTabId) {
+    setTab(next);
+    router.replace(`/inventory?tab=${next}`, { scroll: false });
+  }
 
   if (!accessToken || !activeTenantId) {
     return (
@@ -49,9 +75,11 @@ export function InventoryHub() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold">Pembelian, Lot FEFO, Opname &amp; Transfer</h1>
+        <h1 className="text-2xl font-bold text-[var(--text)]">
+          Pembelian, Lot FEFO, Opname &amp; Transfer
+        </h1>
         <p className="text-sm text-[var(--text-muted)]">
-          Catat pembelian Actual Lot Cost, kelola hutang TEMPO, stock opname &amp; analitik waste, mutasi FEFO antar-outlet, dan 6 kategori alert.
+          Kelola pembelian bahan aktual, hutang jatuh tempo supplier, lot FEFO, stock opname &amp; analitik waste, transfer antar-outlet, dan peringatan persediaan.
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -59,11 +87,11 @@ export function InventoryHub() {
           <button
             key={t.id}
             type="button"
-            onClick={() => setTab(t.id)}
+            onClick={() => selectTab(t.id)}
             className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
               tab === t.id
-                ? "bg-[var(--primary)] text-white"
-                : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
+                ? "bg-[var(--primary)] text-[var(--primary-fg)]"
+                : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-elevated)]"
             }`}
           >
             {t.label}
@@ -75,7 +103,7 @@ export function InventoryHub() {
       {tab === "lots" ? <InventoryLotsTab auth={auth} /> : null}
       {tab === "opnames" ? <StockOpnamesTab /> : null}
       {tab === "transfers" ? <StockTransfersTab /> : null}
-      {tab === "alerts" ? <AlertsTab auth={auth} /> : null}
+      {tab === "alerts" ? <AlertsTab auth={auth} onNavigateTab={selectTab} /> : null}
     </div>
   );
 }
