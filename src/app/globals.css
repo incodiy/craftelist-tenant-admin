@@ -73,12 +73,12 @@
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 .craft-tab-panel {
-  animation: craftTabPanelEnter 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: craftTabPanelEnter 170ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes craftModalEnter {
