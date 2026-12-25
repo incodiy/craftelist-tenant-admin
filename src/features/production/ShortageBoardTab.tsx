@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { CraftTable } from "@craftelist/ui/table";
 import {
+  CraftDateInput,
   CraftSelect,
   ErrorState,
   StatCard,
@@ -11,14 +12,15 @@ import {
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { tenantRequest, type TenantAuthOptions } from "@/lib/api-client";
+import { addDaysToIsoDate, getLocalTodayIso } from "@/lib/date-utils";
 import type { MasterRefItem } from "@/lib/f3-api";
 import { getMaterialShortages, type MaterialShortageDto } from "@/lib/f4-api";
 
 type ShortageRow = MaterialShortageDto["items"][number] & Record<string, unknown>;
 
 export function ShortageBoardTab({ auth }: { auth: TenantAuthOptions }) {
-  const today = new Date().toISOString().slice(0, 10);
-  const nextWeek = new Date(Date.now() + 7 * 86400 * 1000).toISOString().slice(0, 10);
+  const today = getLocalTodayIso();
+  const nextWeek = addDaysToIsoDate(today, 7);
   const [outletId, setOutletId] = useState("");
   const [dateFrom, setDateFrom] = useState(today);
   const [dateTo, setDateTo] = useState(nextWeek);
@@ -64,11 +66,11 @@ export function ShortageBoardTab({ auth }: { auth: TenantAuthOptions }) {
           />
           <div className="space-y-1.5">
             <label htmlFor="shortage-from" className="block text-xs font-semibold text-[var(--text)]">Dari Tanggal</label>
-            <input id="shortage-from" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+            <CraftDateInput id="shortage-from" ariaLabel="Dari Tanggal" value={dateFrom} max={dateTo} allowClear={false} onChange={setDateFrom} />
           </div>
           <div className="space-y-1.5">
             <label htmlFor="shortage-to" className="block text-xs font-semibold text-[var(--text)]">Sampai Tanggal</label>
-            <input id="shortage-to" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+            <CraftDateInput id="shortage-to" ariaLabel="Sampai Tanggal" value={dateTo} min={dateFrom} allowClear={false} onChange={setDateTo} />
           </div>
         </div>
       </SurfaceCard>

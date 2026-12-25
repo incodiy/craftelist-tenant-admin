@@ -16,6 +16,7 @@ import {
   type StatusTone,
 } from "@craftelist/ui/primitives";
 import type { TenantAuthOptions } from "@/lib/api-client";
+import { formatIndoDateShort, getLocalTodayIso } from "@/lib/date-utils";
 import { listPurchases, type PurchaseOrderDto } from "@/lib/f4-api";
 import { InventoryTabLayout } from "./InventoryTabLayout";
 import {
@@ -36,6 +37,7 @@ export function PurchasesTab({
   onNavigateTab?: (tab: "lots" | "payables") => void;
 }) {
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [focusSection, setFocusSection] = useState<"detail" | "history">("detail");
 
   const posQuery = useQuery({
     queryKey: ["tenant", "purchases", auth.tenantId],
@@ -43,9 +45,20 @@ export function PurchasesTab({
     enabled: Boolean(auth.token && auth.tenantId),
   });
 
+  const today = useMemo(() => getLocalTodayIso(), []);
   const purchases = posQuery.data?.data ?? [];
   const totalSpentStr = sumDecimalStrings(purchases.map((p) => p.total_amount));
-  const unpaidCount = purchases.filter((p) => p.payment_status !== "LUNAS").length;
+  const unpaidPurchases = purchases.filter((p) => p.payment_status !== "LUNAS");
+  const unpaidBalanceStr = sumDecimalStrings(
+    unpaidPurchases.map((p) => sumDecimalStrings([p.total_amount, `-${p.paid_amount}`])),
+  );
+  const nearestDueDate = useMemo(() => {
+    const dates = unpaidPurchases
+      .map((p) => p.due_date)
+      .filter((d): d is string => Boolean(d))
+      .sort();
+    return dates[0] ?? null;
+  }, [unpaidPurchases]);
 
   const filterChips = useMemo(() => {
     const lunasCnt = purchases.filter((p) => p.payment_status === "LUNAS").length;
@@ -65,18 +78,40 @@ export function PurchasesTab({
     ];
   }, [purchases]);
 
+  const openDetail = (id: string, section: "detail" | "history") => {
+    setFocusSection(section);
+    setDetailId(id);
+  };
+
   return (
     <InventoryTabLayout
       sidebar={
         <>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:grid-cols-1">
-            <StatCard label="Total Transaksi Beli" value={purchases.length} tone="neutral" loading={posQuery.isLoading} />
-            <StatCard label="Total Belanja Bahan" value={formatIdr(totalSpentStr)} tone="primary" loading={posQuery.isLoading} />
+            <StatCard
+              label="Total Transaksi Beli"
+              value={purchases.length}
+              subtitle={`Total ${formatIdr(totalSpentStr)}`}
+              tone="neutral"
+              loading={posQuery.isLoading}
+            />
+            <StatCard
+              label="Total Belanja Bahan"
+              value={formatIdr(totalSpentStr)}
+              subtitle={`${purchases.length} nota pembelian tercatat`}
+              tone="primary"
+              loading={posQuery.isLoading}
+            />
             <StatCard
               label="Belum Lunas / Tempo"
-              value={unpaidCount}
-              tone={unpaidCount > 0 ? "warning" : "success"}
-              pulse={unpaidCount > 0}
+              value={unpaidPurchases.length}
+              subtitle={
+                unpaidPurchases.length > 0
+                  ? `${formatIdr(unpaidBalanceStr)}${nearestDueDate ? ` · Terdekat: ${formatIndoDateShort(nearestDueDate)}` : ""}`
+                  : "Semua nota sudah lunas"
+              }
+              tone={unpaidPurchases.length > 0 ? "warning" : "success"}
+              pulse={unpaidPurchases.length > 0}
               loading={posQuery.isLoading}
             />
           </div>
@@ -89,8 +124,8 @@ export function PurchasesTab({
             defaultOpen
             items={[
               { term: "Total & Dibayar", description: "Tagihan nota dibanding nominal sudah dibayar. Sisanya masuk ke tab Hutang Supplier." },
-              { term: "Item Dibeli", description: "Menampilkan bahan/kemasan utama beserta foto. Klik baris untuk rincian lengkap." },
-              { term: "Lot FEFO", description: "Setiap baris barang mendapat nomor lot agar stok lama terpakai lebih dulu saat produksi." },
+              { term: "Item Dibeli", description: "Hover/klik lencana +N item lain untuk melihat daftar lengkap bahan & kuantitas." },
+              { term: "Riwayat Log", description: "Klik ikon jam di kolom Aksi untuk melihat riwayat pembayaran & catatan transaksi." },
             ]}
           />
         </>
@@ -114,7 +149,7 @@ export function PurchasesTab({
         enableRowDuplicate={false}
         enableAuditDrawer={false}
         filterChips={filterChips}
-        onRowClick={(row) => setDetailId(row.id)}
+        onRowClick={(row) => openDetail(row.id, "detail")}
         onRefresh={() => void posQuery.refetch()}
         columns={[
           {
@@ -123,8 +158,11 @@ export function PurchasesTab({
             label_en: "PO & Items",
             sortable: true,
             render: (_v, row) => {
-              const first = row.items_preview?.[0];
+              const allPrev = row.items_preview ?? [];
+              const first = allPrev[0];
+              const others = allPrev.slice(1);
               const extra = Math.max(0, (row.item_count ?? 0) - 1);
+              const hiddenMore = Math.max(0, extra - others.length);
               return (
                 <div className="flex items-center gap-3">
                   <ItemThumbnail
@@ -135,20 +173,47 @@ export function PurchasesTab({
                   />
                   <div className="min-w-0">
                     <p className="font-mono text-xs font-bold text-[var(--primary)]">{row.po_number}</p>
-                    <p className="truncate text-xs font-medium text-[var(--text)]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-[var(--text)]">
                       {first ? (
                         <>
-                          {first.item_name} ({formatQty(first.qty_base_received, first.base_unit_code)})
+                          <span className="truncate">
+                            {first.item_name} ({formatQty(first.qty_base_received, first.base_unit_code)})
+                          </span>
                           {extra > 0 ? (
-                            <span className="ml-1.5 rounded-full bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
-                              +{extra} item lain
-                            </span>
+                            <InfoTooltip
+                              align="left"
+                              widthClass="w-80"
+                              title={`+${extra} Item Lainnya (${row.po_number})`}
+                              content={
+                                <ul className="max-h-56 space-y-1 overflow-y-auto pr-1">
+                                  {others.map((it) => (
+                                    <li key={it.inventory_item_id + it.sku_code} className="flex items-center justify-between gap-2 border-b border-[var(--border)]/40 pb-1 last:border-b-0 last:pb-0">
+                                      <span className="truncate text-[var(--text)]">
+                                        {it.item_name} <span className="font-mono text-[10px] text-[var(--text-muted)]">({it.sku_code})</span>
+                                      </span>
+                                      <span className="shrink-0 font-mono text-[11px] font-semibold text-[var(--primary)] tabular-nums">
+                                        {formatQty(it.qty_base_received, it.base_unit_code)}
+                                      </span>
+                                    </li>
+                                  ))}
+                                  {hiddenMore > 0 ? (
+                                    <li className="pt-1 text-[10px] italic text-[var(--text-muted)]">
+                                      +{hiddenMore} item lainnya — klik baris untuk detail lengkap.
+                                    </li>
+                                  ) : null}
+                                </ul>
+                              }
+                            >
+                              <span className="cursor-help rounded-full border border-[var(--border)] bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)] transition hover:border-[var(--primary)]/50 hover:text-[var(--primary)]">
+                                +{extra} item lain
+                              </span>
+                            </InfoTooltip>
                           ) : null}
                         </>
                       ) : (
                         "Tidak ada rincian item"
                       )}
-                    </p>
+                    </div>
                   </div>
                 </div>
               );
@@ -176,18 +241,29 @@ export function PurchasesTab({
             filterType: "select",
             render: (_v, row) => {
               const meta = PAY_STATUS_META[row.payment_status] ?? { label: row.payment_status, tone: "neutral" as StatusTone };
-              const due = getDueCountdown(row.due_date, row.payment_status);
+              const due = getDueCountdown(row.due_date, row.payment_status, today);
               return (
                 <div className="flex flex-col items-start gap-1">
                   <StatusBadge label={meta.label} tone={meta.tone} dot />
                   {due ? (
                     <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
-                      {row.due_date} ({due.label})
+                      {formatIndoDateShort(row.due_date)} ({due.label})
                     </span>
                   ) : null}
                 </div>
               );
             },
+          },
+          {
+            key: "purchase_date",
+            label_id: "Tgl. Pembelian",
+            label_en: "Purchase Date",
+            sortable: true,
+            render: (_v, row) => (
+              <span className="font-mono text-xs text-[var(--text)] tabular-nums">
+                {formatIndoDateShort(row.purchase_date)}
+              </span>
+            ),
           },
           {
             key: "total_amount",
@@ -213,13 +289,19 @@ export function PurchasesTab({
           },
         ]}
         actions={(row) => (
-          <RowActions onView={() => setDetailId(row.id)} viewLabel="Lihat detail pembelian" />
+          <RowActions
+            onView={() => openDetail(row.id, "detail")}
+            viewLabel="Lihat detail pembelian"
+            onHistory={() => openDetail(row.id, "history")}
+            historyLabel="Lihat riwayat pembayaran & log"
+          />
         )}
       />
 
       <PurchaseDetailDrawer
         auth={auth}
         purchaseId={detailId}
+        focusSection={focusSection}
         onClose={() => setDetailId(null)}
         onJumpToLots={onNavigateTab ? () => onNavigateTab("lots") : undefined}
         onPayNow={onNavigateTab ? () => { setDetailId(null); onNavigateTab("payables"); } : undefined}

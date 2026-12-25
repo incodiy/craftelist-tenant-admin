@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ActionButton, SurfaceCard } from "@craftelist/ui/primitives";
+import { ActionButton, CraftSlidingTabs, SurfaceCard } from "@craftelist/ui/primitives";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { AlertsTab } from "./AlertsTab";
 import { InventoryLotsTab } from "./InventoryLotsTab";
@@ -135,27 +135,12 @@ export function InventoryHub() {
         </div>
         {headerAction}
       </div>
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Modul Persediaan">
-        {TABS.map((t) => {
-          const active = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => selectTab(t.id)}
-              className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-150 ${
-                active
-                  ? "bg-[var(--primary)] text-[var(--primary-fg)] shadow-sm"
-                  : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--primary)]/40 hover:bg-[var(--surface-elevated)]"
-              }`}
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
+      <CraftSlidingTabs
+        tabs={TABS}
+        activeId={tab}
+        ariaLabel="Modul Persediaan"
+        onChange={selectTab}
+      />
       <div key={tab} className="craft-tab-panel" role="tabpanel">
         {tab === "purchases" ? <PurchasesTab auth={auth} onNavigateTab={selectTab} /> : null}
         {tab === "payables" ? <SupplierPayablesTab /> : null}

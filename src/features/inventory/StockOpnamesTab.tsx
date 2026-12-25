@@ -6,6 +6,7 @@ import {
   ActionButton,
   ConfirmDialog,
   ContextualGuideBanner,
+  CraftDateInput,
   ErrorState,
   formatIdr,
   InfoTooltip,
@@ -16,6 +17,7 @@ import {
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
+import { getLocalMonthStartIso, getLocalTodayIso } from "@/lib/date-utils";
 import {
   getWasteAnalytics,
   listStockOpnames,
@@ -33,23 +35,14 @@ import { OpnameDetailDrawer } from "./OpnameDetailDrawer";
 
 type OpnameRow = StockOpnameDto & Record<string, unknown>;
 
-function monthStartIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-}
-
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 export function StockOpnamesTab() {
   const qc = useQueryClient();
   const activeTenantId = useTenantContextStore((s) => s.activeTenantId);
   const activeRole = useTenantContextStore((s) => s.activeRole);
   const canPost = activeRole === "OWNER" || activeRole === "ADMIN_OUTLET";
 
-  const [dateFrom, setDateFrom] = useState(monthStartIso);
-  const [dateTo, setDateTo] = useState(todayIso);
+  const [dateFrom, setDateFrom] = useState(() => getLocalMonthStartIso());
+  const [dateTo, setDateTo] = useState(() => getLocalTodayIso());
   const [detailTarget, setDetailTarget] = useState<StockOpnameDto | null>(null);
   const [postTarget, setPostTarget] = useState<StockOpnameDto | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
@@ -206,21 +199,23 @@ export function StockOpnamesTab() {
               <SurfaceCard className="space-y-2.5 p-3.5">
                 <p className="text-xs font-bold text-[var(--text)]">Periode Analitik Waste</p>
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  <input
+                  <CraftDateInput
                     id="waste-from"
-                    aria-label="Dari Tanggal"
-                    type="date"
+                    ariaLabel="Dari Tanggal"
+                    size="sm"
+                    allowClear={false}
                     value={dateFrom}
-                    onChange={(e) => setDateFrom(e.target.value)}
-                    className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2 font-mono text-[11px] tabular-nums"
+                    max={dateTo}
+                    onChange={setDateFrom}
                   />
-                  <input
+                  <CraftDateInput
                     id="waste-to"
-                    aria-label="Sampai Tanggal"
-                    type="date"
+                    ariaLabel="Sampai Tanggal"
+                    size="sm"
+                    allowClear={false}
                     value={dateTo}
-                    onChange={(e) => setDateTo(e.target.value)}
-                    className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2 font-mono text-[11px] tabular-nums"
+                    min={dateFrom}
+                    onChange={setDateTo}
                   />
                 </div>
               </SurfaceCard>

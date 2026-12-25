@@ -11,6 +11,7 @@ import {
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { tenantRequest } from "@/lib/api-client";
+import { addDaysToIsoDate, getLocalTodayIso } from "@/lib/date-utils";
 import {
   addOrderPayment,
   createOrder,
@@ -69,7 +70,7 @@ export function PosTerminal() {
   const [search, setSearch] = useState("");
   const [orderType, setOrderType] = useState<"WALK_IN" | "PRE_ORDER">("WALK_IN");
   const [pickupDate, setPickupDate] = useState(
-    new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    () => addDaysToIsoDate(getLocalTodayIso(), 1),
   );
   const [cart, setCart] = useState<CartLine[]>([]);
   const [promoCode, setPromoCode] = useState("");

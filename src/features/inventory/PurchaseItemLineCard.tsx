@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import {
+  CraftDateInput,
   CraftSelect,
   formatIdr,
   InfoTooltip,
@@ -294,13 +295,13 @@ export function PurchaseItemLineCard({
               content="Stok dengan tanggal kedaluwarsa paling dekat akan dipakai lebih dulu. Lot yang sudah lewat tanggal dilarang masuk pada pembelian baru."
             />
           </div>
-          <input
+          <CraftDateInput
             id={`${line.key}-exp`}
-            type="date"
+            ariaLabel="Tanggal Kedaluwarsa"
             min={today}
             value={line.expiry_date}
-            onChange={(e) => onChange({ expiry_date: e.target.value })}
-            className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums"
+            onChange={(val) => onChange({ expiry_date: val })}
+            placeholder="Pilih kedaluwarsa..."
           />
         </div>
 

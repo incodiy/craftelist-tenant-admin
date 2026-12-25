@@ -3186,6 +3186,8 @@ export interface components {
             produced_at?: string | null;
             /** Format: date */
             expiry_date?: string | null;
+            /** Format: date */
+            received_date?: string | null;
             qty_initial: components["schemas"]["DecimalString"];
             qty_remaining: components["schemas"]["DecimalString"];
             initial_total_value: components["schemas"]["DecimalString"];

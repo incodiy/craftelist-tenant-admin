@@ -5,6 +5,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { CraftTable } from "@craftelist/ui/table";
 import {
   ActionButton,
+  CraftDateInput,
   CraftSelect,
   ErrorState,
   MoneyText,
@@ -256,7 +257,7 @@ export function ProductionBatchesTab({ auth }: { auth: TenantAuthOptions }) {
             ) : (
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-[var(--text)]">Tanggal Kedaluwarsa</label>
-                <input type="date" value={outExpiry} onChange={(e) => setOutExpiry(e.target.value)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+                <CraftDateInput ariaLabel="Tanggal Kedaluwarsa Output" value={outExpiry} onChange={setOutExpiry} placeholder="Pilih kedaluwarsa..." />
               </div>
             )}
             <ActionButton type="submit" disabled={completeMut.isPending} className="min-h-10">

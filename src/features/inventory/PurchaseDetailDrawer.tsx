@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import {
@@ -30,6 +31,7 @@ import {
 interface PurchaseDetailDrawerProps {
   auth: TenantAuthOptions;
   purchaseId: string | null;
+  focusSection?: "detail" | "history";
   onClose: () => void;
   onPayNow?: (poId: string, balanceDue: string) => void;
   onJumpToLots?: () => void;
@@ -38,10 +40,12 @@ interface PurchaseDetailDrawerProps {
 export function PurchaseDetailDrawer({
   auth,
   purchaseId,
+  focusSection = "detail",
   onClose,
   onPayNow,
   onJumpToLots,
 }: PurchaseDetailDrawerProps) {
+  const historyRef = useRef<HTMLElement>(null);
   const detailQ = useQuery({
     queryKey: ["tenant", "purchase-detail", auth.tenantId, purchaseId],
     queryFn: () => getPurchaseDetail(auth, purchaseId!),
@@ -49,6 +53,14 @@ export function PurchaseDetailDrawer({
   });
 
   const d = detailQ.data?.data;
+
+  useEffect(() => {
+    if (purchaseId && d && focusSection === "history") {
+      requestAnimationFrame(() => {
+        historyRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    }
+  }, [purchaseId, d, focusSection]);
   const payMeta = d ? PAY_STATUS_META[d.payment_status] ?? { label: d.payment_status, tone: "neutral" as const } : null;
   const due = d ? getDueCountdown(d.due_date, d.payment_status) : null;
 
@@ -206,9 +218,16 @@ export function PurchaseDetailDrawer({
           </section>
 
           {/* Payment History */}
-          <section className="space-y-2.5">
+          <section
+            ref={historyRef}
+            className={`space-y-2.5 rounded-2xl p-3 transition ${
+              focusSection === "history"
+                ? "border border-[var(--primary)]/50 bg-[var(--primary)]/5"
+                : "border border-transparent"
+            }`}
+          >
             <h3 className="text-sm font-bold text-[var(--text)]">
-              Riwayat Pembayaran ({d.payments.length})
+              Riwayat Pembayaran &amp; Log Transaksi ({d.payments.length})
             </h3>
             {d.payments.length === 0 ? (
               <EmptyState

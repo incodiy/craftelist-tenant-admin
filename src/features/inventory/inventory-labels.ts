@@ -1,4 +1,5 @@
 import type { StatusTone } from "@craftelist/ui/primitives";
+import { getLocalTodayIso } from "../../lib/date-utils";
 
 export type FeedbackState = { kind: "success" | "error"; text: string } | null;
 
@@ -174,7 +175,7 @@ export function sumDecimalStrings(values: ReadonlyArray<string | null | undefine
 
 export function getExpiryState(
   expiryDate: string | null | undefined,
-  todayIso = new Date().toISOString().slice(0, 10),
+  todayIso = getLocalTodayIso(),
 ): { kind: "ok" | "soon" | "expired" | "none"; label: string } {
   if (!expiryDate) return { kind: "none", label: "Tanpa Kedaluwarsa" };
   const expMs = Date.parse(`${expiryDate}T00:00:00Z`);
@@ -191,7 +192,7 @@ export function getExpiryState(
 export function getDueCountdown(
   dueDate: string | null | undefined,
   paymentStatus?: string,
-  todayIso = new Date().toISOString().slice(0, 10),
+  todayIso = getLocalTodayIso(),
 ): { label: string; tone: StatusTone } | null {
   if (!dueDate || paymentStatus === "LUNAS") return null;
   const dueMs = Date.parse(`${dueDate}T00:00:00Z`);

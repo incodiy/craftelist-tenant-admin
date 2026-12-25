@@ -144,6 +144,7 @@ export interface InventoryLotDto {
   supplier_name?: string | null;
   produced_at?: string | null;
   expiry_date?: string | null;
+  received_date?: string | null;
   qty_initial: string;
   qty_remaining: string;
   initial_total_value: string;
@@ -194,6 +195,7 @@ export interface InventoryLotDetailDto {
   supplier_name?: string | null;
   produced_at?: string | null;
   expiry_date?: string | null;
+  received_date?: string | null;
   qty_initial: string;
   qty_remaining: string;
   initial_total_value: string;

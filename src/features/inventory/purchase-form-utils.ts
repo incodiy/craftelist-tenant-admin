@@ -3,30 +3,9 @@
  * Zero floating-point drift on monetary/quantity math (4 fractional digits).
  */
 
+export { addDaysToIsoDate, getLocalTodayIso } from "../../lib/date-utils";
+
 const SCALE = 10_000n;
-
-export function getLocalTodayIso(timeZone = "Asia/Jakarta", now = new Date()): string {
-  try {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(now);
-  } catch {
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, "0");
-    const d = String(now.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  }
-}
-
-export function addDaysToIsoDate(isoDate: string, days: number): string {
-  const ms = Date.parse(`${isoDate}T00:00:00Z`);
-  if (Number.isNaN(ms) || !Number.isFinite(days)) return "";
-  const next = new Date(ms + Math.round(days) * 86_400_000);
-  return next.toISOString().slice(0, 10);
-}
 
 export function parseScaled4(raw: string | number | null | undefined): bigint {
   const cleaned = String(raw ?? "").trim();

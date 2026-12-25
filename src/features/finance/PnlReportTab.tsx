@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ActionButton,
   Clock,
+  CraftDateInput,
   ErrorState,
   Flame,
   formatIdr,
@@ -14,18 +15,16 @@ import {
   Wallet,
 } from "@craftelist/ui/primitives";
 import { useState } from "react";
+import { getLocalMonthStartIso, getLocalTodayIso } from "@/lib/date-utils";
 import { getProfitAndLoss } from "../../lib/f7-api";
 import { useTenantContextStore } from "../../stores/tenant-context";
 
 function firstDayOfCurrentMonth(): string {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  return `${y}-${m}-01`;
+  return getLocalMonthStartIso();
 }
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return getLocalTodayIso();
 }
 
 interface PnlRowProps {
@@ -100,24 +99,28 @@ export function PnlReportTab() {
             <label htmlFor="pnl-from" className="block text-xs font-semibold text-[var(--text)]">
               Dari Tanggal
             </label>
-            <input
+            <CraftDateInput
               id="pnl-from"
-              type="date"
+              ariaLabel="Dari Tanggal"
               value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text)]"
+              max={dateTo}
+              allowClear={false}
+              onChange={setDateFrom}
+              className="w-40"
             />
           </div>
           <div className="space-y-1.5">
             <label htmlFor="pnl-to" className="block text-xs font-semibold text-[var(--text)]">
               Sampai Tanggal
             </label>
-            <input
+            <CraftDateInput
               id="pnl-to"
-              type="date"
+              ariaLabel="Sampai Tanggal"
               value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text)]"
+              min={dateFrom}
+              allowClear={false}
+              onChange={setDateTo}
+              className="w-40"
             />
           </div>
         </div>

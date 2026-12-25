@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  CraftDateInput,
   CraftSelect,
   InfoTooltip,
   SkeletonBlock,
@@ -117,13 +118,13 @@ export function PurchaseHeaderCard({
                 content="Sesuai zona waktu bisnis Asia/Jakarta (WIB). Dipakai sebagai acuan kode lot dan periode kas."
               />
             </div>
-            <input
+            <CraftDateInput
               id="po-date"
-              type="date"
+              ariaLabel="Tanggal Pembelian"
               value={purchaseDate}
-              onChange={(e) => onPurchaseDateChange(e.target.value)}
+              onChange={onPurchaseDateChange}
+              allowClear={false}
               required
-              className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums"
             />
           </div>
           <CraftSelect
@@ -184,13 +185,13 @@ export function PurchaseHeaderCard({
                   />
                 ) : null}
               </div>
-              <input
+              <CraftDateInput
                 id="po-due-date"
-                type="date"
+                ariaLabel="Tanggal Jatuh Tempo"
                 value={dueDate}
                 min={purchaseDate}
-                onChange={(e) => onDueDateChange(e.target.value)}
-                className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums"
+                onChange={onDueDateChange}
+                placeholder="Pilih jatuh tempo..."
               />
             </div>
           ) : null}

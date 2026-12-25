@@ -6,12 +6,14 @@ import { useMemo, useState, type FormEvent } from "react";
 import { CraftTable } from "@craftelist/ui/table";
 import {
   ActionButton,
+  CraftDateInput,
   CraftSelect,
   EmptyState,
   ErrorState,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { tenantRequest } from "@/lib/api-client";
+import { addDaysToIsoDate, getLocalTodayIso } from "@/lib/date-utils";
 import { listPoQuotas, upsertPoQuota, type PoQuota } from "@/lib/f5-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { getOrderRoleFlags } from "./orderColumns";
@@ -32,7 +34,7 @@ export function PoQuotasManager() {
 
   const [outletId, setOutletId] = useState("");
   const [targetDate, setTargetDate] = useState(
-    new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    () => addDaysToIsoDate(getLocalTodayIso(), 1),
   );
   const [limit, setLimit] = useState("40");
   const [busy, setBusy] = useState(false);
@@ -150,13 +152,13 @@ export function PoQuotasManager() {
               <label htmlFor="po-quota-date" className="block text-xs font-semibold text-[var(--text)]">
                 Tanggal Target
               </label>
-              <input
+              <CraftDateInput
                 id="po-quota-date"
-                type="date"
-                required
+                ariaLabel="Tanggal Target"
                 value={targetDate}
-                onChange={(e) => setTargetDate(e.target.value)}
-                className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
+                allowClear={false}
+                required
+                onChange={setTargetDate}
               />
             </div>
             <div className="space-y-1.5">

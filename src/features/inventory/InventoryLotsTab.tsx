@@ -20,6 +20,7 @@ import {
   type StatusTone,
 } from "@craftelist/ui/primitives";
 import { tenantRequest, type TenantAuthOptions } from "@/lib/api-client";
+import { formatIndoDateShort, getLocalTodayIso } from "@/lib/date-utils";
 import type { MasterRefItem } from "@/lib/f3-api";
 import {
   listInventoryLots,
@@ -125,10 +126,14 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
     setConfirmOpen(true);
   }
 
+  const today = useMemo(() => getLocalTodayIso(), []);
   const lots = lotsQ.data?.data ?? [];
   const totalValueStr = sumDecimalStrings(lots.map((l) => l.remaining_value));
-  const conflictCount = lots.filter((l) => l.has_negative_conflict).length;
-  const expiredCount = lots.filter((l) => Number(l.qty_remaining) > 0 && getExpiryState(l.expiry_date).kind === "expired").length;
+  const conflictOrExpiredLots = lots.filter(
+    (l) => l.has_negative_conflict || (Number(l.qty_remaining) > 0 && getExpiryState(l.expiry_date, today).kind === "expired"),
+  );
+  const conflictOrExpiredCount = conflictOrExpiredLots.length;
+  const conflictOrExpiredValueStr = sumDecimalStrings(conflictOrExpiredLots.map((l) => l.remaining_value));
   const refError = outletsQ.error ?? reasonsQ.error;
 
   const filterChips = useMemo(() => {
@@ -158,13 +163,14 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
       sidebar={
         <>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:grid-cols-1">
-            <StatCard label="Total Lot Aktif" value={lots.length} tone="neutral" loading={lotsQ.isLoading} />
-            <StatCard label="Total Nilai Stok" value={formatIdr(totalValueStr)} tone="primary" loading={lotsQ.isLoading} />
+            <StatCard label="Total Lot Aktif" value={lots.length} subtitle={`Total ${formatIdr(totalValueStr)}`} tone="neutral" loading={lotsQ.isLoading} />
+            <StatCard label="Total Nilai Stok" value={formatIdr(totalValueStr)} subtitle={`${lots.length} lot persediaan tercatat`} tone="primary" loading={lotsQ.isLoading} />
             <StatCard
               label="Kedaluwarsa / Konflik"
-              value={conflictCount + expiredCount}
-              tone={conflictCount + expiredCount > 0 ? "danger" : "success"}
-              pulse={conflictCount + expiredCount > 0}
+              value={conflictOrExpiredCount}
+              subtitle={conflictOrExpiredCount > 0 ? `Nilai terdampak ${formatIdr(conflictOrExpiredValueStr)}` : "Tidak ada lot bermasalah"}
+              tone={conflictOrExpiredCount > 0 ? "danger" : "success"}
+              pulse={conflictOrExpiredCount > 0}
               loading={lotsQ.isLoading}
             />
           </div>
@@ -404,16 +410,27 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
             ),
           },
           {
+            key: "received_date",
+            label_id: "Tgl. Masuk",
+            label_en: "Received",
+            sortable: true,
+            render: (_v, row) => (
+              <span className="font-mono text-xs text-[var(--text)] tabular-nums">
+                {formatIndoDateShort(row.received_date)}
+              </span>
+            ),
+          },
+          {
             key: "expiry_date",
             label_id: "Kedaluwarsa",
             label_en: "Expiry",
             sortable: true,
             render: (_v, row) => {
-              const exp = getExpiryState(row.expiry_date);
+              const exp = getExpiryState(row.expiry_date, today);
               return (
                 <div className="flex flex-col items-start gap-1">
                   <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
-                    {row.expiry_date ?? "—"}
+                    {formatIndoDateShort(row.expiry_date)}
                   </span>
                   {exp.kind === "expired" && Number(row.qty_remaining) > 0 ? (
                     <StatusBadge label={`Kedaluwarsa (${exp.label})`} tone="danger" />

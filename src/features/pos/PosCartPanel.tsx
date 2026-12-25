@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionButton, SurfaceCard } from "@craftelist/ui/primitives";
+import { ActionButton, CraftDateInput, SurfaceCard } from "@craftelist/ui/primitives";
 
 export interface CartLine {
   variantId: string;
@@ -100,11 +100,11 @@ export function PosCartPanel({
             <label className="text-[11px] font-semibold text-[var(--text-muted)]">
               Tanggal Pengambilan PO
             </label>
-            <input
-              type="date"
+            <CraftDateInput
+              ariaLabel="Tanggal Pengambilan PO"
               value={pickupDate}
-              onChange={(e) => onPickupDateChange(e.target.value)}
-              className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm"
+              allowClear={false}
+              onChange={onPickupDateChange}
             />
           </div>
         ) : null}

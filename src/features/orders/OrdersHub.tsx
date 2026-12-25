@@ -13,6 +13,7 @@ import {
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { tenantRequest } from "@/lib/api-client";
+import { getLocalTodayIso } from "@/lib/date-utils";
 import {
   addOrderPayment,
   getOrderDetail,
@@ -90,7 +91,7 @@ export function OrdersHub() {
     staleTime: 5 * 60_000,
   });
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalTodayIso();
   const quotasQuery = useQuery({
     queryKey: ["po-quotas", tenantId, today, outletFilter],
     queryFn: () =>

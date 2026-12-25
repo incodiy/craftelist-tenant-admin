@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import {
   ActionButton,
+  CraftDateInput,
   EmptyState,
   ErrorState,
   MoneyText,
@@ -13,6 +14,7 @@ import {
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { getLocalTodayIso } from "@/lib/date-utils";
 import {
   createCapexAsset,
   deleteCapexAsset,
@@ -30,7 +32,7 @@ export function CapexTab() {
   const auth = { token: accessToken, tenantId: activeTenantId };
 
   const [name, setName] = useState("");
-  const [purchaseDate, setPurchaseDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [purchaseDate, setPurchaseDate] = useState(() => getLocalTodayIso());
   const [acquisitionCost, setAcquisitionCost] = useState("");
   const [targetMonths, setTargetMonths] = useState("12");
   const [notes, setNotes] = useState("");
@@ -140,7 +142,7 @@ export function CapexTab() {
           className="grid gap-3 text-sm md:grid-cols-5"
         >
           <input required placeholder="Nama alat (mis. Oven Deck)" value={name} onChange={(e) => setName(e.target.value)} className="rounded-lg border border-[var(--border)] px-3 py-2 md:col-span-2" />
-          <input required type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} className="rounded-lg border border-[var(--border)] px-3 py-2" />
+          <CraftDateInput ariaLabel="Tanggal Pembelian Aset" value={purchaseDate} onChange={setPurchaseDate} allowClear={false} required />
           <input required type="number" min="1" placeholder="Harga (Rp)" value={acquisitionCost} onChange={(e) => setAcquisitionCost(e.target.value)} className="rounded-lg border border-[var(--border)] px-3 py-2 font-mono tabular-nums" />
           <input type="number" min="1" placeholder="Target (bln)" value={targetMonths} onChange={(e) => setTargetMonths(e.target.value)} className="rounded-lg border border-[var(--border)] px-3 py-2 font-mono tabular-nums" />
           <input placeholder="Catatan (opsional)" value={notes} onChange={(e) => setNotes(e.target.value)} className="rounded-lg border border-[var(--border)] px-3 py-2 md:col-span-4" />
