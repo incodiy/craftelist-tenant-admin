@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 import { EmptyState, SurfaceCard } from "@craftelist/ui/primitives";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { InventoryItemsTab } from "./InventoryItemsTab";
@@ -17,12 +18,17 @@ const TABS: { id: TabId; label: string }[] = [
 ];
 
 export function CatalogHub() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { accessToken, activeTenantId, hydrate } = useTenantContextStore();
-  const [tab, setTab] = useState<TabId>("items");
 
   useEffect(() => {
     hydrate();
   }, [hydrate]);
+
+  const rawTab = searchParams.get("tab");
+  const tab: TabId =
+    rawTab === "products" || rawTab === "modifiers" ? rawTab : "items";
 
   if (!accessToken || !activeTenantId) {
     return (
@@ -53,7 +59,7 @@ export function CatalogHub() {
           <button
             key={t.id}
             type="button"
-            onClick={() => setTab(t.id)}
+            onClick={() => router.replace(`/catalog?tab=${t.id}`, { scroll: false })}
             className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
               tab === t.id
                 ? "bg-[var(--primary)] text-[var(--primary-fg)] shadow-sm"
