@@ -2,22 +2,41 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { useMemo, useState } from "react";
 import { CraftTable } from "@craftelist/ui/table";
 import {
+  ContextualGuideBanner,
   ErrorState,
   formatIdr,
+  InfoTooltip,
+  ItemThumbnail,
   MoneyText,
+  RowActions,
   StatCard,
   StatusBadge,
   type StatusTone,
 } from "@craftelist/ui/primitives";
 import type { TenantAuthOptions } from "@/lib/api-client";
 import { listPurchases, type PurchaseOrderDto } from "@/lib/f4-api";
-import { PAY_STATUS_META, sumDecimalStrings } from "./inventory-labels";
+import {
+  formatQty,
+  getDueCountdown,
+  PAY_STATUS_META,
+  sumDecimalStrings,
+} from "./inventory-labels";
+import { PurchaseDetailDrawer } from "./PurchaseDetailDrawer";
 
 type PurchaseRow = PurchaseOrderDto & Record<string, unknown>;
 
-export function PurchasesTab({ auth }: { auth: TenantAuthOptions }) {
+export function PurchasesTab({
+  auth,
+  onNavigateTab,
+}: {
+  auth: TenantAuthOptions;
+  onNavigateTab?: (tab: "lots" | "payables") => void;
+}) {
+  const [detailId, setDetailId] = useState<string | null>(null);
+
   const posQuery = useQuery({
     queryKey: ["tenant", "purchases", auth.tenantId],
     queryFn: () => listPurchases(auth),
@@ -28,13 +47,43 @@ export function PurchasesTab({ auth }: { auth: TenantAuthOptions }) {
   const totalSpentStr = sumDecimalStrings(purchases.map((p) => p.total_amount));
   const unpaidCount = purchases.filter((p) => p.payment_status !== "LUNAS").length;
 
+  const filterChips = useMemo(() => {
+    const lunasCnt = purchases.filter((p) => p.payment_status === "LUNAS").length;
+    const partialCnt = purchases.filter((p) => p.payment_status === "PARTIAL").length;
+    const tempoCnt = purchases.filter((p) => p.payment_status === "TEMPO").length;
+    return [
+      { id: "__all__", label_id: "Semua", label_en: "All", count: purchases.length, predicate: () => true },
+      ...(lunasCnt > 0
+        ? [{ id: "LUNAS", label_id: "Lunas", label_en: "Paid", count: lunasCnt, predicate: (r: PurchaseRow) => r.payment_status === "LUNAS" }]
+        : []),
+      ...(partialCnt > 0
+        ? [{ id: "PARTIAL", label_id: "Sebagian", label_en: "Partial", count: partialCnt, predicate: (r: PurchaseRow) => r.payment_status === "PARTIAL" }]
+        : []),
+      ...(tempoCnt > 0
+        ? [{ id: "TEMPO", label_id: "Tempo", label_en: "Credit", count: tempoCnt, predicate: (r: PurchaseRow) => r.payment_status === "TEMPO" }]
+        : []),
+    ];
+  }, [purchases]);
+
   return (
     <div className="space-y-4">
+      <ContextualGuideBanner
+        storageKey="purchases"
+        title="Panduan Pembelian Bahan & Lot"
+        summary="Halaman ini mencatat setiap nota pembelian bahan baku, kemasan, atau stok dari supplier. Setiap pembelian otomatis membuat Lot FEFO baru sesuai tanggal kedaluwarsa dan mencatat pembayaran awal ke buku kas bisnis."
+        defaultOpen={false}
+        items={[
+          { term: "Total & Dibayar", description: "Total tagihan nota dibandingkan nominal yang sudah dibayarkan. Sisa belum dibayar otomatis masuk ke tab Hutang Supplier." },
+          { term: "Item Dibeli", description: "Menampilkan bahan/kemasan utama pada nota beserta foto. Klik baris atau ikon mata untuk melihat semua item, supplier, dan riwayat bayar." },
+          { term: "Lot FEFO", description: "Setiap baris barang mendapat nomor lot agar sistem tahu stok mana yang harus dipakai lebih dulu saat produksi." },
+        ]}
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-[var(--text)]">Riwayat Pembelian Bahan</h2>
           <p className="text-xs text-[var(--text-muted)]">
-            Setiap pembelian otomatis menerbitkan lot FEFO baru dan mencatat pembayaran awal ke buku kas.
+            Klik baris atau ikon mata untuk melihat foto &amp; daftar lengkap bahan, profil supplier, serta riwayat pembayaran.
           </p>
         </div>
         <Link
@@ -72,67 +121,123 @@ export function PurchasesTab({ auth }: { auth: TenantAuthOptions }) {
         language="id"
         data={purchases as PurchaseRow[]}
         isLoading={posQuery.isLoading}
-        searchPlaceholder="Cari nomor pembelian atau tanggal..."
+        searchPlaceholder="Cari nomor pembelian, supplier, atau nama bahan..."
         emptyMessage="Belum ada riwayat pembelian. Klik + Catat Pembelian untuk mulai."
         enableExport
         exportFilename="craftelist-purchases"
         enableColumnToggle
+        enableRowDuplicate={false}
+        enableAuditDrawer={false}
+        filterChips={filterChips}
+        onRowClick={(row) => setDetailId(row.id)}
         onRefresh={() => void posQuery.refetch()}
         columns={[
           {
             key: "po_number",
-            label_id: "No. Pembelian",
-            label_en: "PO Number",
+            label_id: "No. Pembelian & Item",
+            label_en: "PO & Items",
             sortable: true,
-            render: (v) => <span className="font-mono text-xs font-bold text-[var(--primary)]">{String(v)}</span>,
-          },
-          {
-            key: "purchase_date",
-            label_id: "Tanggal",
-            label_en: "Date",
-            sortable: true,
-            render: (v) => <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">{String(v)}</span>,
-          },
-          {
-            key: "payment_status",
-            label_id: "Status Bayar",
-            label_en: "Payment Status",
-            sortable: true,
-            filterType: "select",
-            render: (v) => {
-              const key = String(v);
-              const meta = PAY_STATUS_META[key] ?? { label: key, tone: "neutral" as StatusTone };
-              return <StatusBadge label={meta.label} tone={meta.tone} dot />;
+            render: (_v, row) => {
+              const first = row.items_preview?.[0];
+              const extra = Math.max(0, (row.item_count ?? 0) - 1);
+              return (
+                <div className="flex items-center gap-3">
+                  <ItemThumbnail
+                    src={first?.image_url}
+                    alt={first?.item_name ?? row.po_number}
+                    itemType={first?.item_type}
+                    size="md"
+                  />
+                  <div className="min-w-0">
+                    <p className="font-mono text-xs font-bold text-[var(--primary)]">{row.po_number}</p>
+                    <p className="truncate text-xs font-medium text-[var(--text)]">
+                      {first ? (
+                        <>
+                          {first.item_name} ({formatQty(first.qty_base_received, first.base_unit_code)})
+                          {extra > 0 ? (
+                            <span className="ml-1.5 rounded-full bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
+                              +{extra} item lain
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        "Tidak ada rincian item"
+                      )}
+                    </p>
+                  </div>
+                </div>
+              );
             },
           },
           {
-            key: "due_date",
-            label_id: "Jatuh Tempo",
-            label_en: "Due Date",
+            key: "supplier_name",
+            label_id: "Supplier & Outlet",
+            label_en: "Supplier",
             sortable: true,
-            render: (v) => (
-              <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
-                {v ? String(v) : "—"}
-              </span>
+            render: (_v, row) => (
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-[var(--text)]">{row.supplier_name}</p>
+                <p className="truncate text-[11px] text-[var(--text-muted)]">
+                  {row.outlet_name} · {row.supplier_code}
+                </p>
+              </div>
             ),
           },
           {
-            key: "total_amount",
-            label_id: "Total",
-            label_en: "Total",
-            align: "right",
+            key: "payment_status",
+            label_id: "Status & Tempo",
+            label_en: "Status",
             sortable: true,
-            render: (v) => <MoneyText value={String(v ?? "0")} />,
+            filterType: "select",
+            render: (_v, row) => {
+              const meta = PAY_STATUS_META[row.payment_status] ?? { label: row.payment_status, tone: "neutral" as StatusTone };
+              const due = getDueCountdown(row.due_date, row.payment_status);
+              return (
+                <div className="flex flex-col items-start gap-1">
+                  <StatusBadge label={meta.label} tone={meta.tone} dot />
+                  {due ? (
+                    <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                      {row.due_date} ({due.label})
+                    </span>
+                  ) : null}
+                </div>
+              );
+            },
           },
           {
-            key: "paid_amount",
-            label_id: "Dibayar",
-            label_en: "Paid",
+            key: "total_amount",
+            label_id: "Total / Dibayar",
+            label_en: "Total / Paid",
             align: "right",
             sortable: true,
-            render: (v) => <MoneyText value={String(v ?? "0")} />,
+            render: (_v, row) => (
+              <div className="flex flex-col items-end gap-0.5">
+                <div className="flex items-center gap-1">
+                  <MoneyText value={row.total_amount} />
+                  <InfoTooltip
+                    align="right"
+                    title="Ringkasan Pembayaran"
+                    content={`Total tagihan: ${formatIdr(row.total_amount)}. Sudah dibayar: ${formatIdr(row.paid_amount)}.`}
+                  />
+                </div>
+                <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                  Dibayar: {formatIdr(row.paid_amount)}
+                </span>
+              </div>
+            ),
           },
         ]}
+        actions={(row) => (
+          <RowActions onView={() => setDetailId(row.id)} viewLabel="Lihat detail pembelian" />
+        )}
+      />
+
+      <PurchaseDetailDrawer
+        auth={auth}
+        purchaseId={detailId}
+        onClose={() => setDetailId(null)}
+        onJumpToLots={onNavigateTab ? () => onNavigateTab("lots") : undefined}
+        onPayNow={onNavigateTab ? () => { setDetailId(null); onNavigateTab("payables"); } : undefined}
       />
     </div>
   );

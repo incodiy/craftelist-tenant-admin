@@ -1147,6 +1147,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/purchases/{purchase_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail pembelian beserta profil supplier, daftar item lengkap, dan riwayat pembayaran */
+        get: operations["getPurchaseDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/purchases/{purchase_id}/payments": {
         parameters: {
             query?: never;
@@ -1174,6 +1191,23 @@ export interface paths {
         };
         /** Daftar batch/lot terurut FEFO beserta tanggal kedaluwarsa & konflik offline */
         get: operations["listInventoryLots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/lots/{lot_id}/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail lot FEFO beserta silsilah sumber, riwayat mutasi stok, dan write-off */
+        get: operations["getInventoryLotDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2911,14 +2945,28 @@ export interface components {
             due_date?: string | null;
             items: components["schemas"]["PurchaseOrderItemInput"][];
         };
+        PurchaseItemPreviewDto: {
+            /** Format: uuid */
+            inventory_item_id: string;
+            sku_code: string;
+            item_name: string;
+            item_type: string;
+            base_unit_code: string;
+            qty_base_received: components["schemas"]["DecimalString"];
+            image_url?: string | null;
+        };
         PurchaseOrderDto: {
             /** Format: uuid */
             id: string;
             po_number: string;
             /** Format: uuid */
             outlet_id: string;
+            outlet_name: string;
             /** Format: uuid */
             supplier_id: string;
+            supplier_code: string;
+            supplier_name: string;
+            supplier_phone?: string | null;
             /** Format: date */
             purchase_date: string;
             total_amount: components["schemas"]["DecimalString"];
@@ -2929,6 +2977,87 @@ export interface components {
             due_date?: string | null;
             /** @enum {string} */
             status: "DRAFT" | "RECEIVED" | "CANCELLED";
+            item_count: number;
+            items_preview: components["schemas"]["PurchaseItemPreviewDto"][];
+        };
+        PurchaseOrderDetailItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            inventory_item_id: string;
+            sku_code: string;
+            item_name: string;
+            item_type: string;
+            base_unit_code: string;
+            base_unit_name: string;
+            purchase_unit_code?: string | null;
+            image_url?: string | null;
+            qty_purchased: components["schemas"]["DecimalString"];
+            qty_base_received: components["schemas"]["DecimalString"];
+            pack_price: components["schemas"]["DecimalString"];
+            actual_total_cost: components["schemas"]["DecimalString"];
+            actual_unit_cost: components["schemas"]["DecimalString"];
+            lot_code: string;
+            /** Format: date */
+            expiry_date?: string | null;
+            /** Format: uuid */
+            storage_location_id: string;
+            storage_location_name: string;
+            warehouse_name: string;
+            update_reference_cost: boolean;
+        };
+        PurchaseSupplierInfoDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            contact_name?: string | null;
+            phone?: string | null;
+            address?: string | null;
+            default_payment_terms_days: number;
+        };
+        PurchasePaymentHistoryDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            payment_method_id: string;
+            payment_method_name: string;
+            amount: components["schemas"]["DecimalString"];
+            /** Format: date-time */
+            paid_at: string;
+            /** Format: uuid */
+            proof_asset_id?: string | null;
+        };
+        PurchaseOrderDetailDto: {
+            /** Format: uuid */
+            id: string;
+            po_number: string;
+            /** Format: uuid */
+            outlet_id: string;
+            outlet_name: string;
+            outlet_code: string;
+            /** Format: date */
+            purchase_date: string;
+            /** Format: date */
+            due_date?: string | null;
+            total_amount: components["schemas"]["DecimalString"];
+            paid_amount: components["schemas"]["DecimalString"];
+            balance_due: components["schemas"]["DecimalString"];
+            /** @enum {string} */
+            payment_status: "LUNAS" | "PARTIAL" | "TEMPO";
+            /** @enum {string} */
+            status: "DRAFT" | "RECEIVED" | "CANCELLED";
+            /** Format: date-time */
+            created_at: string;
+            supplier: components["schemas"]["PurchaseSupplierInfoDto"];
+            items: components["schemas"]["PurchaseOrderDetailItemDto"][];
+            payments: components["schemas"]["PurchasePaymentHistoryDto"][];
+        };
+        PurchaseOrderDetailEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PurchaseOrderDetailDto"];
         };
         PurchaseOrderEnvelope: {
             /** @constant */
@@ -2959,9 +3088,15 @@ export interface components {
             po_number: string;
             /** Format: uuid */
             outlet_id: string;
+            outlet_name: string;
             /** Format: uuid */
             supplier_id: string;
+            supplier_code: string;
             supplier_name: string;
+            supplier_contact_name?: string | null;
+            supplier_phone?: string | null;
+            supplier_address?: string | null;
+            supplier_terms_days: number;
             /** Format: date */
             purchase_date: string;
             /** Format: date */
@@ -2972,6 +3107,8 @@ export interface components {
             paid_amount: components["schemas"]["DecimalString"];
             balance_due: components["schemas"]["DecimalString"];
             is_overdue: boolean;
+            item_count: number;
+            items_preview: components["schemas"]["PurchaseItemPreviewDto"][];
         };
         SupplierPayableListEnvelope: {
             /** @constant */
@@ -2987,6 +3124,7 @@ export interface components {
             purchase_order_id: string;
             /** Format: uuid */
             payment_method_id: string;
+            payment_method_name?: string | null;
             amount: components["schemas"]["DecimalString"];
             /** Format: date-time */
             paid_at: string;
@@ -3014,15 +3152,104 @@ export interface components {
             id: string;
             /** Format: uuid */
             outlet_id: string;
+            outlet_name: string;
+            /** Format: uuid */
+            storage_location_id: string;
+            storage_location_name: string;
+            warehouse_name: string;
+            temperature_zone?: string | null;
             /** Format: uuid */
             inventory_item_id: string;
+            item_sku: string;
+            item_name: string;
+            item_type: string;
+            base_unit_code: string;
+            base_unit_name: string;
+            image_url?: string | null;
             lot_code: string;
+            source_type: string;
+            /** Format: uuid */
+            source_ref_id?: string | null;
+            source_ref_code?: string | null;
+            supplier_name?: string | null;
+            /** Format: date-time */
+            produced_at?: string | null;
             /** Format: date */
-            expiry_date?: string;
+            expiry_date?: string | null;
+            qty_initial: components["schemas"]["DecimalString"];
             qty_remaining: components["schemas"]["DecimalString"];
+            initial_total_value: components["schemas"]["DecimalString"];
             remaining_value: components["schemas"]["DecimalString"];
             actual_unit_cost: components["schemas"]["DecimalString"];
             has_negative_conflict: boolean;
+        };
+        LotMovementItemDto: {
+            /** Format: uuid */
+            id: string;
+            movement_type: string;
+            qty_delta: components["schemas"]["DecimalString"];
+            value_delta: components["schemas"]["DecimalString"];
+            ref_table: string;
+            /** Format: uuid */
+            ref_id?: string | null;
+            actor_name?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        LotWriteOffHistoryDto: {
+            /** Format: uuid */
+            id: string;
+            waste_reason_name: string;
+            qty_written_off: components["schemas"]["DecimalString"];
+            value_written_off: components["schemas"]["DecimalString"];
+            source_context: string;
+            notes?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        InventoryLotDetailDto: {
+            /** Format: uuid */
+            id: string;
+            lot_code: string;
+            /** Format: uuid */
+            inventory_item_id: string;
+            item_sku: string;
+            item_name: string;
+            item_type: string;
+            base_unit_code: string;
+            base_unit_name: string;
+            image_url?: string | null;
+            /** Format: uuid */
+            outlet_id: string;
+            outlet_name: string;
+            warehouse_name: string;
+            storage_location_name: string;
+            temperature_zone?: string | null;
+            source_type: string;
+            /** Format: uuid */
+            source_ref_id?: string | null;
+            source_ref_code?: string | null;
+            supplier_name?: string | null;
+            /** Format: date-time */
+            produced_at?: string | null;
+            /** Format: date */
+            expiry_date?: string | null;
+            qty_initial: components["schemas"]["DecimalString"];
+            qty_remaining: components["schemas"]["DecimalString"];
+            initial_total_value: components["schemas"]["DecimalString"];
+            remaining_value: components["schemas"]["DecimalString"];
+            actual_unit_cost: components["schemas"]["DecimalString"];
+            has_negative_conflict: boolean;
+            /** Format: date-time */
+            created_at: string;
+            movements: components["schemas"]["LotMovementItemDto"][];
+            write_offs: components["schemas"]["LotWriteOffHistoryDto"][];
+        };
+        InventoryLotDetailEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["InventoryLotDetailDto"];
         };
         InventoryLotListEnvelope: {
             /** @constant */
@@ -3072,12 +3299,23 @@ export interface components {
             /** Format: uuid */
             inventory_lot_id: string;
             lot_code: string;
+            sku_code: string;
             item_name: string;
+            item_type: string;
+            base_unit_code: string;
+            base_unit_name: string;
+            image_url?: string | null;
+            storage_location_name: string;
+            /** Format: date */
+            expiry_date?: string | null;
             system_qty: components["schemas"]["DecimalString"];
             counted_qty: components["schemas"]["DecimalString"];
             variance_qty: components["schemas"]["DecimalString"];
+            actual_unit_cost: components["schemas"]["DecimalString"];
+            value_delta: components["schemas"]["DecimalString"];
             /** Format: uuid */
             waste_reason_id?: string | null;
+            waste_reason_name?: string | null;
         };
         StockOpnameDto: {
             /** Format: uuid */
@@ -3085,14 +3323,18 @@ export interface components {
             opname_code: string;
             /** Format: uuid */
             outlet_id: string;
+            outlet_name: string;
             /** Format: uuid */
             warehouse_id: string;
+            warehouse_name: string;
             /** @enum {string} */
             status: "DRAFT" | "COUNTING" | "POSTED" | "CANCELLED";
             /** Format: date-time */
             posted_at?: string | null;
             /** Format: date-time */
             created_at: string;
+            total_variance_value: components["schemas"]["DecimalString"];
+            shortage_line_count: number;
             lines: components["schemas"]["StockOpnameLineDto"][];
         };
         StockOpnameEnvelope: {
@@ -3163,12 +3405,21 @@ export interface components {
             source_lot_id: string;
             /** Format: uuid */
             dest_lot_id?: string | null;
+            dest_lot_code?: string | null;
+            dest_location_name?: string | null;
             lot_code: string;
+            sku_code: string;
             item_name: string;
+            item_type: string;
+            base_unit_code: string;
+            base_unit_name: string;
+            image_url?: string | null;
             /** Format: date */
             expiry_date?: string | null;
             qty_sent: components["schemas"]["DecimalString"];
             qty_received?: components["schemas"]["DecimalString"];
+            actual_unit_cost: components["schemas"]["DecimalString"];
+            line_value: components["schemas"]["DecimalString"];
         };
         StockTransferDto: {
             /** Format: uuid */
@@ -3176,8 +3427,10 @@ export interface components {
             transfer_code: string;
             /** Format: uuid */
             from_outlet_id: string;
+            from_outlet_name: string;
             /** Format: uuid */
             to_outlet_id: string;
+            to_outlet_name: string;
             /** @enum {string} */
             status: "DRAFT" | "IN_TRANSIT" | "RECEIVED" | "CANCELLED";
             /** Format: date-time */
@@ -3186,6 +3439,7 @@ export interface components {
             received_at?: string | null;
             /** Format: date-time */
             created_at: string;
+            total_transfer_value: components["schemas"]["DecimalString"];
             items: components["schemas"]["StockTransferItemDto"][];
         };
         StockTransferEnvelope: {
@@ -6390,6 +6644,28 @@ export interface operations {
             };
         };
     };
+    getPurchaseDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchase_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderDetailEnvelope"];
+                };
+            };
+        };
+    };
     listSupplierPayments: {
         parameters: {
             query?: never;
@@ -6461,6 +6737,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryLotListEnvelope"];
+                };
+            };
+        };
+    };
+    getInventoryLotDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryLotDetailEnvelope"];
                 };
             };
         };

@@ -2,12 +2,16 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ActionButton,
   ConfirmDialog,
+  ContextualGuideBanner,
   ErrorState,
   formatIdr,
+  InfoTooltip,
+  ItemThumbnail,
+  RowActions,
   StatCard,
   StatusBadge,
   SurfaceCard,
@@ -20,7 +24,12 @@ import {
   type StockOpnameDto,
 } from "@/lib/f6a-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
-import { OPNAME_STATUS_META, type FeedbackState } from "./inventory-labels";
+import {
+  formatQty,
+  OPNAME_STATUS_META,
+  type FeedbackState,
+} from "./inventory-labels";
+import { OpnameDetailDrawer } from "./OpnameDetailDrawer";
 
 type OpnameRow = StockOpnameDto & Record<string, unknown>;
 
@@ -41,6 +50,7 @@ export function StockOpnamesTab() {
 
   const [dateFrom, setDateFrom] = useState(monthStartIso);
   const [dateTo, setDateTo] = useState(todayIso);
+  const [detailTarget, setDetailTarget] = useState<StockOpnameDto | null>(null);
   const [postTarget, setPostTarget] = useState<StockOpnameDto | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
 
@@ -77,13 +87,48 @@ export function StockOpnamesTab() {
     },
   });
 
+  const rows = (opnamesQuery.data?.data ?? []) as OpnameRow[];
+  const waste = wasteQuery.data?.data;
+
+  const filterChips = useMemo(() => {
+    const draftCnt = rows.filter((r) => r.status === "DRAFT").length;
+    const postedCnt = rows.filter((r) => r.status === "POSTED").length;
+    return [
+      { id: "__all__", label_id: "Semua", label_en: "All", count: rows.length, predicate: () => true },
+      ...(draftCnt > 0
+        ? [{ id: "DRAFT", label_id: "Draf", label_en: "Draft", count: draftCnt, predicate: (r: OpnameRow) => r.status === "DRAFT" }]
+        : []),
+      ...(postedCnt > 0
+        ? [{ id: "POSTED", label_id: "Diposting", label_en: "Posted", count: postedCnt, predicate: (r: OpnameRow) => r.status === "POSTED" }]
+        : []),
+    ];
+  }, [rows]);
+
   const columns: CraftTableProps<OpnameRow>["columns"] = [
     {
       key: "opname_code",
-      label_id: "Kode Opname",
-      label_en: "Code",
+      label_id: "Sesi & Lokasi",
+      label_en: "Session",
       sortable: true,
-      render: (v) => <span className="font-mono text-xs font-bold text-[var(--primary)]">{String(v)}</span>,
+      render: (_v, row) => {
+        const first = row.lines[0];
+        return (
+          <div className="flex items-center gap-3">
+            <ItemThumbnail
+              src={first?.image_url}
+              alt={first?.item_name ?? row.opname_code}
+              itemType={first?.item_type}
+              size="md"
+            />
+            <div className="min-w-0">
+              <p className="font-mono text-xs font-bold text-[var(--primary)]">{row.opname_code}</p>
+              <p className="truncate text-[11px] text-[var(--text-muted)]">
+                {row.warehouse_name} · {row.outlet_name}
+              </p>
+            </div>
+          </div>
+        );
+      },
     },
     {
       key: "status",
@@ -99,32 +144,79 @@ export function StockOpnamesTab() {
     },
     {
       key: "lines",
-      label_id: "Rincian Lot & Selisih",
-      label_en: "Lines",
-      render: (_v: unknown, row: OpnameRow) => (
-        <div className="space-y-0.5 text-xs">
-          {row.lines.map((ln) => (
-            <div key={ln.id} className="font-mono tabular-nums">
-              {ln.lot_code} ({ln.item_name}): sis {ln.system_qty} → fisik {ln.counted_qty} (Δ {ln.variance_qty})
-            </div>
-          ))}
-        </div>
-      ),
+      label_id: "Ringkasan Hitung Fisik",
+      label_en: "Count Summary",
+      render: (_v: unknown, row: OpnameRow) => {
+        const first = row.lines[0];
+        const extra = Math.max(0, row.lines.length - 1);
+        if (!first) return <span className="text-xs text-[var(--text-muted)]">-</span>;
+        return (
+          <div className="space-y-0.5 text-xs">
+            <p className="font-medium text-[var(--text)]">
+              {first.item_name}{" "}
+              {extra > 0 ? (
+                <span className="rounded-full bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
+                  +{extra} lot lain
+                </span>
+              ) : null}
+            </p>
+            <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+              Sistem {formatQty(first.system_qty, first.base_unit_code)} → Fisik{" "}
+              {formatQty(first.counted_qty, first.base_unit_code)} (Δ{" "}
+              {formatQty(first.variance_qty, first.base_unit_code)})
+            </p>
+          </div>
+        );
+      },
+    },
+    {
+      key: "total_variance_value",
+      label_id: "Dampak Nilai",
+      label_en: "Value Impact",
+      align: "right",
+      sortable: true,
+      render: (_v, row) => {
+        const val = Number(row.total_variance_value);
+        return (
+          <div className="flex items-center justify-end gap-1">
+            <span
+              className={`font-mono text-xs font-bold tabular-nums ${
+                val < 0 ? "text-[var(--danger-fg)]" : val > 0 ? "text-[var(--success-fg)]" : "text-[var(--text-muted)]"
+              }`}
+            >
+              {formatIdr(row.total_variance_value)}
+            </span>
+            <InfoTooltip
+              align="right"
+              title="Dampak Nilai Opname"
+              content="Total selisih (Kuantitas Fisik − Sistem) dikalikan biaya aktual per satuan lot. Selisih minus otomatis masuk analitik waste."
+            />
+          </div>
+        );
+      },
     },
   ];
 
-  const rows = (opnamesQuery.data?.data ?? []) as OpnameRow[];
-  const waste = wasteQuery.data?.data;
-
   return (
     <div className="space-y-5">
+      <ContextualGuideBanner
+        storageKey="opnames-waste"
+        title="Apa itu Stock Opname & Analitik Waste?"
+        summary="Stock Opname adalah pemeriksaan fisik stok di gudang/chiller untuk mencocokkan angka sistem dengan kondisi asli di lapangan. Jika ada bahan kurang, rusak, atau basi, nilainya tercatat rapi ke Analitik Waste."
+        items={[
+          { term: "Draf vs Diposting", description: "Draf belum mengubah stok sistem. Setelah diverifikasi Owner/Admin, klik Posting agar saldo lot otomatis diperbarui." },
+          { term: "Write-Off & Susut Opname", description: "Total kerugian dari bahan kedaluwarsa, dibuang (Write-Off), atau selisih kurang saat opname fisik." },
+          { term: "Batch Produksi Gagal", description: "Total nilai bahan dari batch produksi yang menghasilkan 0 produk layak jual (misal gosong)." },
+        ]}
+      />
+
       {canPost ? (
         <SurfaceCard className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-bold text-[var(--text)]">Analitik Waste &amp; Spoilage</h2>
               <p className="text-xs text-[var(--text-muted)]">
-                Agregasi tunggal dari write-off lot, susut opname, dan batch produksi gagal.
+                Agregasi tunggal bebas hitung ganda dari write-off lot, susut opname, dan batch produksi gagal.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -181,9 +273,15 @@ export function StockOpnamesTab() {
                   {waste.by_reason.map((br, i) => (
                     <span
                       key={`${br.reason_name}-${i}`}
-                      className="rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/50 px-3 py-1 font-mono tabular-nums"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/50 px-3 py-1 font-mono tabular-nums"
                     >
-                      {br.reason_name}: {formatIdr(br.total_value)} ({br.incident_count}×)
+                      <span>
+                        {br.reason_name}: {formatIdr(br.total_value)} ({br.incident_count}×)
+                      </span>
+                      <InfoTooltip
+                        title={br.reason_name}
+                        content={`Terdapat ${br.incident_count} kejadian dengan total kerugian ${formatIdr(br.total_value)} pada periode ${dateFrom} s.d. ${dateTo}.`}
+                      />
                     </span>
                   ))}
                 </div>
@@ -197,7 +295,7 @@ export function StockOpnamesTab() {
         <div>
           <h2 className="text-base font-bold text-[var(--text)]">Daftar Sesi Stock Opname</h2>
           <p className="text-xs text-[var(--text-muted)]">
-            Hitung fisik berkala dan posting penyesuaian saldo lot secara atomik.
+            Klik baris atau ikon mata untuk melihat detail lot yang dihitung beserta alasan waste.
           </p>
         </div>
         <Link
@@ -231,27 +329,44 @@ export function StockOpnamesTab() {
         data={rows}
         columns={columns}
         isLoading={opnamesQuery.isLoading}
-        searchPlaceholder="Cari kode opname..."
+        searchPlaceholder="Cari kode opname, gudang, atau nama bahan..."
         emptyMessage="Belum ada sesi stock opname. Klik + Sesi Opname Baru untuk mulai."
         enableExport
         exportFilename="craftelist-stock-opnames"
         enableColumnToggle
+        enableRowDuplicate={false}
+        enableAuditDrawer={false}
+        filterChips={filterChips}
+        onRowClick={(row) => setDetailTarget(row)}
         onRefresh={() => {
           void opnamesQuery.refetch();
           if (canPost) void wasteQuery.refetch();
         }}
-        actions={(row) =>
-          canPost && row.status === "DRAFT" ? (
-            <ActionButton
-              type="button"
-              disabled={postMut.isPending}
-              onClick={() => setPostTarget(row)}
-              className="h-8 rounded-lg px-2.5 text-[11px]"
-            >
-              Posting
-            </ActionButton>
-          ) : null
-        }
+        actions={(row) => (
+          <RowActions
+            onView={() => setDetailTarget(row)}
+            viewLabel="Lihat detail sesi opname"
+            primaryAction={
+              canPost && row.status === "DRAFT" ? (
+                <ActionButton
+                  type="button"
+                  disabled={postMut.isPending}
+                  onClick={() => setPostTarget(row)}
+                  className="h-8 rounded-lg px-2.5 text-[11px]"
+                >
+                  Posting
+                </ActionButton>
+              ) : null
+            }
+          />
+        )}
+      />
+
+      <OpnameDetailDrawer
+        opname={detailTarget}
+        canPost={canPost}
+        onClose={() => setDetailTarget(null)}
+        onRequestPost={(row) => setPostTarget(row)}
       />
 
       <ConfirmDialog

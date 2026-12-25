@@ -1,15 +1,16 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import {
   ActionButton,
   ConfirmDialog,
+  ContextualGuideBanner,
   CraftSelect,
-  EmptyState,
   ErrorState,
   formatIdr,
-  SkeletonBlock,
+  ItemThumbnail,
+  RowActions,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
@@ -17,28 +18,29 @@ import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import {
   fetchInventoryRefs,
   listSupplierPayables,
-  listSupplierPayments,
   recordSupplierPayment,
   type SupplierPayableDto,
 } from "@/lib/f6a-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import {
-  formatHumanDateTime,
+  getDueCountdown,
   PAY_STATUS_META,
   type FeedbackState,
 } from "./inventory-labels";
+import { PurchaseDetailDrawer } from "./PurchaseDetailDrawer";
 
 type PayableRow = SupplierPayableDto & Record<string, unknown>;
 
 export function SupplierPayablesTab() {
   const qc = useQueryClient();
+  const accessToken = useTenantContextStore((s) => s.accessToken);
   const activeTenantId = useTenantContextStore((s) => s.activeTenantId);
   const activeRole = useTenantContextStore((s) => s.activeRole);
   const canManage = activeRole === "OWNER" || activeRole === "ADMIN_OUTLET";
 
   const [includeSettled, setIncludeSettled] = useState(false);
+  const [detailPoId, setDetailPoId] = useState<string | null>(null);
   const [selectedPo, setSelectedPo] = useState<SupplierPayableDto | null>(null);
-  const [historyPo, setHistoryPo] = useState<SupplierPayableDto | null>(null);
   const [paymentMethodId, setPaymentMethodId] = useState("");
   const [amount, setAmount] = useState("");
   const [notes, setNotes] = useState("");
@@ -57,12 +59,6 @@ export function SupplierPayablesTab() {
     enabled: Boolean(activeTenantId && canManage),
   });
 
-  const historyQuery = useQuery({
-    queryKey: ["inventory", "payable-history", activeTenantId, historyPo?.purchase_order_id],
-    queryFn: () => listSupplierPayments(historyPo!.purchase_order_id),
-    enabled: Boolean(activeTenantId && canManage && historyPo),
-  });
-
   const payMut = useMutation({
     mutationFn: () =>
       recordSupplierPayment(selectedPo!.purchase_order_id, {
@@ -78,6 +74,8 @@ export function SupplierPayablesTab() {
       setNotes("");
       setFeedback({ kind: "success", text: "Pembayaran hutang supplier berhasil dicatat ke buku kas." });
       void qc.invalidateQueries({ queryKey: ["inventory"] });
+      void qc.invalidateQueries({ queryKey: ["tenant", "purchases"] });
+      void qc.invalidateQueries({ queryKey: ["tenant", "purchase-detail"] });
       void qc.invalidateQueries({ queryKey: ["finance"] });
     },
     onError: (err) => {
@@ -88,6 +86,30 @@ export function SupplierPayablesTab() {
       });
     },
   });
+
+  const rows = (payablesQuery.data?.data ?? []) as PayableRow[];
+
+  const filterChips = useMemo(() => {
+    const partialCnt = rows.filter((p) => p.payment_status === "PARTIAL").length;
+    const tempoCnt = rows.filter((p) => p.payment_status === "TEMPO").length;
+    const lunasCnt = rows.filter((p) => p.payment_status === "LUNAS").length;
+    const overdueCnt = rows.filter((p) => p.is_overdue).length;
+    return [
+      { id: "__all__", label_id: "Semua", label_en: "All", count: rows.length, predicate: () => true },
+      ...(overdueCnt > 0
+        ? [{ id: "OVERDUE", label_id: "Lewat Tempo", label_en: "Overdue", count: overdueCnt, predicate: (r: PayableRow) => Boolean(r.is_overdue) }]
+        : []),
+      ...(tempoCnt > 0
+        ? [{ id: "TEMPO", label_id: "Tempo", label_en: "Credit", count: tempoCnt, predicate: (r: PayableRow) => r.payment_status === "TEMPO" }]
+        : []),
+      ...(partialCnt > 0
+        ? [{ id: "PARTIAL", label_id: "Sebagian", label_en: "Partial", count: partialCnt, predicate: (r: PayableRow) => r.payment_status === "PARTIAL" }]
+        : []),
+      ...(lunasCnt > 0
+        ? [{ id: "LUNAS", label_id: "Lunas", label_en: "Paid", count: lunasCnt, predicate: (r: PayableRow) => r.payment_status === "LUNAS" }]
+        : []),
+    ];
+  }, [rows]);
 
   if (!canManage) {
     return (
@@ -108,28 +130,62 @@ export function SupplierPayablesTab() {
     setConfirmOpen(true);
   }
 
-  const pmMap = new Map((refsQuery.data?.paymentMethods ?? []).map((pm) => [pm.id, pm.name]));
-
   const columns: CraftTableProps<PayableRow>["columns"] = [
     {
       key: "po_number",
-      label_id: "No. Pembelian",
-      label_en: "PO No.",
+      label_id: "No. Pembelian & Produk",
+      label_en: "PO & Items",
       sortable: true,
-      render: (v) => <span className="font-mono text-xs font-bold text-[var(--primary)]">{String(v)}</span>,
+      render: (_v, row) => {
+        const first = row.items_preview?.[0];
+        const extra = Math.max(0, (row.item_count ?? 0) - 1);
+        return (
+          <div className="flex items-center gap-3">
+            <ItemThumbnail
+              src={first?.image_url}
+              alt={first?.item_name ?? row.po_number}
+              itemType={first?.item_type}
+              size="md"
+            />
+            <div className="min-w-0">
+              <p className="font-mono text-xs font-bold text-[var(--primary)]">{row.po_number}</p>
+              <p className="truncate text-[11px] text-[var(--text-muted)]">
+                {first ? `${first.item_name}${extra > 0 ? ` +${extra} item` : ""}` : `${row.item_count} item`}
+              </p>
+            </div>
+          </div>
+        );
+      },
     },
-    { key: "supplier_name", label_id: "Supplier", label_en: "Supplier", sortable: true },
+    {
+      key: "supplier_name",
+      label_id: "Supplier & Kontak",
+      label_en: "Supplier",
+      sortable: true,
+      render: (_v, row) => (
+        <div className="min-w-0">
+          <p className="truncate text-xs font-semibold text-[var(--text)]">{row.supplier_name}</p>
+          <p className="truncate text-[11px] text-[var(--text-muted)]">
+            {row.supplier_contact_name ? `${row.supplier_contact_name} · ` : ""}
+            {row.supplier_phone ?? row.supplier_code}
+          </p>
+        </div>
+      ),
+    },
     {
       key: "due_date",
       label_id: "Jatuh Tempo",
       label_en: "Due Date",
       sortable: true,
-      render: (_v: unknown, row: PayableRow) => (
-        <div className="flex items-center gap-1.5 font-mono text-xs tabular-nums">
-          <span>{row.due_date ?? "—"}</span>
-          {row.is_overdue ? <StatusBadge label="Lewat Tempo" tone="danger" /> : null}
-        </div>
-      ),
+      render: (_v: unknown, row: PayableRow) => {
+        const due = getDueCountdown(row.due_date, row.payment_status);
+        return (
+          <div className="flex flex-col items-start gap-1 font-mono text-xs tabular-nums">
+            <span>{row.due_date ?? "—"}</span>
+            {due ? <StatusBadge label={due.label} tone={due.tone} /> : null}
+          </div>
+        );
+      },
     },
     {
       key: "payment_status",
@@ -144,34 +200,40 @@ export function SupplierPayablesTab() {
       },
     },
     {
-      key: "total_amount",
-      label_id: "Total Tagihan",
-      label_en: "Total",
-      align: "right",
-      sortable: true,
-      render: (val: unknown) => <span className="font-mono text-xs tabular-nums">{formatIdr(String(val))}</span>,
-    },
-    {
       key: "balance_due",
-      label_id: "Sisa Hutang",
+      label_id: "Sisa Hutang / Total",
       label_en: "Balance Due",
       align: "right",
       sortable: true,
-      render: (val: unknown) => (
-        <span className="font-mono text-xs font-semibold tabular-nums">{formatIdr(String(val))}</span>
+      render: (_v, row) => (
+        <div className="text-right font-mono tabular-nums">
+          <p className="text-xs font-bold text-[var(--text)]">{formatIdr(row.balance_due)}</p>
+          <p className="text-[11px] text-[var(--text-muted)]">dari {formatIdr(row.total_amount)}</p>
+        </div>
       ),
     },
   ];
 
-  const rows = (payablesQuery.data?.data ?? []) as PayableRow[];
+  const auth = { token: accessToken ?? "", tenantId: activeTenantId ?? "" };
 
   return (
     <div className="space-y-4">
+      <ContextualGuideBanner
+        storageKey="payables"
+        title="Panduan Hutang Supplier"
+        summary="Menampilkan nota pembelian yang belum dibayar penuh (Tempo atau Sebagian). Klik baris atau ikon mata untuk melihat alamat/kontak lengkap supplier, daftar barang yang dibeli, dan riwayat cicilan pembayaran."
+        defaultOpen={false}
+        items={[
+          { term: "Cicilan & Pelunasan", description: "Setiap pembayaran dicatat otomatis ke buku kas bisnis tanpa menggandakan beban di Laba Rugi." },
+          { term: "Sisa Hutang", description: "Dihitung otomatis: Total Tagihan dikurangi seluruh pembayaran yang sudah masuk." },
+        ]}
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-[var(--text)]">Daftar Hutang Supplier</h2>
           <p className="text-xs text-[var(--text-muted)]">
-            Setiap pelunasan atau cicilan otomatis tersinkron ke buku kas bisnis.
+            Klik baris untuk melihat profil lokasi supplier, produk yang dibeli, dan riwayat pembayaran.
           </p>
         </div>
         <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text)]">
@@ -259,43 +321,6 @@ export function SupplierPayablesTab() {
         </SurfaceCard>
       ) : null}
 
-      {historyPo ? (
-        <SurfaceCard className="space-y-3 border-[var(--border)]">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-[var(--text)]">
-              Riwayat Pembayaran: {historyPo.po_number} ({historyPo.supplier_name})
-            </h3>
-            <ActionButton type="button" variant="secondary" onClick={() => setHistoryPo(null)} className="h-8 text-xs">
-              Tutup
-            </ActionButton>
-          </div>
-          {historyQuery.isLoading ? <SkeletonBlock className="h-16 w-full" /> : null}
-          {historyQuery.isError ? (
-            <ErrorState message={historyQuery.error.message} onRetry={() => void historyQuery.refetch()} />
-          ) : null}
-          {!historyQuery.isLoading && !historyQuery.isError && (historyQuery.data?.data.length ?? 0) === 0 ? (
-            <EmptyState
-              title="Belum ada pembayaran"
-              description="Belum ada transaksi cicilan atau pelunasan yang tercatat untuk pembelian ini."
-            />
-          ) : null}
-          {(historyQuery.data?.data ?? []).map((p) => (
-            <div
-              key={p.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 px-3 py-2 text-xs"
-            >
-              <div>
-                <p className="font-semibold text-[var(--text)]">
-                  {pmMap.get(p.payment_method_id) ?? "Metode Pembayaran"}
-                </p>
-                <p className="text-[var(--text-muted)]">{formatHumanDateTime(p.paid_at)}</p>
-              </div>
-              <span className="font-mono font-bold tabular-nums">{formatIdr(p.amount)}</span>
-            </div>
-          ))}
-        </SurfaceCard>
-      ) : null}
-
       {payablesQuery.isError ? (
         <ErrorState message={payablesQuery.error.message} onRetry={() => void payablesQuery.refetch()} />
       ) : null}
@@ -312,35 +337,47 @@ export function SupplierPayablesTab() {
         enableExport
         exportFilename="craftelist-supplier-payables"
         enableColumnToggle
+        enableRowDuplicate={false}
+        enableAuditDrawer={false}
+        filterChips={filterChips}
+        onRowClick={(row) => setDetailPoId(row.purchase_order_id)}
         onRefresh={() => void payablesQuery.refetch()}
         actions={(row) => (
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setHistoryPo(row);
-                setSelectedPo(null);
-              }}
-              className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--text)] transition hover:bg-[var(--surface-elevated)]"
-            >
-              Riwayat
-            </button>
-            {row.payment_status !== "LUNAS" ? (
-              <ActionButton
-                type="button"
-                onClick={() => {
-                  setSelectedPo(row);
-                  setHistoryPo(null);
-                  setAmount(row.balance_due);
-                  setFeedback(null);
-                }}
-                className="h-8 rounded-lg px-2.5 text-[11px]"
-              >
-                Bayar
-              </ActionButton>
-            ) : null}
-          </div>
+          <RowActions
+            onView={() => setDetailPoId(row.purchase_order_id)}
+            viewLabel="Lihat detail supplier & pembelian"
+            primaryAction={
+              row.payment_status !== "LUNAS" ? (
+                <ActionButton
+                  type="button"
+                  onClick={() => {
+                    setSelectedPo(row);
+                    setAmount(row.balance_due);
+                    setFeedback(null);
+                  }}
+                  className="h-8 rounded-lg px-2.5 text-[11px]"
+                >
+                  Bayar
+                </ActionButton>
+              ) : null
+            }
+          />
         )}
+      />
+
+      <PurchaseDetailDrawer
+        auth={auth}
+        purchaseId={detailPoId}
+        onClose={() => setDetailPoId(null)}
+        onPayNow={(poId, balanceDue) => {
+          const match = rows.find((r) => r.purchase_order_id === poId);
+          setDetailPoId(null);
+          if (match) {
+            setSelectedPo(match);
+            setAmount(balanceDue);
+            setFeedback(null);
+          }
+        }}
       />
 
       <ConfirmDialog

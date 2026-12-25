@@ -2,12 +2,17 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ActionButton,
   ConfirmDialog,
+  ContextualGuideBanner,
   CraftSelect,
   ErrorState,
+  formatIdr,
+  InfoTooltip,
+  ItemThumbnail,
+  RowActions,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
@@ -20,7 +25,12 @@ import {
   type StockTransferDto,
 } from "@/lib/f6a-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
-import { TRANSFER_STATUS_META, type FeedbackState } from "./inventory-labels";
+import {
+  formatQty,
+  TRANSFER_STATUS_META,
+  type FeedbackState,
+} from "./inventory-labels";
+import { TransferDetailDrawer } from "./TransferDetailDrawer";
 
 type TransferRow = StockTransferDto & Record<string, unknown>;
 
@@ -30,6 +40,7 @@ export function StockTransfersTab() {
   const activeRole = useTenantContextStore((s) => s.activeRole);
   const canCreate = activeRole === "OWNER" || activeRole === "ADMIN_OUTLET";
 
+  const [detailTarget, setDetailTarget] = useState<StockTransferDto | null>(null);
   const [shipTarget, setShipTarget] = useState<StockTransferDto | null>(null);
   const [receiveTarget, setReceiveTarget] = useState<StockTransferDto | null>(null);
   const [destLocId, setDestLocId] = useState("");
@@ -101,7 +112,7 @@ export function StockTransfersTab() {
   });
 
   const refs = refsQuery.data;
-  const outletMap = new Map((refs?.outlets ?? []).map((o) => [o.id, o.name]));
+  const rows = (transfersQuery.data?.data ?? []) as TransferRow[];
   const destWarehouseIds = new Set(
     (refs?.warehouses ?? [])
       .filter((w) => !receiveTarget || w.outlet_id === receiveTarget.to_outlet_id)
@@ -110,6 +121,24 @@ export function StockTransfersTab() {
   const destLocations = (refs?.locations ?? []).filter(
     (loc) => !loc.warehouse_id || destWarehouseIds.has(loc.warehouse_id),
   );
+
+  const filterChips = useMemo(() => {
+    const draftCnt = rows.filter((r) => r.status === "DRAFT").length;
+    const transitCnt = rows.filter((r) => r.status === "IN_TRANSIT").length;
+    const recCnt = rows.filter((r) => r.status === "RECEIVED").length;
+    return [
+      { id: "__all__", label_id: "Semua", label_en: "All", count: rows.length, predicate: () => true },
+      ...(draftCnt > 0
+        ? [{ id: "DRAFT", label_id: "Draf", label_en: "Draft", count: draftCnt, predicate: (r: TransferRow) => r.status === "DRAFT" }]
+        : []),
+      ...(transitCnt > 0
+        ? [{ id: "IN_TRANSIT", label_id: "Dalam Pengiriman", label_en: "In Transit", count: transitCnt, predicate: (r: TransferRow) => r.status === "IN_TRANSIT" }]
+        : []),
+      ...(recCnt > 0
+        ? [{ id: "RECEIVED", label_id: "Diterima", label_en: "Received", count: recCnt, predicate: (r: TransferRow) => r.status === "RECEIVED" }]
+        : []),
+    ];
+  }, [rows]);
 
   function openReceive(row: StockTransferDto) {
     const qtys: Record<string, string> = {};
@@ -145,19 +174,37 @@ export function StockTransfersTab() {
   const columns: CraftTableProps<TransferRow>["columns"] = [
     {
       key: "transfer_code",
-      label_id: "Kode Transfer",
-      label_en: "Code",
+      label_id: "Kode & Item Transfer",
+      label_en: "Transfer & Item",
       sortable: true,
-      render: (v) => <span className="font-mono text-xs font-bold text-[var(--primary)]">{String(v)}</span>,
+      render: (_v, row) => {
+        const first = row.items[0];
+        const extra = Math.max(0, row.items.length - 1);
+        return (
+          <div className="flex items-center gap-3">
+            <ItemThumbnail
+              src={first?.image_url}
+              alt={first?.item_name ?? row.transfer_code}
+              itemType={first?.item_type}
+              size="md"
+            />
+            <div className="min-w-0">
+              <p className="font-mono text-xs font-bold text-[var(--primary)]">{row.transfer_code}</p>
+              <p className="truncate text-xs font-medium text-[var(--text)]">
+                {first ? `${first.item_name}${extra > 0 ? ` +${extra} lot` : ""}` : "-"}
+              </p>
+            </div>
+          </div>
+        );
+      },
     },
     {
-      key: "from_outlet_id",
+      key: "from_outlet_name",
       label_id: "Rute Outlet",
       label_en: "Route",
       render: (_v: unknown, row: TransferRow) => (
         <span className="text-xs font-medium">
-          {outletMap.get(row.from_outlet_id) ?? row.from_outlet_id.slice(0, 8)} →{" "}
-          {outletMap.get(row.to_outlet_id) ?? row.to_outlet_id.slice(0, 8)}
+          {row.from_outlet_name} → {row.to_outlet_name}
         </span>
       ),
     },
@@ -175,31 +222,63 @@ export function StockTransfersTab() {
     },
     {
       key: "items",
-      label_id: "Lot FEFO",
-      label_en: "Items",
-      render: (_v: unknown, row: TransferRow) => (
-        <div className="space-y-0.5 font-mono text-xs tabular-nums">
-          {row.items.map((it) => (
-            <div key={it.id}>
-              {it.lot_code} ({it.item_name}): kirim {it.qty_sent}
-              {it.qty_received ? ` / terima ${it.qty_received}` : ""}
-              {it.expiry_date ? ` [exp ${it.expiry_date}]` : ""}
-            </div>
-          ))}
+      label_id: "Qty Kirim / Terima",
+      label_en: "Sent / Received",
+      render: (_v: unknown, row: TransferRow) => {
+        const first = row.items[0];
+        if (!first) return <span className="text-xs text-[var(--text-muted)]">-</span>;
+        return (
+          <div className="space-y-0.5 font-mono text-xs tabular-nums">
+            <p>
+              Kirim {formatQty(first.qty_sent, first.base_unit_code)}
+              {first.qty_received ? ` / Terima ${formatQty(first.qty_received, first.base_unit_code)}` : ""}
+            </p>
+            {first.expiry_date ? (
+              <p className="text-[10px] text-[var(--text-muted)]">Exp diwariskan: {first.expiry_date}</p>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    {
+      key: "total_transfer_value",
+      label_id: "Nilai Transfer",
+      label_en: "Value",
+      align: "right",
+      sortable: true,
+      render: (_v, row) => (
+        <div className="flex items-center justify-end gap-1">
+          <span className="font-mono text-xs font-bold tabular-nums">
+            {formatIdr(row.total_transfer_value)}
+          </span>
+          <InfoTooltip
+            align="right"
+            title="Nilai Barang Transfer"
+            content="Dihitung dari qty dikirim × biaya satuan asli lot asal. Harga satuan dan tanggal kedaluwarsa diwariskan utuh ke cabang tujuan."
+          />
         </div>
       ),
     },
   ];
 
-  const rows = (transfersQuery.data?.data ?? []) as TransferRow[];
-
   return (
     <div className="space-y-4">
+      <ContextualGuideBanner
+        storageKey="transfers-fefo"
+        title="Panduan Transfer Lot Antar-Outlet"
+        summary="Memindahkan stok bahan/produk antar cabang tanpa mengubah biaya beli asli maupun tanggal kedaluwarsanya (aturan FEFO tetap terjaga). Lot yang sudah kedaluwarsa otomatis diblokir agar tidak berpindah cabang."
+        defaultOpen={false}
+        items={[
+          { term: "Alur 3 Tahap", description: "Draf (belum potong stok) → Dalam Pengiriman (potong stok asal) → Diterima (terbit lot baru di cabang tujuan)." },
+          { term: "Susut Perjalanan", description: "Jika jumlah yang diterima lebih sedikit dari yang dikirim, selisihnya wajib disertai alasan waste." },
+        ]}
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-[var(--text)]">Mutasi Lot Antar-Outlet</h2>
           <p className="text-xs text-[var(--text-muted)]">
-            Pewarisan penuh tanggal kedaluwarsa dan biaya satuan asli antar cabang.
+            Klik baris atau ikon mata untuk melihat timeline pengiriman, kode lot tujuan, dan nilai transfer.
           </p>
         </div>
         {canCreate ? (
@@ -231,8 +310,7 @@ export function StockTransfersTab() {
       {receiveTarget ? (
         <SurfaceCard className="space-y-4 border-[var(--primary)]/40">
           <div className="text-sm font-bold text-[var(--text)]">
-            Terima Transfer {receiveTarget.transfer_code} di{" "}
-            {outletMap.get(receiveTarget.to_outlet_id) ?? "Outlet Tujuan"}
+            Terima Transfer {receiveTarget.transfer_code} di {receiveTarget.to_outlet_name}
           </div>
           <CraftSelect
             id="trf-dest-loc"
@@ -255,12 +333,12 @@ export function StockTransfersTab() {
                   <div>
                     <p className="font-mono text-xs font-bold text-[var(--primary)]">{it.lot_code}</p>
                     <p className="text-xs text-[var(--text-muted)]">
-                      {it.item_name} · Dikirim: {it.qty_sent}
+                      {it.item_name} · Dikirim: {formatQty(it.qty_sent, it.base_unit_code)}
                     </p>
                   </div>
                   <div className="space-y-1">
                     <label htmlFor={`rec-${it.id}`} className="block text-xs font-semibold text-[var(--text)]">
-                      Qty Diterima
+                      Qty Diterima ({it.base_unit_code})
                     </label>
                     <input
                       id={`rec-${it.id}`}
@@ -311,39 +389,50 @@ export function StockTransfersTab() {
         data={rows}
         columns={columns}
         isLoading={transfersQuery.isLoading}
-        searchPlaceholder="Cari kode transfer..."
+        searchPlaceholder="Cari kode transfer, outlet, atau nama bahan..."
         emptyMessage="Belum ada mutasi transfer antar-outlet."
         enableExport
         exportFilename="craftelist-stock-transfers"
         enableColumnToggle
+        enableRowDuplicate={false}
+        enableAuditDrawer={false}
+        filterChips={filterChips}
+        onRowClick={(row) => setDetailTarget(row)}
         onRefresh={() => void transfersQuery.refetch()}
-        actions={(row) => {
-          if (row.status === "DRAFT") {
-            return (
-              <ActionButton
-                type="button"
-                disabled={shipMut.isPending}
-                onClick={() => setShipTarget(row)}
-                className="h-8 rounded-lg px-2.5 text-[11px]"
-              >
-                Kirim
-              </ActionButton>
-            );
-          }
-          if (row.status === "IN_TRANSIT") {
-            return (
-              <ActionButton
-                type="button"
-                variant="secondary"
-                onClick={() => openReceive(row)}
-                className="h-8 rounded-lg px-2.5 text-[11px]"
-              >
-                Terima
-              </ActionButton>
-            );
-          }
-          return null;
-        }}
+        actions={(row) => (
+          <RowActions
+            onView={() => setDetailTarget(row)}
+            viewLabel="Lihat detail transfer"
+            primaryAction={
+              row.status === "DRAFT" ? (
+                <ActionButton
+                  type="button"
+                  disabled={shipMut.isPending}
+                  onClick={() => setShipTarget(row)}
+                  className="h-8 rounded-lg px-2.5 text-[11px]"
+                >
+                  Kirim
+                </ActionButton>
+              ) : row.status === "IN_TRANSIT" ? (
+                <ActionButton
+                  type="button"
+                  variant="secondary"
+                  onClick={() => openReceive(row)}
+                  className="h-8 rounded-lg px-2.5 text-[11px]"
+                >
+                  Terima
+                </ActionButton>
+              ) : null
+            }
+          />
+        )}
+      />
+
+      <TransferDetailDrawer
+        transfer={detailTarget}
+        onClose={() => setDetailTarget(null)}
+        onRequestShip={(row) => setShipTarget(row)}
+        onRequestReceive={(row) => openReceive(row)}
       />
 
       <ConfirmDialog

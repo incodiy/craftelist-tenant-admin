@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  formatQty,
+  getDueCountdown,
   getExpiryState,
+  humanizeNotifEvent,
   sumDecimalStrings,
 } from "../src/features/inventory/inventory-labels";
+import { getInventoryLotDetail, getPurchaseDetail } from "../src/lib/f4-api";
 import {
   listStockOpnames,
   listStockTransfers,
@@ -98,5 +102,33 @@ describe("inventory-labels pure decimal and SP-02 expiry helpers", () => {
     expect(getExpiryState("2026-12-28", "2026-12-25").kind).toBe("soon");
     expect(getExpiryState("2027-01-15", "2026-12-25").kind).toBe("ok");
     expect(getExpiryState(null, "2026-12-25").kind).toBe("none");
+  });
+
+  it("formats quantities cleanly with units and humanizes notification events & due dates", () => {
+    expect(formatQty("1500.0000", "gr")).toBe("1.500 gr");
+    expect(formatQty("2495.5000", "ml")).toBe("2.495,5 ml");
+    expect(formatQty("5.0000", "pcs")).toBe("5 pcs");
+    expect(humanizeNotifEvent("EXPIRING_SOON_H3")).toBe("Kedaluwarsa ≤ 3 Hari");
+    expect(humanizeNotifEvent("DIGITAL_RECEIPT")).toBe("Struk Digital");
+    expect(getDueCountdown("2026-12-20", "PARTIAL", "2026-12-25")?.tone).toBe("danger");
+    expect(getDueCountdown("2026-12-28", "PARTIAL", "2026-12-25")?.label).toBe("H-3");
+    expect(getDueCountdown("2026-12-20", "LUNAS", "2026-12-25")).toBeNull();
+  });
+
+  it("fetches purchase and lot detail endpoints properly", async () => {
+    const fetchMock = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ success: true, message: "ok", data: {} }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const auth = { token: "tok", tenantId: "ten-1" };
+    await getPurchaseDetail(auth, "po-99");
+    await getInventoryLotDetail(auth, "lot-42");
+    expect(fetchMock.mock.calls[0][0]).toContain("/purchases/po-99");
+    expect(fetchMock.mock.calls[1][0]).toContain("/inventory/lots/lot-42/movements");
   });
 });

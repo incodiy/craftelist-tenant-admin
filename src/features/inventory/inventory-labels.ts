@@ -58,6 +58,66 @@ export const WRITEOFF_OPTIONS = [
   { value: "MANUAL", label: "Penyesuaian Manual" },
 ];
 
+export const WRITEOFF_CONTEXT_LABEL: Record<string, string> = {
+  SPOILAGE: "Basi / Rusak",
+  EXPIRED: "Kedaluwarsa",
+  DAMAGED_RETURN: "Retur Rusak",
+  MANUAL: "Penyesuaian Manual",
+};
+
+export const MOVEMENT_TYPE_LABEL: Record<string, { label: string; tone: StatusTone }> = {
+  PURCHASE_IN: { label: "Masuk Pembelian", tone: "success" },
+  PRODUCTION_IN: { label: "Masuk Hasil Produksi", tone: "success" },
+  PRODUCTION_OUT: { label: "Terpakai Produksi", tone: "info" },
+  SALE_CONSUME: { label: "Terjual / Terpakai Order", tone: "info" },
+  TRANSFER_OUT: { label: "Keluar Transfer Cabang", tone: "warning" },
+  TRANSFER_IN: { label: "Masuk Transfer Cabang", tone: "success" },
+  OPNAME_ADJ: { label: "Penyesuaian Opname", tone: "warning" },
+  WRITE_OFF: { label: "Write-Off / Dihapus", tone: "danger" },
+  VOID_RESTORE: { label: "Pengembalian Void", tone: "info" },
+};
+
+export const NOTIF_EVENT_LABEL: Record<string, string> = {
+  LOW_STOCK: "Stok Menipis",
+  EXPIRING_SOON: "Segera Kedaluwarsa",
+  EXPIRING_SOON_H3: "Kedaluwarsa ≤ 3 Hari",
+  EXPIRING_SOON_H7: "Kedaluwarsa ≤ 7 Hari",
+  EXPIRED_PENDING_WRITEOFF: "Lot Kedaluwarsa (Write-Off)",
+  PO_MATERIAL_SHORTAGE: "Kekurangan Bahan PO",
+  OFFLINE_STOCK_CONFLICT: "Konflik Stok Offline",
+  MARGIN_EROSION: "Margin Erosi",
+  PO_READY: "Pesanan PO Siap Diambil",
+  PO_CONFIRMED: "Pesanan PO Dikonfirmasi",
+  PO_IN_PRODUCTION: "Pesanan PO Diproduksi",
+  PO_BALANCE_REMINDER: "Pengingat Sisa Bayar PO",
+  DIGITAL_RECEIPT: "Struk Digital",
+};
+
+export const ITEM_TYPE_LABEL: Record<string, string> = {
+  RAW_MATERIAL: "Bahan Baku",
+  PACKAGING: "Kemasan",
+  SUB_RECIPE: "Sub-Resep",
+  FINISHED_GOOD: "Barang Jadi",
+};
+
+export const TEMP_ZONE_LABEL: Record<string, string> = {
+  AMBIENT: "Suhu Ruang",
+  CHILLER: "Chiller (Dingin)",
+  FREEZER: "Freezer (Beku)",
+  DISPLAY: "Etalase",
+};
+
+export function humanizeNotifEvent(raw: string | null | undefined): string {
+  if (!raw) return "-";
+  const key = raw.trim().toUpperCase();
+  if (NOTIF_EVENT_LABEL[key]) return NOTIF_EVENT_LABEL[key];
+  return key
+    .toLowerCase()
+    .split("_")
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
+    .join(" ");
+}
+
 export function formatHumanDateTime(iso: string | null | undefined): string {
   if (!iso) return "-";
   const d = new Date(iso);
@@ -69,6 +129,26 @@ export function formatHumanDateTime(iso: string | null | undefined): string {
     hour: "2-digit",
     minute: "2-digit",
   }).format(d);
+}
+
+/** Formats decimal quantities cleanly in Indonesian locale, stripping ugly `.0000` trailing zeros. */
+export function formatCleanNumber(raw: string | number | null | undefined, maxDecimals = 4): string {
+  if (raw === null || raw === undefined || raw === "") return "0";
+  const str = String(raw).trim();
+  const num = Number(str);
+  if (Number.isNaN(num)) return str;
+  return new Intl.NumberFormat("id-ID", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: maxDecimals,
+  }).format(num);
+}
+
+export function formatQty(
+  raw: string | number | null | undefined,
+  unitCode?: string | null,
+): string {
+  const formatted = formatCleanNumber(raw, 4);
+  return unitCode ? `${formatted} ${unitCode}` : formatted;
 }
 
 /** Exact decimal-string summation scaled to 4 fractional digits (avoids JS float drift). */
@@ -103,7 +183,23 @@ export function getExpiryState(
     return { kind: "ok", label: expiryDate };
   }
   const diffDays = Math.round((expMs - todayMs) / 86_400_000);
-  if (diffDays < 0) return { kind: "expired", label: "Kedaluwarsa" };
+  if (diffDays < 0) return { kind: "expired", label: `Lewat ${Math.abs(diffDays)} hari` };
   if (diffDays <= 7) return { kind: "soon", label: diffDays === 0 ? "Hari Ini" : `≤ ${diffDays} Hari` };
   return { kind: "ok", label: expiryDate };
+}
+
+export function getDueCountdown(
+  dueDate: string | null | undefined,
+  paymentStatus?: string,
+  todayIso = new Date().toISOString().slice(0, 10),
+): { label: string; tone: StatusTone } | null {
+  if (!dueDate || paymentStatus === "LUNAS") return null;
+  const dueMs = Date.parse(`${dueDate}T00:00:00Z`);
+  const todayMs = Date.parse(`${todayIso}T00:00:00Z`);
+  if (Number.isNaN(dueMs) || Number.isNaN(todayMs)) return null;
+  const diffDays = Math.round((dueMs - todayMs) / 86_400_000);
+  if (diffDays < 0) return { label: `Lewat ${Math.abs(diffDays)} hari`, tone: "danger" };
+  if (diffDays === 0) return { label: "Jatuh tempo hari ini", tone: "danger" };
+  if (diffDays <= 7) return { label: `H-${diffDays}`, tone: "warning" };
+  return { label: `${diffDays} hari lagi`, tone: "info" };
 }

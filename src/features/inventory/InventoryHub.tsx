@@ -98,7 +98,7 @@ export function InventoryHub() {
           </button>
         ))}
       </div>
-      {tab === "purchases" ? <PurchasesTab auth={auth} /> : null}
+      {tab === "purchases" ? <PurchasesTab auth={auth} onNavigateTab={selectTab} /> : null}
       {tab === "payables" ? <SupplierPayablesTab /> : null}
       {tab === "lots" ? <InventoryLotsTab auth={auth} /> : null}
       {tab === "opnames" ? <StockOpnamesTab /> : null}
