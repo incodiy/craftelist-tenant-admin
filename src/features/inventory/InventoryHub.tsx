@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { SurfaceCard } from "@craftelist/ui/primitives";
 import { useTenantContextStore } from "@/stores/tenant-context";
@@ -34,7 +34,6 @@ function isTabId(val: string | null): val is InventoryTabId {
 }
 
 export function InventoryHub() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { accessToken, activeTenantId, hydrate } = useTenantContextStore();
   const initial = searchParams.get("tab");
@@ -44,16 +43,24 @@ export function InventoryHub() {
     hydrate();
   }, [hydrate]);
 
+  // Keep browser Back/Forward synced without triggering Next.js RSC snap-back flicker
   useEffect(() => {
-    const param = searchParams.get("tab");
-    if (isTabId(param) && param !== tab) {
-      setTab(param);
-    }
-  }, [searchParams, tab]);
+    const onPopState = () => {
+      const param = new URLSearchParams(window.location.search).get("tab");
+      setTab(isTabId(param) ? param : "purchases");
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   function selectTab(next: InventoryTabId) {
+    if (next === tab) return;
     setTab(next);
-    router.replace(`/inventory?tab=${next}`, { scroll: false });
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+    }
   }
 
   if (!accessToken || !activeTenantId) {
@@ -82,28 +89,35 @@ export function InventoryHub() {
           Kelola pembelian bahan aktual, hutang jatuh tempo supplier, lot FEFO, stock opname &amp; analitik waste, transfer antar-outlet, dan peringatan persediaan.
         </p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => selectTab(t.id)}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-              tab === t.id
-                ? "bg-[var(--primary)] text-[var(--primary-fg)]"
-                : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-elevated)]"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Modul Persediaan">
+        {TABS.map((t) => {
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => selectTab(t.id)}
+              className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-150 ${
+                active
+                  ? "bg-[var(--primary)] text-[var(--primary-fg)] shadow-sm"
+                  : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--primary)]/40 hover:bg-[var(--surface-elevated)]"
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
       </div>
-      {tab === "purchases" ? <PurchasesTab auth={auth} onNavigateTab={selectTab} /> : null}
-      {tab === "payables" ? <SupplierPayablesTab /> : null}
-      {tab === "lots" ? <InventoryLotsTab auth={auth} /> : null}
-      {tab === "opnames" ? <StockOpnamesTab /> : null}
-      {tab === "transfers" ? <StockTransfersTab /> : null}
-      {tab === "alerts" ? <AlertsTab auth={auth} onNavigateTab={selectTab} /> : null}
+      <div key={tab} className="craft-tab-panel" role="tabpanel">
+        {tab === "purchases" ? <PurchasesTab auth={auth} onNavigateTab={selectTab} /> : null}
+        {tab === "payables" ? <SupplierPayablesTab /> : null}
+        {tab === "lots" ? <InventoryLotsTab auth={auth} /> : null}
+        {tab === "opnames" ? <StockOpnamesTab /> : null}
+        {tab === "transfers" ? <StockTransfersTab /> : null}
+        {tab === "alerts" ? <AlertsTab auth={auth} onNavigateTab={selectTab} /> : null}
+      </div>
     </div>
   );
 }

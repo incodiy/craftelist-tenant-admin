@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { EmptyState, SurfaceCard } from "@craftelist/ui/primitives";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { InventoryItemsTab } from "./InventoryItemsTab";
@@ -17,18 +17,36 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "modifiers", label: "Modifier" },
 ];
 
+function parseTab(val: string | null): TabId {
+  return val === "products" || val === "modifiers" ? val : "items";
+}
+
 export function CatalogHub() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { accessToken, activeTenantId, hydrate } = useTenantContextStore();
+  const [tab, setTab] = useState<TabId>(() => parseTab(searchParams.get("tab")));
 
   useEffect(() => {
     hydrate();
   }, [hydrate]);
 
-  const rawTab = searchParams.get("tab");
-  const tab: TabId =
-    rawTab === "products" || rawTab === "modifiers" ? rawTab : "items";
+  useEffect(() => {
+    const onPopState = () => {
+      setTab(parseTab(new URLSearchParams(window.location.search).get("tab")));
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  function selectTab(next: TabId) {
+    if (next === tab) return;
+    setTab(next);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+    }
+  }
 
   if (!accessToken || !activeTenantId) {
     return (
@@ -54,13 +72,15 @@ export function CatalogHub() {
           Kelola bahan baku, kemasan, produk + resep atomik, varian SKU, serta grup modifier terhubung stok.
         </p>
       </div>
-      <div className="inline-flex flex-wrap gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 p-1">
+      <div className="inline-flex flex-wrap gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 p-1" role="tablist">
         {TABS.map((t) => (
           <button
             key={t.id}
             type="button"
-            onClick={() => router.replace(`/catalog?tab=${t.id}`, { scroll: false })}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => selectTab(t.id)}
+            className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-150 ${
               tab === t.id
                 ? "bg-[var(--primary)] text-[var(--primary-fg)] shadow-sm"
                 : "text-[var(--text-muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]"
@@ -70,9 +90,11 @@ export function CatalogHub() {
           </button>
         ))}
       </div>
-      {tab === "items" ? <InventoryItemsTab auth={auth} /> : null}
-      {tab === "products" ? <ProductsTab auth={auth} /> : null}
-      {tab === "modifiers" ? <ModifiersTab auth={auth} /> : null}
+      <div key={tab} className="craft-tab-panel" role="tabpanel">
+        {tab === "items" ? <InventoryItemsTab auth={auth} /> : null}
+        {tab === "products" ? <ProductsTab auth={auth} /> : null}
+        {tab === "modifiers" ? <ModifiersTab auth={auth} /> : null}
+      </div>
     </div>
   );
 }
