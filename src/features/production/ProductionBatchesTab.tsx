@@ -1,317 +1,281 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
 import { CraftTable } from "@craftelist/ui/table";
 import {
-  ActionButton,
-  CraftDateInput,
-  CraftSelect,
+  CheckCircle2,
+  ConfirmDialog,
+  ContextualGuideBanner,
   ErrorState,
+  formatIdr,
+  InfoTooltip,
+  ItemThumbnail,
   MoneyText,
+  Play,
+  RowActions,
   StatCard,
   StatusBadge,
-  SurfaceCard,
-  type StatusTone,
+  XCircle,
+  type RowOverflowItem,
 } from "@craftelist/ui/primitives";
-import { tenantRequest, type TenantAuthOptions } from "@/lib/api-client";
-import { listRecipes, type MasterRefItem } from "@/lib/f3-api";
+import type { TenantAuthOptions } from "@/lib/api-client";
+import { formatIndoDateShort } from "@/lib/date-utils";
 import {
   cancelProductionBatch,
-  checkProductionBatchStock,
-  completeProductionBatch,
-  createProductionBatch,
   listProductionBatches,
   startProductionBatch,
-  type BatchStockCheckDto,
   type ProductionBatchDto,
 } from "@/lib/f4-api";
+import { InventoryTabLayout } from "@/features/inventory/InventoryTabLayout";
+import { ProductionBatchDetailDrawer } from "./ProductionBatchDetailDrawer";
+import { ProductionCompleteModal } from "./ProductionCompleteModal";
+import {
+  BATCH_STATUS_META,
+  formatCleanQty,
+} from "./production-utils";
 
 type BatchRow = ProductionBatchDto & Record<string, unknown>;
-type BatchKpiFilter = "all" | "planned" | "completed" | "failed";
-
-const BATCH_STATUS_META: Record<string, { label: string; tone: StatusTone }> = {
-  PLANNED: { label: "Terjadwal", tone: "neutral" },
-  IN_PROGRESS: { label: "Sedang Jalan", tone: "info" },
-  COMPLETED: { label: "Selesai", tone: "success" },
-  FAILED_WRITTEN_OFF: { label: "Gagal Total", tone: "danger" },
-  CANCELLED: { label: "Dibatalkan", tone: "warning" },
-};
+type FeedbackState = { kind: "success" | "error"; text: string } | null;
 
 export function ProductionBatchesTab({ auth }: { auth: TenantAuthOptions }) {
   const qc = useQueryClient();
-  const [outletId, setOutletId] = useState("");
-  const [recipeId, setRecipeId] = useState("");
-  const [mult, setMult] = useState("1");
-  const [kpiFilter, setKpiFilter] = useState<BatchKpiFilter>("all");
-  const [checkResult, setCheckResult] = useState<{ batchId: string; data: BatchStockCheckDto } | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const [completeTarget, setCompleteTarget] = useState<ProductionBatchDto | null>(null);
-  const [actualYield, setActualYield] = useState("");
-  const [wasteReasonId, setWasteReasonId] = useState("");
-  const [outExpiry, setOutExpiry] = useState("");
-  const [msg, setMsg] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<ProductionBatchDto | null>(null);
+  const [feedback, setFeedback] = useState<FeedbackState>(null);
 
   const batchesQ = useQuery({
     queryKey: ["tenant", "production-batches", auth.tenantId],
     queryFn: () => listProductionBatches(auth),
     enabled: Boolean(auth.token && auth.tenantId),
   });
-  const outletsQ = useQuery({
-    queryKey: ["tenant", "outlets", auth.tenantId],
-    queryFn: () => tenantRequest<MasterRefItem[]>("/outlets?page=1&per_page=50", { method: "GET" }, auth),
-    enabled: Boolean(auth.token && auth.tenantId),
-  });
-  const recipesQ = useQuery({
-    queryKey: ["tenant", "recipes", auth.tenantId],
-    queryFn: () => listRecipes(auth),
-    enabled: Boolean(auth.token && auth.tenantId),
-  });
-  const reasonsQ = useQuery({
-    queryKey: ["tenant", "masters", "waste-reasons", auth.tenantId],
-    queryFn: () => tenantRequest<MasterRefItem[]>("/masters/waste-reasons?page=1&per_page=50", { method: "GET" }, auth),
-    enabled: Boolean(auth.token && auth.tenantId),
-  });
 
   const refreshAll = () => {
     void qc.invalidateQueries({ queryKey: ["tenant", "production-batches"] });
+    void qc.invalidateQueries({ queryKey: ["tenant", "production-batch-detail"] });
+    void qc.invalidateQueries({ queryKey: ["tenant", "production-batch-stock"] });
     void qc.invalidateQueries({ queryKey: ["tenant", "inventory-lots"] });
     void qc.invalidateQueries({ queryKey: ["tenant", "inventory-alerts"] });
+    void qc.invalidateQueries({ queryKey: ["tenant", "material-shortages"] });
+    void qc.invalidateQueries({ queryKey: ["tenant", "finance-pnl"] });
+    void qc.invalidateQueries({ queryKey: ["tenant", "owner-cockpit"] });
   };
-
-  const createMut = useMutation({
-    mutationFn: () =>
-      createProductionBatch(auth, {
-        outlet_id: outletId || outletsQ.data?.data[0]?.id || "",
-        recipe_id: recipeId || recipesQ.data?.data[0]?.id || "",
-        multiplier: mult.trim() || "1",
-      }),
-    onSuccess: () => {
-      setMsg("Batch produksi berhasil dijadwalkan.");
-      refreshAll();
-    },
-    onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal membuat batch."),
-  });
 
   const startMut = useMutation({
     mutationFn: (id: string) => startProductionBatch(auth, id),
-    onSuccess: () => { setMsg("Batch produksi dimulai."); refreshAll(); },
-    onError: (err) => setMsg(err instanceof Error ? err.message : "Transisi ditolak."),
+    onSuccess: (res) => {
+      setFeedback({ kind: "success", text: `Batch ${res.data.batch_code} dimulai.` });
+      refreshAll();
+    },
+    onError: (err) => {
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Gagal memulai batch produksi.",
+      });
+    },
   });
 
   const cancelMut = useMutation({
     mutationFn: (id: string) => cancelProductionBatch(auth, id),
-    onSuccess: () => { setMsg("Batch produksi dibatalkan."); refreshAll(); },
-    onError: (err) => setMsg(err instanceof Error ? err.message : "Transisi ditolak."),
-  });
-
-  const completeMut = useMutation({
-    mutationFn: () =>
-      completeProductionBatch(auth, completeTarget!.id, {
-        actual_yield_qty: actualYield.trim(),
-        waste_reason_id:
-          Number(actualYield) === 0 ? (wasteReasonId || reasonsQ.data?.data[0]?.id || null) : null,
-        output_expiry_date: outExpiry || null,
-      }),
     onSuccess: (res) => {
-      setCompleteTarget(null);
-      setActualYield("");
-      setOutExpiry("");
-      setMsg(
-        res.data.status === "FAILED_WRITTEN_OFF"
-          ? "Batch gagal total dicatat ke beban waste produksi."
-          : "Batch selesai dan lot hasil produksi diterbitkan.",
-      );
+      setCancelTarget(null);
+      setDetailId((prev) => (prev === res.data.id ? null : prev));
+      setFeedback({ kind: "success", text: `Batch ${res.data.batch_code} dibatalkan.` });
       refreshAll();
     },
-    onError: (err) => setMsg(err instanceof Error ? err.message : "Gagal menyelesaikan batch."),
+    onError: (err) => {
+      setCancelTarget(null);
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Transisi pembatalan ditolak.",
+      });
+    },
   });
 
-  async function runCheckStock(batchId: string) {
-    setMsg(null);
-    try {
-      const res = await checkProductionBatchStock(auth, batchId);
-      setCheckResult({ batchId, data: res.data });
-    } catch (err) {
-      setMsg(err instanceof Error ? err.message : "Gagal cek stok.");
-    }
-  }
-
-  const isZeroYield = actualYield.trim() !== "" && Number(actualYield) === 0;
   const allBatches = batchesQ.data?.data ?? [];
-  const plannedCount = allBatches.filter((b) => b.status === "PLANNED").length;
+  const plannedCount = allBatches.filter(
+    (b) => b.status === "PLANNED" || b.status === "IN_PROGRESS",
+  ).length;
   const completedCount = allBatches.filter((b) => b.status === "COMPLETED").length;
-  const failedCount = allBatches.filter((b) => b.status === "FAILED_WRITTEN_OFF" || b.status === "CANCELLED").length;
-  const totalWasteCost = allBatches.reduce((sum, b) => sum + Number(b.waste_spoilage_expense || 0), 0);
+  const failedCount = allBatches.filter((b) => b.status === "FAILED_WRITTEN_OFF").length;
+  const cancelledCount = allBatches.filter((b) => b.status === "CANCELLED").length;
+  const totalWasteCost = allBatches.reduce(
+    (sum, b) => sum + Number(b.waste_spoilage_expense || 0),
+    0,
+  );
+  const totalMatCost = allBatches
+    .filter((b) => b.status === "COMPLETED")
+    .reduce((sum, b) => sum + Number(b.total_actual_material_cost || 0), 0);
 
-  const filteredRows = useMemo(() => {
-    const list =
-      kpiFilter === "planned"
-        ? allBatches.filter((b) => b.status === "PLANNED" || b.status === "IN_PROGRESS")
-        : kpiFilter === "completed"
-          ? allBatches.filter((b) => b.status === "COMPLETED")
-          : kpiFilter === "failed"
-            ? allBatches.filter((b) => b.status === "FAILED_WRITTEN_OFF" || b.status === "CANCELLED")
-            : allBatches;
-    return list as BatchRow[];
-  }, [allBatches, kpiFilter]);
+  const filterChips = useMemo(
+    () => [
+      { id: "__all__", label_id: "Semua", label_en: "All", count: allBatches.length, filterFn: () => true },
+      ...(plannedCount > 0
+        ? [
+            {
+              id: "ACTIVE",
+              label_id: "Aktif",
+              label_en: "Active",
+              count: plannedCount,
+              filterFn: (r: BatchRow) => r.status === "PLANNED" || r.status === "IN_PROGRESS",
+            },
+          ]
+        : []),
+      ...(completedCount > 0
+        ? [
+            {
+              id: "COMPLETED",
+              label_id: "Selesai",
+              label_en: "Completed",
+              count: completedCount,
+              filterFn: (r: BatchRow) => r.status === "COMPLETED",
+            },
+          ]
+        : []),
+      ...(failedCount > 0
+        ? [
+            {
+              id: "FAILED_WRITTEN_OFF",
+              label_id: "Gagal Total",
+              label_en: "Failed",
+              count: failedCount,
+              filterFn: (r: BatchRow) => r.status === "FAILED_WRITTEN_OFF",
+            },
+          ]
+        : []),
+      ...(cancelledCount > 0
+        ? [
+            {
+              id: "CANCELLED",
+              label_id: "Dibatalkan",
+              label_en: "Cancelled",
+              count: cancelledCount,
+              filterFn: (r: BatchRow) => r.status === "CANCELLED",
+            },
+          ]
+        : []),
+    ],
+    [allBatches.length, plannedCount, completedCount, failedCount, cancelledCount],
+  );
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Total Batch"
-          value={allBatches.length}
-          tone="neutral"
-          loading={batchesQ.isLoading}
-          active={kpiFilter === "all"}
-          onClick={() => setKpiFilter("all")}
-        />
-        <StatCard
-          label="Terjadwal / Berjalan"
-          value={plannedCount}
-          tone="info"
-          loading={batchesQ.isLoading}
-          progress={allBatches.length ? (plannedCount / allBatches.length) * 100 : 0}
-          active={kpiFilter === "planned"}
-          onClick={() => setKpiFilter((p) => (p === "planned" ? "all" : "planned"))}
-        />
-        <StatCard
-          label="Selesai"
-          value={completedCount}
-          tone="success"
-          loading={batchesQ.isLoading}
-          progress={allBatches.length ? (completedCount / allBatches.length) * 100 : 0}
-          active={kpiFilter === "completed"}
-          onClick={() => setKpiFilter((p) => (p === "completed" ? "all" : "completed"))}
-        />
-        <StatCard
-          label="Gagal / Dibatalkan"
-          value={failedCount}
-          subtitle={`Beban waste: Rp ${Math.round(totalWasteCost).toLocaleString("id-ID")}`}
-          tone={totalWasteCost > 0 ? "danger" : "warning"}
-          loading={batchesQ.isLoading}
-          active={kpiFilter === "failed"}
-          onClick={() => setKpiFilter((p) => (p === "failed" ? "all" : "failed"))}
-        />
-      </div>
+    <InventoryTabLayout
+      sidebar={
+        <>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:grid-cols-1">
+            <StatCard
+              label="Total Batch"
+              value={allBatches.length}
+              subtitle={`${plannedCount} terjadwal / berjalan`}
+              tone="neutral"
+              loading={batchesQ.isLoading}
+            />
+            <StatCard
+              label="Batch Selesai"
+              value={completedCount}
+              subtitle={`Total bahan: ${formatIdr(String(totalMatCost))}`}
+              tone="success"
+              loading={batchesQ.isLoading}
+            />
+            <StatCard
+              label="Gagal Total (Waste)"
+              value={failedCount}
+              subtitle={`Beban waste: ${formatIdr(String(totalWasteCost))}`}
+              tone={totalWasteCost > 0 ? "danger" : "neutral"}
+              pulse={failedCount > 0}
+              loading={batchesQ.isLoading}
+            />
+          </div>
 
-      <SurfaceCard className="space-y-3">
-        <div>
-          <h2 className="text-base font-bold text-[var(--text)]">Rencanakan Batch Produksi Baru</h2>
-          <p className="text-xs text-[var(--text-muted)]">Pilih outlet, resep aktif, dan skala multiplier untuk menjadwalkan batch.</p>
-        </div>
-        <form
-          onSubmit={(e: FormEvent) => {
-            e.preventDefault();
-            setMsg(null);
-            createMut.mutate();
-          }}
-          className="grid gap-3 md:grid-cols-4 md:items-end"
+          <ContextualGuideBanner
+            storageKey="production-batches"
+            title="Panduan Batch Produksi"
+            summary="Mengelola produksi dapur dengan pemotongan stok bahan otomatis berdasarkan FEFO (First Expired, First Out) dan pencatatan Direct COGS Aktual."
+            compact
+            items={[
+              {
+                term: "Alur Status",
+                description:
+                  "Terjadwal → Sedang Jalan → Selesai (menerbitkan lot hasil) atau Gagal Total (hasil = 0).",
+              },
+              {
+                term: "Actual Yield = 0",
+                description:
+                  "100% biaya bahan dibukukan satu kali ke Beban Waste produksi tanpa duplikasi write-off lot.",
+              },
+              {
+                term: "Direct COGS vs HPP",
+                description:
+                  "Biaya di sini adalah pemakaian bahan FEFO aktual, bukan simulasi overhead & tenaga kerja.",
+              },
+            ]}
+          />
+        </>
+      }
+    >
+      {feedback ? (
+        <div
+          className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+            feedback.kind === "success"
+              ? "border-[var(--success)]/35 bg-[var(--success-bg)]/60 text-[var(--success-fg)]"
+              : "border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger-fg)]"
+          }`}
         >
-          <CraftSelect
-            id="prod-outlet"
-            label="Outlet Tujuan"
-            value={outletId || outletsQ.data?.data[0]?.id || ""}
-            onChange={setOutletId}
-            options={(outletsQ.data?.data ?? []).map((o) => ({ value: o.id, label: o.name }))}
-          />
-          <CraftSelect
-            id="prod-recipe"
-            label="Resep Aktif"
-            value={recipeId || recipesQ.data?.data[0]?.id || ""}
-            onChange={setRecipeId}
-            options={(recipesQ.data?.data ?? []).map((r) => ({ value: r.id, label: `${r.name} (v${r.version})` }))}
-          />
-          <div className="space-y-1.5">
-            <label htmlFor="prod-mult" className="block text-xs font-semibold text-[var(--text)]">Multiplier (x)</label>
-            <input id="prod-mult" value={mult} onChange={(e) => setMult(e.target.value)} placeholder="Contoh: 4" required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
-          </div>
-          <ActionButton type="submit" disabled={createMut.isPending} className="min-h-10">+ Jadwalkan Batch</ActionButton>
-        </form>
-        {msg ? <p className="text-xs font-medium text-[var(--primary)]">{msg}</p> : null}
-      </SurfaceCard>
-
-      {completeTarget ? (
-        <SurfaceCard className="space-y-3 border-[var(--primary)]/35">
-          <h3 className="text-sm font-bold">Selesaikan Batch: {completeTarget.batch_code}</h3>
-          <form
-            onSubmit={(e: FormEvent) => {
-              e.preventDefault();
-              setMsg(null);
-              completeMut.mutate();
-            }}
-            className="grid gap-3 md:grid-cols-4 md:items-end"
+          <span>{feedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-[11px] font-semibold underline opacity-80 hover:opacity-100"
           >
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[var(--text)]">Hasil Aktual (0 = gagal total)</label>
-              <input value={actualYield} onChange={(e) => setActualYield(e.target.value)} required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-            </div>
-            {isZeroYield ? (
-              <CraftSelect
-                id="prod-waste-reason"
-                label="Alasan Gagal"
-                value={wasteReasonId || reasonsQ.data?.data[0]?.id || ""}
-                onChange={setWasteReasonId}
-                options={(reasonsQ.data?.data ?? []).map((r) => ({ value: r.id, label: r.name }))}
-              />
-            ) : (
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[var(--text)]">Tanggal Kedaluwarsa</label>
-                <CraftDateInput ariaLabel="Tanggal Kedaluwarsa Output" value={outExpiry} onChange={setOutExpiry} placeholder="Pilih kedaluwarsa..." />
-              </div>
-            )}
-            <ActionButton type="submit" disabled={completeMut.isPending} className="min-h-10">
-              {isZeroYield ? "Catat Gagal Total" : "Selesaikan Batch"}
-            </ActionButton>
-            <ActionButton type="button" variant="secondary" onClick={() => setCompleteTarget(null)} className="min-h-10">Batal</ActionButton>
-          </form>
-        </SurfaceCard>
+            Tutup
+          </button>
+        </div>
       ) : null}
 
-      {checkResult ? (
-        <SurfaceCard className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold">Hasil Cek Stok FEFO</h3>
-            <StatusBadge label={checkResult.data.all_sufficient ? "Semua Cukup" : "Ada Kekurangan"} tone={checkResult.data.all_sufficient ? "success" : "danger"} dot />
-          </div>
-          <div className="space-y-1 text-xs">
-            {checkResult.data.items.map((it) => (
-              <div key={it.inventory_item_id} className="flex items-center justify-between rounded-lg bg-[var(--surface-elevated)] px-3 py-1.5">
-                <span>{it.item_name}</span>
-                <div className="flex items-center gap-3">
-                  <span className="font-mono tabular-nums">Butuh: {it.required_qty} · Tersedia: {it.available_non_expired_qty}</span>
-                  <StatusBadge label={it.status === "CUKUP" ? "Cukup" : "Kurang"} tone={it.status === "CUKUP" ? "success" : "danger"} dot />
-                </div>
-              </div>
-            ))}
-          </div>
-        </SurfaceCard>
+      {batchesQ.isError ? (
+        <ErrorState message={batchesQ.error.message} onRetry={() => void batchesQ.refetch()} />
       ) : null}
-
-      {batchesQ.isError ? <ErrorState message={batchesQ.error.message} onRetry={() => void batchesQ.refetch()} /> : null}
 
       <CraftTable<BatchRow>
         tableId="tenant-production-batches"
         tier="enterprise"
         language="id"
-        data={filteredRows}
+        data={allBatches as BatchRow[]}
         isLoading={batchesQ.isLoading}
-        searchPlaceholder="Cari kode batch atau status..."
-        emptyMessage="Belum ada batch produksi."
+        searchPlaceholder="Cari kode batch, resep, SKU, atau outlet..."
+        emptyMessage="Belum ada batch produksi. Klik '+ Jadwalkan Batch' untuk memulai."
         enableExport
         exportFilename="craftelist-production-batches"
         enableColumnToggle
+        filterChips={filterChips}
         onRefresh={() => refreshAll()}
+        onRowClick={(row) => setDetailId(row.id)}
         columns={[
           {
             key: "batch_code",
-            label_id: "Kode Batch",
-            label_en: "Batch Code",
+            label_id: "Batch & Produk",
+            label_en: "Batch & Product",
             sortable: true,
             render: (_v, row) => (
-              <div>
-                <p className="font-mono text-xs font-bold text-[var(--primary)]">{row.batch_code}</p>
-                <p className="text-[11px] text-[var(--text-muted)]">Skala {row.multiplier}x · Target {row.expected_yield_qty}</p>
+              <div className="flex items-center gap-2.5">
+                <ItemThumbnail
+                  src={row.image_url}
+                  alt={row.output_item_name}
+                  itemType="FINISHED_GOOD"
+                  size="sm"
+                />
+                <div className="min-w-0">
+                  <p className="font-mono text-xs font-bold text-[var(--primary)]">{row.batch_code}</p>
+                  <p className="truncate text-xs font-semibold text-[var(--text)]">
+                    {row.output_item_name}
+                  </p>
+                  <p className="truncate text-[11px] text-[var(--text-muted)]">
+                    {row.outlet_name} · {formatCleanQty(row.multiplier, 2)}×
+                    {row.linked_order_count > 0 ? ` · ${row.linked_order_count} PO` : ""}
+                  </p>
+                </div>
               </div>
             ),
           },
@@ -321,52 +285,170 @@ export function ProductionBatchesTab({ auth }: { auth: TenantAuthOptions }) {
             label_en: "Status",
             sortable: true,
             filterType: "select",
-            render: (v) => {
-              const key = String(v);
-              const meta = BATCH_STATUS_META[key] ?? { label: key, tone: "neutral" as StatusTone };
-              return <StatusBadge label={meta.label} tone={meta.tone} dot />;
+            render: (v, row) => {
+              const meta = BATCH_STATUS_META[row.status];
+              return (
+                <div className="space-y-1">
+                  <StatusBadge label={meta?.label ?? String(v)} tone={meta?.tone ?? "neutral"} dot />
+                  <p className="text-[10px] text-[var(--text-muted)]">
+                    {formatIndoDateShort(row.completed_at ?? row.created_at)}
+                  </p>
+                </div>
+              );
             },
           },
           {
             key: "actual_yield_qty",
-            label_id: "Hasil Aktual",
-            label_en: "Actual Yield",
+            label_id: "Target / Aktual",
+            label_en: "Yield",
             align: "right",
-            render: (v) => <span className="font-mono text-xs font-semibold tabular-nums">{v ? String(v) : "—"}</span>,
+            render: (_v, row) => (
+              <div className="text-right font-mono text-xs tabular-nums">
+                <p className="font-semibold text-[var(--text)]">
+                  {row.actual_yield_qty !== null && row.actual_yield_qty !== undefined
+                    ? `${formatCleanQty(row.actual_yield_qty, 2)} ${row.base_unit_code}`
+                    : "—"}
+                </p>
+                <p className="text-[10px] text-[var(--text-muted)]">
+                  Target {formatCleanQty(row.expected_yield_qty, 2)} {row.base_unit_code}
+                </p>
+              </div>
+            ),
           },
           {
             key: "total_actual_material_cost",
-            label_id: "Biaya Bahan",
-            label_en: "Material Cost",
+            label_id: "Biaya & Lot",
+            label_en: "Cost & Lot",
             align: "right",
-            render: (v) => <MoneyText value={String(v ?? "0")} />,
-          },
-          {
-            key: "waste_spoilage_expense",
-            label_id: "Beban Waste",
-            label_en: "Waste",
-            align: "right",
-            render: (v) => <MoneyText value={String(v ?? "0")} />,
+            render: (_v, row) => (
+              <div className="text-right">
+                <div className="flex items-center justify-end gap-1">
+                  <span className="font-mono text-xs font-semibold">
+                    <MoneyText value={row.total_actual_material_cost} />
+                  </span>
+                  <InfoTooltip
+                    title="Rincian Biaya Batch"
+                    content={
+                      row.status === "FAILED_WRITTEN_OFF"
+                        ? `Beban waste single-source: ${formatIdr(row.waste_spoilage_expense)}${row.waste_reason_name ? ` (${row.waste_reason_name})` : ""}.`
+                        : `Direct COGS Aktual/unit: ${formatIdr(row.unit_direct_cogs)}/${row.base_unit_code}.`
+                    }
+                  />
+                </div>
+                {row.output_lot_code ? (
+                  <Link
+                    href="/inventory?tab=lots"
+                    onClick={(e) => e.stopPropagation()}
+                    className="font-mono text-[10px] text-[var(--primary)] hover:underline"
+                  >
+                    {row.output_lot_code}
+                  </Link>
+                ) : Number(row.waste_spoilage_expense) > 0 ? (
+                  <p className="text-[10px] font-medium text-[var(--danger-fg)]">
+                    Waste {formatIdr(row.waste_spoilage_expense)}
+                  </p>
+                ) : (
+                  <p className="text-[10px] text-[var(--text-muted)]">—</p>
+                )}
+              </div>
+            ),
           },
         ]}
-        actions={(row) => (
-          <div className="flex flex-nowrap items-center justify-end gap-1.5">
-            {row.status === "PLANNED" ? (
-              <>
-                <button type="button" onClick={() => void runCheckStock(row.id)} className="h-8 rounded-lg border border-[var(--border)] px-2.5 text-[11px] font-semibold hover:bg-[var(--surface-elevated)]">Cek Stok</button>
-                <button type="button" onClick={() => startMut.mutate(row.id)} className="h-8 rounded-lg bg-[var(--primary)] px-2.5 text-[11px] font-semibold text-[var(--primary-fg)] hover:bg-[var(--primary-hover)]">Mulai</button>
-                <button type="button" onClick={() => cancelMut.mutate(row.id)} className="h-8 rounded-lg border border-[var(--danger)]/30 px-2.5 text-[11px] font-semibold text-[var(--danger-fg)] hover:bg-[var(--danger-bg)]">Batal</button>
-              </>
-            ) : null}
-            {row.status === "IN_PROGRESS" ? (
-              <>
-                <button type="button" onClick={() => { setCompleteTarget(row); setActualYield(row.expected_yield_qty); }} className="h-8 rounded-lg bg-[var(--success)] px-2.5 text-[11px] font-semibold text-white hover:opacity-90">Selesaikan</button>
-                <button type="button" onClick={() => cancelMut.mutate(row.id)} className="h-8 rounded-lg border border-[var(--danger)]/30 px-2.5 text-[11px] font-semibold text-[var(--danger-fg)] hover:bg-[var(--danger-bg)]">Batal</button>
-              </>
-            ) : null}
-          </div>
-        )}
+        actions={(row) => {
+          const overflowItems: RowOverflowItem[] = [];
+          if (row.status === "PLANNED") {
+            overflowItems.push(
+              {
+                id: "start",
+                label: "Mulai Produksi",
+                icon: <Play className="h-3.5 w-3.5" />,
+                disabled: startMut.isPending,
+                onSelect: () => startMut.mutate(row.id),
+              },
+              {
+                id: "cancel",
+                label: "Batalkan Batch",
+                icon: <XCircle className="h-3.5 w-3.5" />,
+                danger: true,
+                disabled: cancelMut.isPending,
+                onSelect: () => setCancelTarget(row),
+              },
+            );
+          } else if (row.status === "IN_PROGRESS") {
+            overflowItems.push(
+              {
+                id: "complete",
+                label: "Selesaikan Batch",
+                icon: <CheckCircle2 className="h-3.5 w-3.5" />,
+                onSelect: () => setCompleteTarget(row),
+              },
+              {
+                id: "cancel",
+                label: "Batalkan Batch",
+                icon: <XCircle className="h-3.5 w-3.5" />,
+                danger: true,
+                disabled: cancelMut.isPending,
+                onSelect: () => setCancelTarget(row),
+              },
+            );
+          }
+          return (
+            <RowActions
+              onView={() => setDetailId(row.id)}
+              viewLabel={`Lihat detail ${row.batch_code}`}
+              overflowItems={overflowItems}
+            />
+          );
+        }}
       />
-    </div>
+
+      <ProductionBatchDetailDrawer
+        auth={auth}
+        batchId={detailId}
+        onClose={() => setDetailId(null)}
+        onStart={(b) => startMut.mutate(b.id)}
+        onComplete={(b) => {
+          setDetailId(null);
+          setCompleteTarget(b);
+        }}
+        onCancel={(b) => setCancelTarget(b)}
+        mutating={startMut.isPending || cancelMut.isPending}
+      />
+
+      <ProductionCompleteModal
+        auth={auth}
+        batch={completeTarget}
+        onClose={() => setCompleteTarget(null)}
+        onCompleted={(res) => {
+          setCompleteTarget(null);
+          setFeedback({
+            kind: "success",
+            text:
+              res.status === "FAILED_WRITTEN_OFF"
+                ? `Batch ${res.batch_code} dicatat gagal total ke beban waste produksi (${formatIdr(res.waste_spoilage_expense)}).`
+                : `Batch ${res.batch_code} selesai & lot ${res.output_lot_code ?? ""} diterbitkan.`,
+          });
+          refreshAll();
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(cancelTarget)}
+        title="Batalkan Batch Produksi?"
+        description={
+          cancelTarget
+            ? `Batch ${cancelTarget.batch_code} (${cancelTarget.output_item_name}) akan dibatalkan. Tidak ada stok bahan yang dipotong.`
+            : ""
+        }
+        confirmLabel="Ya, Batalkan"
+        cancelLabel="Kembali"
+        danger
+        loading={cancelMut.isPending}
+        onCancel={() => setCancelTarget(null)}
+        onConfirm={() => {
+          if (cancelTarget) cancelMut.mutate(cancelTarget.id);
+        }}
+      />
+    </InventoryTabLayout>
   );
 }
