@@ -3,13 +3,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { CraftSingleImageUpload } from "@craftelist/ui/media";
 import {
   ActionButton,
   ArrowLeft,
   CraftSelect,
   EmptyState,
   ErrorState,
+  ItemThumbnail,
   MoneyText,
   SkeletonBlock,
   StatusBadge,
@@ -24,6 +26,7 @@ import {
   type InventoryItemType,
   type MasterRefItem,
 } from "@/lib/f3-api";
+import { ALLOWED_PUBLIC_IMAGE_MIMES, uploadPublicImage } from "@/lib/media-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 
 const ITEM_TYPE_META: Record<InventoryItemType, { label: string; tone: StatusTone }> = {
@@ -54,7 +57,10 @@ export function InventoryItemFormPage({
   useEffect(() => {
     hydrate();
   }, [hydrate]);
-  const auth = { token: accessToken, tenantId: activeTenantId };
+  const auth = useMemo(
+    () => ({ token: accessToken, tenantId: activeTenantId }),
+    [accessToken, activeTenantId],
+  );
 
   const [sku, setSku] = useState("");
   const [name, setName] = useState("");
@@ -66,6 +72,10 @@ export function InventoryItemFormPage({
   const [minStock, setMinStock] = useState("0");
   const [shelfLife, setShelfLife] = useState("");
   const [subGroup, setSubGroup] = useState("");
+  const [imageAssetId, setImageAssetId] = useState<string | null>(null);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageTitle, setImageTitle] = useState<string>("");
+  const [clearImage, setClearImage] = useState(false);
   const [hydratedId, setHydratedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
@@ -102,8 +112,18 @@ export function InventoryItemFormPage({
     setMinStock(String(existing.min_stock_alert ?? "0"));
     setShelfLife(existing.default_shelf_life_days != null ? String(existing.default_shelf_life_days) : "");
     setSubGroup(existing.substitution_group ?? "");
+    setImageAssetId(existing.image_asset_id ?? null);
+    setImageUrl(existing.image_url ?? null);
+    setImageTitle(existing.name);
+    setClearImage(false);
     setHydratedId(existing.id);
   }, [existing, hydratedId]);
+
+  const handleUploadPhoto = useCallback(
+    (file: File, onProgress?: (percent: number) => void) =>
+      uploadPublicImage(auth, file, "PRODUCT_IMAGE", onProgress),
+    [auth],
+  );
 
   const effectiveCatId = categoryId || catsQuery.data?.data[0]?.id || "";
   const effectiveUnitId = unitId || unitsQuery.data?.data[0]?.id || "";
@@ -123,13 +143,21 @@ export function InventoryItemFormPage({
         purchase_unit_id: existing?.purchase_unit_id ?? null,
         default_storage_location_id: existing?.default_storage_location_id ?? null,
         substitution_group: subGroup.trim() || null,
+        image_asset_id: clearImage ? null : imageAssetId,
+        clear_image: mode === "edit" ? clearImage : undefined,
       };
       return mode === "edit" && itemId
         ? updateInventoryItem(auth, itemId, payload)
         : createInventoryItem(auth, payload);
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ["tenant", "inventory-items"] });
+      void qc.invalidateQueries({ queryKey: ["tenant", "inventory"] });
+      if (mode === "edit" && res?.data) {
+        setImageAssetId(res.data.image_asset_id ?? null);
+        setImageUrl(res.data.image_url ?? null);
+        setClearImage(false);
+      }
       setFeedback({
         kind: "success",
         text: mode === "edit" ? "Item persediaan berhasil diperbarui." : "Item persediaan berhasil ditambahkan.",
@@ -236,14 +264,54 @@ export function InventoryItemFormPage({
               </div>
             </div>
           </SurfaceCard>
+
+          <SurfaceCard className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-[var(--text)]">3. Foto Bahan / Kemasan (Opsional)</h2>
+              <span className="text-[11px] text-[var(--text-muted)]">Tampil di katalog, pembelian &amp; lot FEFO</span>
+            </div>
+            <CraftSingleImageUpload
+              visibility="public_media_assets"
+              valueUrl={imageUrl}
+              valueLabel={imageTitle || name || "Foto item"}
+              helperText={
+                !imageAssetId && imageUrl
+                  ? "Menampilkan foto dari produk tertaut. Unggah foto baru bila ingin memakai foto khusus item ini."
+                  : "Format JPEG, PNG, atau WebP (maks. 5 MB). Disimpan ke penyimpanan publik."
+              }
+              maxFileSizeMB={5}
+              allowedMimeTypes={[...ALLOWED_PUBLIC_IMAGE_MIMES]}
+              disabled={saveMut.isPending}
+              onUpload={handleUploadPhoto}
+              onUploaded={(res) => {
+                setImageAssetId(res.id);
+                setImageUrl(res.url);
+                setImageTitle(res.title ?? name ?? "Foto item");
+                setClearImage(false);
+                setFeedback({ kind: "success", text: "Foto terunggah. Klik Simpan untuk menerapkan ke item." });
+              }}
+              onRemove={
+                imageAssetId
+                  ? () => {
+                      setImageAssetId(null);
+                      setImageUrl(null);
+                      setClearImage(true);
+                    }
+                  : undefined
+              }
+            />
+          </SurfaceCard>
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <SurfaceCard className="space-y-3">
             <h2 className="text-sm font-bold text-[var(--text)]">Ringkasan Item</h2>
-            <div className="flex items-center gap-2">
-              <StatusBadge label={typeMeta.label} tone={typeMeta.tone} dot />
-              {sku ? <span className="font-mono text-xs font-bold text-[var(--primary)]">{sku}</span> : null}
+            <div className="flex items-center gap-3">
+              <ItemThumbnail src={imageUrl} alt={name || "Item"} itemType={itemType} size="lg" />
+              <div className="min-w-0 space-y-1">
+                <StatusBadge label={typeMeta.label} tone={typeMeta.tone} dot />
+                {sku ? <p className="font-mono text-xs font-bold text-[var(--primary)]">{sku}</p> : null}
+              </div>
             </div>
             <dl className="space-y-2 text-xs">
               <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Nama</dt><dd className="text-right font-semibold">{name || "-"}</dd></div>

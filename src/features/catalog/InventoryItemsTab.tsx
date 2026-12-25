@@ -8,6 +8,7 @@ import { CraftTable } from "@craftelist/ui/table";
 import {
   ConfirmDialog,
   ErrorState,
+  ItemThumbnail,
   MoneyText,
   RowActions,
   StatCard,
@@ -149,11 +150,14 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
             label_en: "Name",
             sortable: true,
             render: (_v, row) => (
-              <div>
-                <p className="text-xs font-semibold text-[var(--text)]">{row.name}</p>
-                {row.substitution_group ? (
-                  <p className="text-[11px] text-[var(--text-muted)]">Substitusi: {row.substitution_group}</p>
-                ) : null}
+              <div className="flex items-center gap-2.5">
+                <ItemThumbnail src={row.image_url} alt={row.name} itemType={row.item_type} size="sm" />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-[var(--text)]">{row.name}</p>
+                  {row.substitution_group ? (
+                    <p className="truncate text-[11px] text-[var(--text-muted)]">Substitusi: {row.substitution_group}</p>
+                  ) : null}
+                </div>
               </div>
             ),
           },

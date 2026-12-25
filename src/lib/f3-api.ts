@@ -23,6 +23,8 @@ export interface InventoryItemDto {
   item_type: InventoryItemType;
   category_id: string;
   base_unit_id: string;
+  base_unit_code?: string;
+  base_unit_name?: string;
   purchase_unit_id?: string | null;
   pack_size_base_qty: string;
   reference_unit_cost: string;
@@ -30,6 +32,8 @@ export interface InventoryItemDto {
   default_shelf_life_days?: number | null;
   default_storage_location_id?: string | null;
   substitution_group?: string | null;
+  image_asset_id?: string | null;
+  image_url?: string | null;
 }
 
 export interface UpsertInventoryItemPayload {
@@ -41,7 +45,12 @@ export interface UpsertInventoryItemPayload {
   pack_size_base_qty?: string;
   reference_unit_cost: string;
   min_stock_alert?: string;
+  default_shelf_life_days?: number | null;
+  purchase_unit_id?: string | null;
+  default_storage_location_id?: string | null;
   substitution_group?: string | null;
+  image_asset_id?: string | null;
+  clear_image?: boolean;
 }
 
 export interface ProductVariantDto {

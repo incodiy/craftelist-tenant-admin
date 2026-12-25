@@ -2672,10 +2672,16 @@ export interface components {
             /** Format: uuid */
             default_storage_location_id?: string;
             substitution_group?: string;
+            /** Format: uuid */
+            image_asset_id?: string | null;
+            clear_image?: boolean;
         };
         InventoryItemDto: components["schemas"]["InventoryItemRequest"] & {
             /** Format: uuid */
             id: string;
+            image_url?: string | null;
+            base_unit_code?: string;
+            base_unit_name?: string;
         };
         InventoryItemEnvelope: {
             /** @constant */
@@ -4232,14 +4238,15 @@ export interface components {
         PublicMediaUploadRequest: {
             /** @enum {string} */
             media_kind: "PRODUCT_IMAGE" | "TENANT_LOGO" | "STATIC_QRIS";
+            ext: string;
             mime_type: string;
-            size_bytes: number;
+            size_bytes?: number;
         };
         PrivateAssetUploadRequest: {
             /** @enum {string} */
             asset_kind: "PAYMENT_PROOF" | "IMPORT_FILE" | "PRIVACY_EXPORT" | "INVOICE_PDF";
+            ext: string;
             mime_type: string;
-            size_bytes: number;
         };
         UploadUrlEnvelope: {
             /** @constant */
@@ -4248,9 +4255,11 @@ export interface components {
             data: {
                 /** Format: uuid */
                 asset_id: string;
+                bucket: string;
                 upload_url: string;
-                public_url?: string;
+                public_url?: string | null;
                 object_key: string;
+                expires_in_seconds: number;
             };
         };
         SignedDownloadUrlEnvelope: {
