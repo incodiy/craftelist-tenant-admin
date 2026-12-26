@@ -2058,8 +2058,42 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Ringkasan eksekutif Owner lintas outlet (Wave 1.5 PRD-F-21, eksklusif ROLE_OWNER) */
+        /** Ringkasan eksekutif Owner lintas outlet dengan periode dinamis & cross-filter (Wave 1.5 PRD-F-21, eksklusif ROLE_OWNER) */
         get: operations["getOwnerCockpit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/owner-cockpit/drilldown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rincian transaksi, kas, atau pembayaran tersinkron filter aktif Cockpit (eksklusif ROLE_OWNER) */
+        get: operations["getOwnerCockpitDrilldown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspace/operational-pulse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan operasional non-sensitif untuk seluruh staf (tanpa kas PRIBADI, P&L, HPP, atau MARGIN_EROSION) */
+        get: operations["getOperationalPulse"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4662,6 +4696,92 @@ export interface components {
                 po_deposit_liability_balance: components["schemas"]["DecimalString"];
             };
         };
+        CockpitPeriodDto: {
+            preset: string;
+            /** Format: date */
+            date_from: string;
+            /** Format: date */
+            date_to: string;
+            /** Format: date */
+            prev_date_from: string;
+            /** Format: date */
+            prev_date_to: string;
+            /** @enum {string} */
+            granularity: "DAILY" | "WEEKLY" | "MONTHLY";
+            days_count: number;
+        };
+        RevenueSeriesPointDto: {
+            /** Format: date */
+            bucket_start: string;
+            /** Format: date */
+            bucket_end: string;
+            label: string;
+            net_revenue: components["schemas"]["DecimalString"];
+            cash_in: components["schemas"]["DecimalString"];
+            direct_cogs: components["schemas"]["DecimalString"];
+            gross_profit: components["schemas"]["DecimalString"];
+            orders_count: number;
+        };
+        CashOutSegmentDto: {
+            segment_key: string;
+            allocation: string;
+            amount: components["schemas"]["DecimalString"];
+            tx_count: number;
+        };
+        ChannelMixItemDto: {
+            channel: string;
+            revenue: components["schemas"]["DecimalString"];
+            orders_count: number;
+        };
+        PaymentMethodMixItemDto: {
+            /** Format: uuid */
+            payment_method_id: string;
+            code: string;
+            name: string;
+            amount: components["schemas"]["DecimalString"];
+            tx_count: number;
+        };
+        PoPipelineStageDto: {
+            status: string;
+            orders_count: number;
+            total_amount: components["schemas"]["DecimalString"];
+            paid_amount: components["schemas"]["DecimalString"];
+            receivable_amount: components["schemas"]["DecimalString"];
+            overdue_pickup_count: number;
+        };
+        LotHealthSegmentDto: {
+            status: string;
+            lots_count: number;
+            stock_value: components["schemas"]["DecimalString"];
+        };
+        NextPayableDueDto: {
+            /** Format: uuid */
+            purchase_order_id: string;
+            po_number: string;
+            supplier_name: string;
+            /** Format: date */
+            due_date?: string | null;
+            amount_due: components["schemas"]["DecimalString"];
+            is_overdue: boolean;
+            unpaid_count: number;
+        };
+        ProductionSummaryDto: {
+            planned_count: number;
+            in_progress_count: number;
+            completed_period_count: number;
+            waste_spoilage_period: components["schemas"]["DecimalString"];
+        };
+        LastCompletedOrderHintDto: {
+            order_no: string;
+            /** Format: date */
+            completed_date: string;
+            total_amount: components["schemas"]["DecimalString"];
+        };
+        CockpitAlertsSummaryDto: {
+            total: number;
+            critical: number;
+            warn: number;
+        };
         OutletCockpitSummaryDto: {
             /** Format: uuid */
             outlet_id: string;
@@ -4670,6 +4790,8 @@ export interface components {
             is_open: boolean;
             today_revenue: components["schemas"]["DecimalString"];
             today_orders_count: number;
+            period_revenue: components["schemas"]["DecimalString"];
+            period_orders_count: number;
             po_receivables: components["schemas"]["DecimalString"];
             active_shifts_count: number;
         };
@@ -4677,11 +4799,16 @@ export interface components {
             /** Format: uuid */
             product_variant_id: string;
             sku_code: string;
+            product_name: string;
             variant_name: string;
+            image_url?: string | null;
             qty_sold: components["schemas"]["DecimalString"];
             gross_revenue: components["schemas"]["DecimalString"];
+            allocated_discount: components["schemas"]["DecimalString"];
+            net_revenue: components["schemas"]["DecimalString"];
             direct_cogs: components["schemas"]["DecimalString"];
             gross_profit: components["schemas"]["DecimalString"];
+            margin_pct: components["schemas"]["DecimalString"];
         };
         OwnerCockpitEnvelope: {
             /** @constant */
@@ -4690,6 +4817,8 @@ export interface components {
             data: {
                 /** Format: date */
                 as_of_date: string;
+                period: components["schemas"]["CockpitPeriodDto"];
+                active_channel?: string | null;
                 today_revenue: components["schemas"]["DecimalString"];
                 today_cash_in: components["schemas"]["DecimalString"];
                 po_receivables: components["schemas"]["DecimalString"];
@@ -4698,6 +4827,22 @@ export interface components {
                 personal_cash_out: components["schemas"]["DecimalString"];
                 supplier_payables_due: components["schemas"]["DecimalString"];
                 active_alerts_count: number;
+                alerts_summary: components["schemas"]["CockpitAlertsSummaryDto"];
+                period_pnl: Record<string, never>;
+                previous_pnl: Record<string, never>;
+                period_cash_in: components["schemas"]["DecimalString"];
+                previous_cash_in: components["schemas"]["DecimalString"];
+                period_business_cash_out: components["schemas"]["DecimalString"];
+                previous_business_cash_out: components["schemas"]["DecimalString"];
+                daily_series: components["schemas"]["RevenueSeriesPointDto"][];
+                cash_out_breakdown: components["schemas"]["CashOutSegmentDto"][];
+                channel_mix: components["schemas"]["ChannelMixItemDto"][];
+                payment_method_mix: components["schemas"]["PaymentMethodMixItemDto"][];
+                po_pipeline: components["schemas"]["PoPipelineStageDto"][];
+                lot_health: components["schemas"]["LotHealthSegmentDto"][];
+                next_payable_due?: components["schemas"]["NextPayableDueDto"] | null;
+                production_summary: components["schemas"]["ProductionSummaryDto"];
+                last_completed_order_hint?: components["schemas"]["LastCompletedOrderHintDto"] | null;
                 outlets: components["schemas"]["OutletCockpitSummaryDto"][];
                 top_skus: components["schemas"]["TopSkuProfitDto"][];
                 urgent_alerts: {
@@ -4707,6 +4852,121 @@ export interface components {
                     message: string;
                     /** Format: uuid */
                     entity_id: string;
+                    sku_code?: string | null;
+                    item_name?: string | null;
+                    lot_code?: string | null;
+                    outlet_name?: string | null;
+                    image_url?: string | null;
+                    recommended_action?: string | null;
+                }[];
+            };
+        };
+        DrilldownOrderRowDto: {
+            /** Format: uuid */
+            order_id: string;
+            order_no: string;
+            outlet_name: string;
+            channel: string;
+            order_type: string;
+            status: string;
+            /** Format: date */
+            pickup_date?: string | null;
+            is_overdue: boolean;
+            /** Format: date-time */
+            occurred_at: string;
+            discount_amount: components["schemas"]["DecimalString"];
+            total_amount: components["schemas"]["DecimalString"];
+            paid_amount: components["schemas"]["DecimalString"];
+            items_count: number;
+        };
+        DrilldownCashRowDto: {
+            /** Format: uuid */
+            id: string;
+            outlet_name?: string | null;
+            allocation: string;
+            direction: string;
+            entry_kind: string;
+            amount: components["schemas"]["DecimalString"];
+            /** Format: date-time */
+            occurred_at: string;
+            notes?: string | null;
+        };
+        DrilldownPaymentRowDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            order_id: string;
+            order_no: string;
+            outlet_name: string;
+            payment_method_name: string;
+            payment_kind: string;
+            verification_status: string;
+            amount: components["schemas"]["DecimalString"];
+            /** Format: date-time */
+            paid_at: string;
+        };
+        CockpitDrilldownEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: {
+                mode: string;
+                orders: components["schemas"]["DrilldownOrderRowDto"][];
+                cash_entries: components["schemas"]["DrilldownCashRowDto"][];
+                payments: components["schemas"]["DrilldownPaymentRowDto"][];
+            };
+            meta: components["schemas"]["PaginatedMeta"];
+        };
+        OperationalPulseEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: {
+                /** Format: date */
+                as_of_date: string;
+                active_shifts: {
+                    /** Format: uuid */
+                    shift_id: string;
+                    /** Format: uuid */
+                    outlet_id: string;
+                    outlet_name: string;
+                    cashier_name: string;
+                    /** Format: date-time */
+                    opened_at: string;
+                }[];
+                today_orders_by_status: {
+                    status: string;
+                    count: number;
+                }[];
+                po_pickups_upcoming: {
+                    /** Format: uuid */
+                    order_id: string;
+                    order_no: string;
+                    outlet_name: string;
+                    status: string;
+                    /** Format: date */
+                    pickup_date: string;
+                    is_overdue: boolean;
+                }[];
+                overdue_pickups_count: number;
+                production_queue: {
+                    /** Format: uuid */
+                    batch_id: string;
+                    batch_code: string;
+                    recipe_name: string;
+                    outlet_name: string;
+                    status: string;
+                    expected_yield_qty: string;
+                }[];
+                operational_alerts: {
+                    category: string;
+                    severity: string;
+                    title: string;
+                    message: string;
+                    /** Format: uuid */
+                    entity_id: string;
+                    outlet_name?: string | null;
+                    recommended_action?: string | null;
                 }[];
             };
         };
@@ -9268,6 +9528,10 @@ export interface operations {
         parameters: {
             query?: {
                 outlet_id?: string;
+                preset?: "today" | "7d" | "30d" | "month" | "3m" | "6m" | "9m" | "1y" | "custom";
+                date_from?: string;
+                date_to?: string;
+                channel?: "WEB_POS" | "STOREFRONT_WEB" | "DESKTOP_POS" | "MOBILE_POS";
             };
             header?: never;
             path?: never;
@@ -9282,6 +9546,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnerCockpitEnvelope"];
+                };
+            };
+            /** @description Khusus OWNER */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rentang tanggal atau parameter tidak valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getOwnerCockpitDrilldown: {
+        parameters: {
+            query?: {
+                mode?: "orders" | "cash_ledger" | "payments";
+                outlet_id?: string;
+                preset?: string;
+                date_from?: string;
+                date_to?: string;
+                channel?: string;
+                payment_method_id?: string;
+                order_status?: string;
+                entry_kind?: string;
+                page?: components["parameters"]["PageParam"];
+                per_page?: components["parameters"]["PerPageParam"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CockpitDrilldownEnvelope"];
+                };
+            };
+            /** @description Khusus OWNER */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getOperationalPulse: {
+        parameters: {
+            query?: {
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationalPulseEnvelope"];
                 };
             };
         };

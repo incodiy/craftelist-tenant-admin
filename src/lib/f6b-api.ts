@@ -25,49 +25,13 @@ export interface CreateCapexPayload {
   record_cash_out?: boolean;
 }
 
-export interface OutletCockpitSummary {
-  outlet_id: string;
-  outlet_code: string;
-  outlet_name: string;
-  is_open: boolean;
-  today_revenue: string;
-  today_orders_count: number;
-  po_receivables: string;
-  active_shifts_count: number;
-}
-
-export interface TopSkuProfit {
-  product_variant_id: string;
-  sku_code: string;
-  variant_name: string;
-  qty_sold: string;
-  gross_revenue: string;
-  direct_cogs: string;
-  gross_profit: string;
-}
-
-export interface CockpitAlertItem {
-  category: string;
-  severity: string;
-  title: string;
-  message: string;
-  entity_id: string;
-}
-
-export interface OwnerCockpitData {
-  as_of_date: string;
-  today_revenue: string;
-  today_cash_in: string;
-  po_receivables: string;
-  po_deposit_liability: string;
-  business_cash_out_month: string;
-  personal_cash_out: string;
-  supplier_payables_due: string;
-  active_alerts_count: number;
-  outlets: OutletCockpitSummary[];
-  top_skus: TopSkuProfit[];
-  urgent_alerts: CockpitAlertItem[];
-}
+export {
+  fetchOwnerCockpit,
+  type CockpitAlertItem,
+  type OutletCockpitSummary,
+  type OwnerCockpitData,
+  type TopSkuProfit,
+} from "./cockpit-api";
 
 export type PromoType = "PERCENT" | "FIXED_AMOUNT" | "BUNDLE";
 
@@ -123,11 +87,6 @@ export function deleteCapexAsset(auth: TenantAuthOptions, capexId: string) {
     { method: "DELETE" },
     auth,
   );
-}
-
-export function fetchOwnerCockpit(auth: TenantAuthOptions, outletId?: string) {
-  const qs = outletId ? `?outlet_id=${encodeURIComponent(outletId)}` : "";
-  return tenantRequest<OwnerCockpitData>(`/finance/owner-cockpit${qs}`, { method: "GET" }, auth);
 }
 
 export function listPromotions(auth: TenantAuthOptions, isActive?: boolean) {
