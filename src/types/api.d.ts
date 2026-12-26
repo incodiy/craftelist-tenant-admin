@@ -641,7 +641,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Detail pemasok */
+        get: operations["getSupplier"];
         put?: never;
         post?: never;
         /** Soft-delete pemasok */
@@ -713,7 +714,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Detail metode pembayaran */
+        get: operations["getPaymentMethod"];
         put?: never;
         post?: never;
         /** Soft-delete metode pembayaran */
@@ -2505,7 +2507,8 @@ export interface components {
         };
         WarehouseRequest: {
             /** Format: uuid */
-            outlet_id?: string;
+            outlet_id?: string | null;
+            clear_outlet?: boolean;
             code: string;
             name: string;
             is_central_kitchen?: boolean;
@@ -2513,6 +2516,7 @@ export interface components {
         WarehouseDto: components["schemas"]["WarehouseRequest"] & {
             /** Format: uuid */
             id: string;
+            outlet_name?: string | null;
         };
         WarehouseEnvelope: {
             /** @constant */
@@ -2559,13 +2563,15 @@ export interface components {
             /** @enum {string} */
             category_scope: "INVENTORY" | "PRODUCT" | "BOTH";
             /** Format: uuid */
-            parent_id?: string;
+            parent_id?: string | null;
+            clear_parent?: boolean;
             name: string;
             sort_order?: number;
         };
         CategoryDto: components["schemas"]["CategoryRequest"] & {
             /** Format: uuid */
             id: string;
+            parent_name?: string | null;
         };
         CategoryEnvelope: {
             /** @constant */
@@ -2614,6 +2620,10 @@ export interface components {
         UnitConversionDto: components["schemas"]["UnitConversionRequest"] & {
             /** Format: uuid */
             id: string;
+            from_unit_code: string;
+            from_unit_name: string;
+            to_unit_code: string;
+            to_unit_name: string;
         };
         UnitConversionEnvelope: {
             /** @constant */
@@ -2742,6 +2752,7 @@ export interface components {
         DeliveryZoneDto: components["schemas"]["DeliveryZoneRequest"] & {
             /** Format: uuid */
             id: string;
+            outlet_name?: string | null;
         };
         DeliveryZoneEnvelope: {
             /** @constant */
@@ -5790,6 +5801,29 @@ export interface operations {
             };
         };
     };
+    getSupplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEnvelope"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     deleteSupplier: {
         parameters: {
             query?: never;
@@ -5962,6 +5996,29 @@ export interface operations {
                     "application/json": components["schemas"]["PaymentMethodEnvelope"];
                 };
             };
+        };
+    };
+    getPaymentMethod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentMethodEnvelope"];
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     deletePaymentMethod: {
