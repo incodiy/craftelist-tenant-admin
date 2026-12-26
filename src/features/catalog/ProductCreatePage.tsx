@@ -4,13 +4,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { CraftSingleImageUpload } from "@craftelist/ui/media";
 import {
   ActionButton,
   ArrowLeft,
   CraftSelect,
   EmptyState,
   ErrorState,
+  ItemThumbnail,
   MoneyText,
   SkeletonBlock,
   StatusBadge,
@@ -25,18 +27,14 @@ import {
   type MasterRefItem,
   type RecipeIngredientInput,
 } from "@/lib/f3-api";
+import { ALLOWED_PUBLIC_IMAGE_MIMES, uploadPublicImage } from "@/lib/media-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
+import { FULFILLMENT_MODE_LABELS, slugifyProductName } from "./catalog-utils";
 
 const CraftEditor = dynamic(
   () => import("@craftelist/ui").then((m) => m.CraftEditor),
   { ssr: false, loading: () => <SkeletonBlock className="h-44 w-full" /> },
 );
-
-const MODE_LABELS: Record<FulfillmentMode, string> = {
-  HYBRID: "Hybrid (Ready + PO)",
-  MADE_TO_STOCK: "Ready Stock",
-  MADE_TO_ORDER_PO: "Pre-Order",
-};
 
 const NUM_INPUT =
   "min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums";
@@ -52,11 +50,17 @@ export function ProductCreatePage() {
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
+  const [slugTouched, setSlugTouched] = useState(false);
   const [sku, setSku] = useState("");
   const [variantName, setVariantName] = useState("Reguler");
   const [price, setPrice] = useState("");
   const [mode, setMode] = useState<FulfillmentMode>("HYBRID");
   const [poWeight, setPoWeight] = useState("1");
+  const [isPreorder, setIsPreorder] = useState(true);
+  const [isReadyStock, setIsReadyStock] = useState(true);
+  const [isPublished, setIsPublished] = useState(false);
+  const [imageAssetId, setImageAssetId] = useState<string | null>(null);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [descHtml, setDescHtml] = useState("");
   const [catId, setCatId] = useState("");
   const [unitId, setUnitId] = useState("");
@@ -84,21 +88,31 @@ export function ProductCreatePage() {
     enabled: Boolean(accessToken && activeTenantId),
   });
 
+  const handleUploadPhoto = useCallback(
+    (file: File, onProgress?: (percent: number) => void) =>
+      uploadPublicImage(auth, file, "PRODUCT_IMAGE", onProgress),
+    [auth.tenantId, auth.token],
+  );
+
   const createMut = useMutation({
-    mutationFn: () =>
-      createProductWithRecipe(auth, {
+    mutationFn: () => {
+      if (!catId || !unitId) {
+        throw new Error("Kategori produk dan Satuan Dasar wajib dipilih.");
+      }
+      return createProductWithRecipe(auth, {
         product: {
-          category_id: catId || catsQuery.data?.data[0]?.id || "",
+          category_id: catId,
           name: name.trim(),
           slug: slug.trim().toLowerCase(),
           description: descHtml || null,
-          is_preorder_enabled: true,
-          is_ready_stock_enabled: true,
-          is_published_storefront: true,
+          is_preorder_enabled: isPreorder,
+          is_ready_stock_enabled: isReadyStock,
+          is_published_storefront: isPublished,
+          image_asset_id: imageAssetId,
         },
         sku_code: sku.trim(),
         variant_name: variantName.trim() || "Reguler",
-        base_unit_id: unitId || unitsQuery.data?.data[0]?.id || "",
+        base_unit_id: unitId,
         selling_price: price.trim(),
         product_fulfillment_mode: mode,
         po_quota_weight: Math.max(1, Number(poWeight) || 1),
@@ -108,12 +122,13 @@ export function ProductCreatePage() {
           expected_yield_qty: yieldQty.trim() || "1",
           ingredients: ings.filter((i) => i.inventory_item_id),
         },
-      }),
-    onSuccess: () => {
+      });
+    },
+    onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ["tenant", "products"] });
       void qc.invalidateQueries({ queryKey: ["tenant", "recipes"] });
       void qc.invalidateQueries({ queryKey: ["tenant", "inventory-items"] });
-      router.push("/catalog?tab=products");
+      router.push(res?.data?.id ? `/catalog/products/${res.data.id}/edit` : "/catalog?tab=products");
     },
     onError: (err) =>
       setFeedback({
@@ -168,11 +183,30 @@ export function ProductCreatePage() {
             <div className="grid gap-3.5 sm:grid-cols-2">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-[var(--text)]">Nama Produk</label>
-                <input value={name} onChange={(e) => { setName(e.target.value); if (!slug) setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-")); }} placeholder="Contoh: Brownies Panggang" required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+                <input
+                  value={name}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setName(next);
+                    if (!slugTouched) setSlug(slugifyProductName(next));
+                  }}
+                  placeholder="Contoh: Brownies Panggang"
+                  required
+                  className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+                />
               </div>
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-[var(--text)]">Slug URL Storefront</label>
-                <input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="brownies-panggang" required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm" />
+                <input
+                  value={slug}
+                  onChange={(e) => {
+                    setSlugTouched(true);
+                    setSlug(e.target.value);
+                  }}
+                  placeholder="brownies-panggang"
+                  required
+                  className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm"
+                />
               </div>
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-[var(--text)]">Kode SKU Varian</label>
@@ -190,22 +224,58 @@ export function ProductCreatePage() {
                 <label className="text-xs font-semibold text-[var(--text)]">Bobot Kuota PO</label>
                 <input value={poWeight} onChange={(e) => setPoWeight(e.target.value)} type="number" min={1} className={NUM_INPUT} />
               </div>
-              <CraftSelect id="prod-mode" label="Mode Pemenuhan" value={mode} onChange={(v) => setMode(v as FulfillmentMode)} options={(Object.keys(MODE_LABELS) as FulfillmentMode[]).map((k) => ({ value: k, label: MODE_LABELS[k] }))} />
-              <CraftSelect id="prod-cat" label="Kategori Produk" value={catId || catsQuery.data?.data[0]?.id || ""} onChange={setCatId} options={(catsQuery.data?.data ?? []).map((c) => ({ value: c.id, label: c.name }))} />
+              <CraftSelect id="prod-mode" label="Mode Pemenuhan" value={mode} onChange={(v) => setMode(v as FulfillmentMode)} options={(Object.keys(FULFILLMENT_MODE_LABELS) as FulfillmentMode[]).map((k) => ({ value: k, label: FULFILLMENT_MODE_LABELS[k] }))} />
+              <CraftSelect id="prod-cat" label="Kategori Produk" value={catId} onChange={setCatId} placeholder="Pilih kategori..." options={(catsQuery.data?.data ?? []).map((c) => ({ value: c.id, label: c.name }))} />
               <div className="sm:col-span-2">
-                <CraftSelect id="prod-unit" label="Satuan Dasar" value={unitId || unitsQuery.data?.data[0]?.id || ""} onChange={setUnitId} options={(unitsQuery.data?.data ?? []).map((u) => ({ value: u.id, label: u.code ? `${u.code} — ${u.name}` : u.name }))} />
+                <CraftSelect id="prod-unit" label="Satuan Dasar" value={unitId} onChange={setUnitId} placeholder="Pilih satuan dasar..." options={(unitsQuery.data?.data ?? []).map((u) => ({ value: u.id, label: u.code ? `${u.code} — ${u.name}` : u.name }))} />
               </div>
             </div>
+
+            <div className="flex flex-wrap gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-3 text-xs">
+              <label className="flex cursor-pointer items-center gap-2 font-medium">
+                <input type="checkbox" checked={isReadyStock} onChange={(e) => setIsReadyStock(e.target.checked)} className="accent-[var(--primary)]" />
+                Ready Stock
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 font-medium">
+                <input type="checkbox" checked={isPreorder} onChange={(e) => setIsPreorder(e.target.checked)} className="accent-[var(--primary)]" />
+                Pre-Order (PO)
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 font-medium">
+                <input type="checkbox" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} className="accent-[var(--primary)]" />
+                Tayangkan di Storefront Publik
+              </label>
+            </div>
+
             <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-[var(--text)]">Deskripsi Produk (ditampilkan di halaman toko online)</p>
+              <p className="text-xs font-semibold text-[var(--text)]">Deskripsi Produk (disanitasi ganda ammonia + DOMPurify)</p>
               <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-                <CraftEditor height={200} initialContent={descHtml} onChange={({ html }) => setDescHtml(html)} />
+                <CraftEditor height={180} initialContent={descHtml} onChange={({ html }) => setDescHtml(html)} />
               </div>
             </div>
           </SurfaceCard>
 
           <SurfaceCard className="space-y-3">
-            <h2 className="text-sm font-bold text-[var(--text)]">2. Komponen Resep Awal</h2>
+            <h2 className="text-sm font-bold text-[var(--text)]">2. Foto Utama Produk (Opsional)</h2>
+            <CraftSingleImageUpload
+              visibility="public_media_assets"
+              valueUrl={imageUrl}
+              valueLabel={name || "Foto produk"}
+              helperText="Format JPEG, PNG, atau WebP (maks. 5 MB). Ditampilkan di katalog dan storefront."
+              maxFileSizeMB={5}
+              allowedMimeTypes={[...ALLOWED_PUBLIC_IMAGE_MIMES]}
+              disabled={createMut.isPending}
+              onUpload={handleUploadPhoto}
+              onUploaded={(res) => {
+                setImageAssetId(res.id);
+                setImageUrl(res.url);
+                setFeedback({ kind: "success", text: "Foto produk siap disimpan." });
+              }}
+              onRemove={imageAssetId ? () => { setImageAssetId(null); setImageUrl(null); } : undefined}
+            />
+          </SurfaceCard>
+
+          <SurfaceCard className="space-y-3">
+            <h2 className="text-sm font-bold text-[var(--text)]">3. Komponen Resep Awal</h2>
             <div className="grid gap-3 sm:grid-cols-3">
               <input value={recName} onChange={(e) => setRecName(e.target.value)} placeholder="Nama resep" className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
               <input value={multiplier} onChange={(e) => setMultiplier(e.target.value)} placeholder="Skala (mis. 4)" className={NUM_INPUT} />
@@ -237,7 +307,10 @@ export function ProductCreatePage() {
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <SurfaceCard className="space-y-3">
             <h2 className="text-sm font-bold text-[var(--text)]">Pratinjau Produk</h2>
-            <StatusBadge label={MODE_LABELS[mode]} tone="info" dot />
+            <div className="flex items-center gap-3">
+              <ItemThumbnail src={imageUrl} alt={name || "Produk"} itemType="FINISHED_GOOD" size="lg" />
+              <StatusBadge label={isPublished ? "Akan Tayang" : "Draf"} tone={isPublished ? "success" : "neutral"} dot />
+            </div>
             <dl className="space-y-2 text-xs">
               <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Nama</dt><dd className="text-right font-semibold">{name || "-"}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">SKU</dt><dd className="font-mono font-semibold">{sku || "-"}</dd></div>
@@ -248,12 +321,12 @@ export function ProductCreatePage() {
               </div>
             </dl>
             {feedback ? (
-              <div className="rounded-xl border border-[var(--danger)]/40 bg-[var(--danger-bg)]/60 px-3 py-2 text-xs font-medium text-[var(--danger-fg)]">
+              <div className={`rounded-xl border px-3 py-2 text-xs font-medium ${feedback.kind === "error" ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/60 text-[var(--danger-fg)]" : "border-[var(--success)]/40 bg-[var(--success-bg)]/60 text-[var(--success-fg)]"}`}>
                 {feedback.text}
               </div>
             ) : null}
             <div className="flex flex-col gap-2 pt-1">
-              <ActionButton type="submit" disabled={createMut.isPending} className="w-full justify-center">
+              <ActionButton type="submit" disabled={createMut.isPending || !catId || !unitId} className="w-full justify-center">
                 {createMut.isPending ? "Menyimpan..." : "Simpan Produk + Resep"}
               </ActionButton>
               <Link href="/catalog?tab=products" className="inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-[var(--border)] text-xs font-semibold hover:bg-[var(--surface-elevated)]">

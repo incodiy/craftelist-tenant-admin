@@ -125,6 +125,7 @@ export interface CreateProductWithRecipePayload {
     is_preorder_enabled: boolean;
     is_ready_stock_enabled: boolean;
     is_published_storefront: boolean;
+    image_asset_id?: string | null;
   };
   sku_code: string;
   variant_name: string;

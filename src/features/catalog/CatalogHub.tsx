@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { EmptyState, SurfaceCard } from "@craftelist/ui/primitives";
+import { CraftSlidingTabs, EmptyState, SurfaceCard } from "@craftelist/ui/primitives";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { InventoryItemsTab } from "./InventoryItemsTab";
 import { ModifiersTab } from "./ModifiersTab";
@@ -11,7 +11,7 @@ import { ProductsTab } from "./ProductsTab";
 
 type TabId = "items" | "products" | "modifiers";
 
-const TABS: { id: TabId; label: string }[] = [
+const TABS: ReadonlyArray<{ id: TabId; label: string }> = [
   { id: "items", label: "Bahan & Kemasan" },
   { id: "products", label: "Produk & Varian" },
   { id: "modifiers", label: "Modifier" },
@@ -72,24 +72,7 @@ export function CatalogHub() {
           Kelola bahan baku, kemasan, produk + resep atomik, varian SKU, serta grup modifier terhubung stok.
         </p>
       </div>
-      <div className="inline-flex flex-wrap gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 p-1" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => selectTab(t.id)}
-            className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-150 ${
-              tab === t.id
-                ? "bg-[var(--primary)] text-[var(--primary-fg)] shadow-sm"
-                : "text-[var(--text-muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <CraftSlidingTabs tabs={TABS} activeId={tab} ariaLabel="Navigasi katalog" onChange={selectTab} />
       <div key={tab} className="craft-tab-panel" role="tabpanel">
         {tab === "items" ? <InventoryItemsTab auth={auth} /> : null}
         {tab === "products" ? <ProductsTab auth={auth} /> : null}

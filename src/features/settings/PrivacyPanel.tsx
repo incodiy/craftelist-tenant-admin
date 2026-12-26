@@ -239,11 +239,10 @@ export function PrivacyPanel() {
       {feedback ? (
         <div
           role={feedback.kind === "error" ? "alert" : "status"}
-          className={`rounded-xl border px-4 py-3 text-xs font-medium ${
-            feedback.kind === "error"
+          className={`rounded-xl border px-4 py-3 text-xs font-medium ${feedback.kind === "error"
               ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/40 text-[var(--danger-fg)]"
               : "border-[var(--success)]/40 bg-[var(--success-bg)]/40 text-[var(--success-fg)]"
-          }`}
+            }`}
         >
           {feedback.text}
         </div>
@@ -264,35 +263,35 @@ export function PrivacyPanel() {
         </SurfaceCard>
 
         <SurfaceCard className="flex flex-col justify-between gap-3 border-[var(--danger)]/35">
-          <div className="space-y-2">
-            <h2 className="text-sm font-bold text-[var(--danger-fg)]">Hak Penghapusan Akun</h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              Ajukan anonimisasi PII akun mandiri. Tiket berstatus Menunggu tetap dapat dibatalkan bila salah klik.
-            </p>
-            <div className="space-y-1">
-              <label htmlFor="privacy-delete-reason" className="block text-xs font-semibold text-[var(--text)]">
-                Alasan (opsional)
-              </label>
-              <textarea
-                id="privacy-delete-reason"
-                rows={2}
-                maxLength={500}
-                placeholder="Ceritakan alasan Anda jika berkenan..."
-                value={deleteReason}
-                onChange={(e) => setDeleteReason(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
-              />
+            <div className="space-y-2">
+              <h2 className="text-sm font-bold text-[var(--danger-fg)]">Hak Penghapusan Akun</h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Ajukan anonimisasi PII akun mandiri. Tiket berstatus Menunggu tetap dapat dibatalkan bila salah klik.
+              </p>
+              <div className="space-y-1">
+                <label htmlFor="privacy-delete-reason" className="block text-xs font-semibold text-[var(--text)]">
+                  Alasan (opsional)
+                </label>
+                <textarea
+                  id="privacy-delete-reason"
+                  rows={2}
+                  maxLength={500}
+                  placeholder="Ceritakan alasan Anda jika berkenan..."
+                  value={deleteReason}
+                  onChange={(e) => setDeleteReason(e.target.value)}
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
+                />
+              </div>
             </div>
-          </div>
-          <button
-            type="button"
-            disabled={deleteMutation.isPending}
-            onClick={() => setConfirmDelete(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-xl border border-[var(--danger)]/50 bg-[var(--danger-bg)]/40 px-4 text-xs font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]/70 disabled:opacity-50"
-          >
-            <Trash2 className="h-4 w-4" />
-            Ajukan Hapus Akun
-          </button>
+            <button
+              type="button"
+              disabled={deleteMutation.isPending}
+              onClick={() => setConfirmDelete(true)}
+              className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-xl border border-[var(--danger)]/50 bg-[var(--danger-bg)]/40 px-4 text-xs font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]/70 disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4" />
+              Ajukan Hapus Akun
+            </button>
         </SurfaceCard>
       </div>
 

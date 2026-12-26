@@ -7,6 +7,7 @@ import { useState } from "react";
 import { CraftTable } from "@craftelist/ui/table";
 import {
   ConfirmDialog,
+  ContextualGuideBanner,
   ErrorState,
   ItemThumbnail,
   MoneyText,
@@ -76,6 +77,18 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
           + Tambah Item
         </Link>
       </div>
+
+      <ContextualGuideBanner
+        compact
+        storageKey="catalog-items"
+        defaultOpen={false}
+        title="Panduan Bahan, Kemasan & Biaya Acuan"
+        summary="Item persediaan menjadi fondasi resep, pembelian, dan kalkulasi HPP. Item yang masih dipakai varian, resep, modifier, atau lot bersisa > 0 dilindungi agar tidak dapat dihapus (409)."
+        items={[
+          { term: "Bahan Baku & Kemasan", description: "Dibeli dari pemasok dan masuk sebagai Lot FEFO." },
+          { term: "Sub-Resep & Produk Jadi", description: "Hasil produksi dapur yang tertaut ke resep dan varian jual." },
+        ]}
+      />
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard
@@ -198,6 +211,8 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
         title={`Hapus Item "${deleteTarget?.name ?? ""}"?`}
         description="Item akan dinonaktifkan secara aman (soft-delete) tanpa menghapus histori stok dan resep."
         confirmLabel="Hapus"
+        danger
+        loading={delMut.isPending}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => deleteTarget && delMut.mutate(deleteTarget.id)}
       />

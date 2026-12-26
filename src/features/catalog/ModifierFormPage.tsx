@@ -89,10 +89,14 @@ export function ModifierFormPage({
     setHydratedId(existing.id);
   }, [existing, hydratedId]);
 
-  const effectiveGroupId = mGroup || groupsQuery.data?.data[0]?.id || "";
+  const effectiveGroupId = mGroup;
 
   const saveMut = useMutation({
     mutationFn: () => {
+      if (!effectiveGroupId) throw new Error("Grup modifier wajib dipilih.");
+      if (linkItem && (!linkQty.trim() || Number(linkQty) <= 0 || !trigger)) {
+        throw new Error("Isi Qty potong (>0) dan Waktu Potong Stok saat menautkan bahan.");
+      }
       const payload = {
         modifier_group_id: effectiveGroupId,
         name: mName.trim(),

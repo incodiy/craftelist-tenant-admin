@@ -19,9 +19,9 @@ import {
   type StatusTone,
 } from "@craftelist/ui/primitives";
 import { tenantRequest } from "@/lib/api-client";
+import { getInventoryItem } from "@/lib/catalog-api";
 import {
   createInventoryItem,
-  listInventoryItems,
   updateInventoryItem,
   type InventoryItemType,
   type MasterRefItem,
@@ -79,10 +79,10 @@ export function InventoryItemFormPage({
   const [hydratedId, setHydratedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
-  const itemsQuery = useQuery({
-    queryKey: ["tenant", "inventory-items", activeTenantId, "all"],
-    queryFn: () => listInventoryItems(auth),
-    enabled: mode === "edit" && Boolean(accessToken && activeTenantId),
+  const itemQuery = useQuery({
+    queryKey: ["tenant", "inventory-item-detail", activeTenantId, itemId],
+    queryFn: () => getInventoryItem(auth, itemId!),
+    enabled: mode === "edit" && Boolean(itemId && accessToken && activeTenantId),
   });
   const catsQuery = useQuery({
     queryKey: ["tenant", "masters", "categories", activeTenantId],
@@ -95,10 +95,7 @@ export function InventoryItemFormPage({
     enabled: Boolean(accessToken && activeTenantId),
   });
 
-  const existing = useMemo(() => {
-    if (mode !== "edit" || !itemId) return undefined;
-    return (itemsQuery.data?.data ?? []).find((i) => i.id === itemId);
-  }, [mode, itemId, itemsQuery.data]);
+  const existing = mode === "edit" ? itemQuery.data?.data : undefined;
 
   useEffect(() => {
     if (!existing || hydratedId === existing.id) return;
@@ -125,11 +122,14 @@ export function InventoryItemFormPage({
     [auth],
   );
 
-  const effectiveCatId = categoryId || catsQuery.data?.data[0]?.id || "";
-  const effectiveUnitId = unitId || unitsQuery.data?.data[0]?.id || "";
+  const effectiveCatId = categoryId;
+  const effectiveUnitId = unitId;
 
   const saveMut = useMutation({
     mutationFn: () => {
+      if (!effectiveCatId || !effectiveUnitId) {
+        throw new Error("Kategori dan Satuan Dasar wajib dipilih.");
+      }
       const payload = {
         sku_code: sku.trim(),
         name: name.trim(),
@@ -181,9 +181,9 @@ export function InventoryItemFormPage({
       </SurfaceCard>
     );
   }
-  if (mode === "edit" && itemsQuery.isLoading) return <SkeletonBlock className="h-80 w-full" />;
-  if (mode === "edit" && itemsQuery.isError) return <ErrorState message={itemsQuery.error.message} onRetry={() => void itemsQuery.refetch()} />;
-  if (mode === "edit" && !itemsQuery.isLoading && !existing) {
+  if (mode === "edit" && itemQuery.isLoading) return <SkeletonBlock className="h-80 w-full" />;
+  if (mode === "edit" && itemQuery.isError) return <ErrorState message={itemQuery.error.message} onRetry={() => void itemQuery.refetch()} />;
+  if (mode === "edit" && !itemQuery.isLoading && !existing) {
     return (
       <SurfaceCard className="mx-auto max-w-lg p-6">
         <EmptyState title="Item tidak ditemukan" description="Item persediaan mungkin telah dihapus." />
@@ -328,7 +328,7 @@ export function InventoryItemFormPage({
               </div>
             ) : null}
             <div className="flex flex-col gap-2 pt-1">
-              <ActionButton type="submit" disabled={saveMut.isPending} className="w-full justify-center">
+              <ActionButton type="submit" disabled={saveMut.isPending || !effectiveCatId || !effectiveUnitId} className="w-full justify-center">
                 {saveMut.isPending ? "Menyimpan..." : mode === "edit" ? "Simpan Perubahan" : "Simpan Item"}
               </ActionButton>
               <Link href="/catalog?tab=items" className="inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-[var(--border)] text-xs font-semibold hover:bg-[var(--surface-elevated)]">
