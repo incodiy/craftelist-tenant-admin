@@ -20,6 +20,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { tenantRequest } from "../lib/api-client";
 import { readApiBaseUrl } from "../lib/env";
 import { useTenantContextStore } from "../stores/tenant-context";
+import { getRoleMeta } from "@/features/settings/staff-config";
 import { findBreadcrumb, FOOTER_LINKS, NAV_GROUPS } from "./tenant-nav";
 
 function NavIcon({ d }: { d: string }) {
@@ -421,7 +422,7 @@ export function TenantShell({
                 initials={initials}
                 email={userEmail ?? "Pengguna Aktif"}
                 displayName={displayName}
-                roleLabel={activeRole ?? "TENANT"}
+                roleLabel={activeRole ? getRoleMeta(activeRole).label : "Anggota"}
                 tenantLabel={activeTenantLabel}
                 themePreference={themePref}
                 onThemeChange={(pref) => setThemePref(pref)}

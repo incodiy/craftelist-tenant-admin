@@ -9,12 +9,14 @@ import {
   CraftSelect,
   EmptyState,
   ErrorState,
+  ShieldAlert,
   SkeletonBlock,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { tenantRequest } from "@/lib/api-client";
 import { useTenantContextStore } from "@/stores/tenant-context";
+import { getRoleMeta } from "./staff-config";
 
 interface GatewayMeta {
   provider: string;
@@ -37,11 +39,12 @@ const PROVIDER_OPTIONS = [
 
 export function PaymentGatewayPanel() {
   const qc = useQueryClient();
-  const { accessToken, activeTenantId, hydrate } = useTenantContextStore();
+  const { accessToken, activeTenantId, activeRole, hydrate } = useTenantContextStore();
   useEffect(() => {
     hydrate();
   }, [hydrate]);
   const auth = { token: accessToken, tenantId: activeTenantId };
+  const isOwner = activeRole === "OWNER";
 
   const [provider, setProvider] = useState("XENDIT");
   const [apiKey, setApiKey] = useState("");
@@ -54,7 +57,7 @@ export function PaymentGatewayPanel() {
   const metaQuery = useQuery({
     queryKey: ["tenant", "gateway", activeTenantId],
     queryFn: () => tenantRequest<GatewayMeta | null>("/settings/payment-gateway", { method: "GET" }, auth),
-    enabled: Boolean(accessToken && activeTenantId),
+    enabled: Boolean(accessToken && activeTenantId && isOwner),
   });
 
   const saveMutation = useMutation({
@@ -95,6 +98,19 @@ export function PaymentGatewayPanel() {
         <Link href="/login" className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)]">
           Masuk ke Craftelist →
         </Link>
+      </SurfaceCard>
+    );
+  }
+  if (!isOwner) {
+    return (
+      <SurfaceCard className="mx-auto max-w-xl space-y-2 p-6">
+        <div className="flex items-center gap-2 text-[var(--danger-fg)]">
+          <ShieldAlert className="h-5 w-5" />
+          <h2 className="text-base font-bold">Eksklusif Pemilik Usaha</h2>
+        </div>
+        <p className="text-sm text-[var(--text-muted)]">
+          Kredensial BYO Payment Gateway dan token webhook hanya dapat dilihat atau diubah oleh Pemilik Usaha. Peran Anda saat ini: {getRoleMeta(activeRole).label}.
+        </p>
       </SurfaceCard>
     );
   }

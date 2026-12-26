@@ -320,7 +320,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Detail staf/member tenant beserta peran & penugasan outlet */
+        get: operations["getTenantMember"];
         put?: never;
         post?: never;
         /** Menonaktifkan (soft-delete) akses staf tenant */
@@ -2463,21 +2464,29 @@ export interface components {
             tenant_id: string;
             /** Format: uuid */
             user_id: string;
-            full_name?: string;
+            full_name: string;
+            email?: string | null;
             /** @enum {string} */
             role: "OWNER" | "ADMIN_OUTLET" | "CASHIER" | "KITCHEN_WAREHOUSE";
             is_active: boolean;
             outlet_ids: string[];
+            /** Format: date-time */
+            created_at: string;
         };
         InviteMemberRequest: {
-            identifier: string;
+            /** Format: uuid */
+            user_id?: string | null;
+            identifier?: string | null;
+            email?: string | null;
+            full_name?: string | null;
+            password?: string | null;
             /** @enum {string} */
-            role: "ADMIN_OUTLET" | "CASHIER" | "KITCHEN_WAREHOUSE";
-            outlet_ids: string[];
+            role: "OWNER" | "ADMIN_OUTLET" | "CASHIER" | "KITCHEN_WAREHOUSE";
+            outlet_ids?: string[];
         };
         UpdateMemberRequest: {
             /** @enum {string} */
-            role?: "ADMIN_OUTLET" | "CASHIER" | "KITCHEN_WAREHOUSE";
+            role?: "OWNER" | "ADMIN_OUTLET" | "CASHIER" | "KITCHEN_WAREHOUSE";
             is_active?: boolean;
         };
         AssignMemberOutletsRequest: {
@@ -5263,6 +5272,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantMemberEnvelope"];
+                };
+            };
+            /** @description Akses ditolak */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            409: components["responses"]["ConflictError"];
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    getTenantMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                membership_id: components["parameters"]["MembershipIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Detail staf tenant */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberEnvelope"];
+                };
+            };
+            /** @description Akses ditolak */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
