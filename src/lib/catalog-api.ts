@@ -29,6 +29,7 @@ export interface UpsertVariantPayload {
   po_quota_weight?: number;
   selling_price?: string;
   weight_gram?: string;
+  prep_time_minutes?: number;
   is_active?: boolean;
 }
 

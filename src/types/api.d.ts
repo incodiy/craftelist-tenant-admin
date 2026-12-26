@@ -1827,6 +1827,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/shifts/{shift_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan rekonsiliasi shift kasir (order, tunai vs non-tunai, refund, selisih) */
+        get: operations["getCashierShiftSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pos/sync/batch": {
         parameters: {
             query?: never;
@@ -2287,6 +2304,23 @@ export interface paths {
         put?: never;
         /** Unggah bukti bayar manual tanpa login menggunakan tracking_token (PRD-F-11) */
         post: operations["uploadGuestPaymentProof"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/tenants/{slug}/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Papan antrian publik bebas PII (sedang disiapkan vs siap diambil) */
+        get: operations["getPublicQueueBoard"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3316,13 +3350,17 @@ export interface components {
             po_quota_weight?: number;
             selling_price: components["schemas"]["DecimalString"];
             weight_gram?: components["schemas"]["DecimalString"];
+            prep_time_minutes?: number;
             is_active?: boolean;
         };
         ProductVariantDto: components["schemas"]["ProductVariantRequest"] & {
             /** Format: uuid */
             id: string;
+            prep_time_minutes: number;
             live_hpp_murni_low?: components["schemas"]["DecimalString"];
             is_margin_eroded: boolean;
+            available_qty?: components["schemas"]["DecimalString"];
+            has_expiring_soon: boolean;
         };
         ProductVariantEnvelope: {
             /** @constant */
@@ -4384,20 +4422,38 @@ export interface components {
             id: string;
             /** Format: uuid */
             outlet_id: string;
+            outlet_name?: string | null;
             /** Format: uuid */
             cashier_user_id: string;
+            cashier_name?: string | null;
             device_id?: string | null;
             /** Format: date-time */
             opened_at: string;
             opening_cash: components["schemas"]["DecimalString"];
             /** Format: date-time */
-            closed_at?: string;
+            closed_at?: string | null;
             expected_cash?: components["schemas"]["DecimalString"];
             actual_counted_cash?: components["schemas"]["DecimalString"];
             cash_variance?: components["schemas"]["DecimalString"];
-            variance_reason?: string;
+            variance_reason?: string | null;
             /** @enum {string} */
             status: "OPEN" | "CLOSED";
+        };
+        ShiftSummaryDto: {
+            shift: components["schemas"]["CashierShiftDto"];
+            orders_count: number;
+            voided_count: number;
+            cash_sales: components["schemas"]["DecimalString"];
+            non_cash_sales: components["schemas"]["DecimalString"];
+            cash_refunds: components["schemas"]["DecimalString"];
+            expected_cash: components["schemas"]["DecimalString"];
+            net_cash_delta: components["schemas"]["DecimalString"];
+        };
+        ShiftSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ShiftSummaryDto"];
         };
         CashierShiftEnvelope: {
             /** @constant */
@@ -4445,6 +4501,24 @@ export interface components {
                 }[];
             };
         };
+        PosSyncLotDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            outlet_id: string;
+            /** Format: uuid */
+            storage_location_id: string;
+            /** Format: uuid */
+            inventory_item_id: string;
+            item_sku: string;
+            item_name: string;
+            lot_code: string;
+            source_type: string;
+            /** Format: date */
+            expiry_date?: string | null;
+            qty_remaining: components["schemas"]["DecimalString"];
+            has_negative_conflict: boolean;
+        };
         PosSyncPullEnvelope: {
             /** @constant */
             success: true;
@@ -4453,7 +4527,7 @@ export interface components {
                 next_cursor: string;
                 products: components["schemas"]["ProductDto"][];
                 payment_methods: components["schemas"]["PaymentMethodDto"][];
-                lots: components["schemas"]["InventoryLotDto"][];
+                lots: components["schemas"]["PosSyncLotDto"][];
                 tax_enabled?: boolean;
                 tax_rate_pct?: components["schemas"]["DecimalString"];
                 service_charge_pct?: components["schemas"]["DecimalString"];
@@ -4571,7 +4645,12 @@ export interface components {
             paid_amount: components["schemas"]["DecimalString"];
             balance_due: components["schemas"]["DecimalString"];
             deposit_liability_amount: components["schemas"]["DecimalString"];
-            total_direct_cogs_snapshot: components["schemas"]["DecimalString"];
+            total_direct_cogs_snapshot?: components["schemas"]["DecimalString"];
+            queue_prefix?: string | null;
+            queue_no?: number | null;
+            queue_label?: string | null;
+            /** Format: date-time */
+            estimated_ready_at?: string | null;
             customer_name?: string | null;
             customer_phone?: string | null;
             delivery_address?: string | null;
@@ -5181,7 +5260,10 @@ export interface components {
                 service_charge_amount?: components["schemas"]["DecimalString"];
                 total_amount: components["schemas"]["DecimalString"];
                 /** Format: date-time */
-                reservation_expires_at?: string;
+                reservation_expires_at?: string | null;
+                queue_label?: string | null;
+                /** Format: date-time */
+                estimated_ready_at?: string | null;
             };
         };
         PublicOrderStatusEnvelope: {
@@ -5194,8 +5276,35 @@ export interface components {
                 total_amount: components["schemas"]["DecimalString"];
                 paid_amount: components["schemas"]["DecimalString"];
                 /** Format: date */
-                pickup_date?: string;
+                pickup_date?: string | null;
+                queue_label?: string | null;
+                /** Format: date-time */
+                estimated_ready_at?: string | null;
             };
+        };
+        PublicQueueItemDto: {
+            queue_label: string;
+            /** @enum {string} */
+            order_type: "WALK_IN" | "PRE_ORDER";
+            /** @enum {string} */
+            status: "CONFIRMED" | "IN_PRODUCTION" | "READY";
+            /** Format: date-time */
+            estimated_ready_at?: string | null;
+        };
+        PublicQueueBoardDto: {
+            /** Format: uuid */
+            outlet_id: string;
+            outlet_name: string;
+            /** Format: date */
+            queue_date: string;
+            preparing: components["schemas"]["PublicQueueItemDto"][];
+            ready: components["schemas"]["PublicQueueItemDto"][];
+        };
+        PublicQueueBoardEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PublicQueueBoardDto"];
         };
         GuestPaymentProofRequest: {
             tracking_token: string;
@@ -6347,6 +6456,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -6434,6 +6549,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -6521,6 +6642,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -6608,6 +6735,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -6695,6 +6828,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -6782,6 +6921,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -6892,6 +7037,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -6979,6 +7130,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -7089,6 +7246,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -7176,6 +7339,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -7514,6 +7683,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -7786,6 +7961,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -7961,6 +8142,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -8399,6 +8586,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -9035,6 +9228,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -9105,6 +9304,30 @@ export interface operations {
                 };
             };
             409: components["responses"]["ConflictError"];
+        };
+    };
+    getCashierShiftSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shift_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftSummaryEnvelope"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     syncPosBatch: {
@@ -9983,6 +10206,31 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getPublicQueueBoard: {
+        parameters: {
+            query?: {
+                outlet_id?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicQueueBoardEnvelope"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     listOptInDirectoryOutlets: {
         parameters: {
             query?: {
@@ -10014,6 +10262,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -10061,6 +10315,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+                category_id?: string;
+                barcode?: string;
+                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
+                outlet_id?: string;
+                in_stock_only?: boolean;
             };
             header?: never;
             path?: never;

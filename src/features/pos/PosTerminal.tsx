@@ -1,132 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import {
+  AlertTriangle,
   CraftSelect,
   EmptyState,
   ErrorState,
-  SkeletonBlock,
+  Monitor,
   StatusBadge,
-  SurfaceCard,
+  Tv,
 } from "@craftelist/ui/primitives";
-import { tenantRequest } from "@/lib/api-client";
-import { addDaysToIsoDate, getLocalTodayIso } from "@/lib/date-utils";
-import {
-  addOrderPayment,
-  createOrder,
-  getOrderDetail,
-  listShifts,
-  makeIdemKey,
-  type CashierShift,
-  type OrderRecord,
-} from "@/lib/f5-api";
-import { computeOrderPreview, listPromotions, type PromotionRecord } from "@/lib/f6b-api";
-import { useTenantContextStore } from "@/stores/tenant-context";
-import { PosCartPanel, type CartLine } from "./PosCartPanel";
-import {
-  PosPaymentSheet,
-  PosReceiptPreview,
-  type PaymentMethodOption,
-} from "./PosPaymentSheet";
-
-interface ProductVariantRow {
-  id: string;
-  sku_code: string;
-  name: string;
-  selling_price: string;
-  is_active: boolean;
-}
-
-interface ProductRow {
-  id: string;
-  name: string;
-  variants?: ProductVariantRow[];
-}
-
-interface OutletOption {
-  id: string;
-  name: string;
-}
-
-interface TenantTaxProfile {
-  tax_enabled: boolean;
-  tax_rate_pct: string;
-  service_charge_pct: string;
-}
+import { PosCartPanel } from "./PosCartPanel";
+import { PosCatalogGrid } from "./PosCatalogGrid";
+import { PosModifierModal } from "./PosModifierModal";
+import { PosPaymentSheet } from "./PosPaymentSheet";
+import { PosReceiptPreview } from "./PosReceiptPreview";
+import { PosProductDetailModal } from "./PosProductDetailModal";
+import { usePosSession } from "./usePosSession";
 
 export function PosTerminal() {
-  const token = useTenantContextStore((s) => s.accessToken);
-  const tenantId = useTenantContextStore((s) => s.activeTenantId);
-  const hydrate = useTenantContextStore((s) => s.hydrate);
+  const s = usePosSession();
   const searchRef = useRef<HTMLInputElement>(null);
-
-  const [hydrated, setHydrated] = useState(false);
-  const [products, setProducts] = useState<ProductRow[]>([]);
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodOption[]>([]);
-  const [outlets, setOutlets] = useState<OutletOption[]>([]);
-  const [outletId, setOutletId] = useState("");
-  const [activeShift, setActiveShift] = useState<CashierShift | null>(null);
-  const [search, setSearch] = useState("");
-  const [orderType, setOrderType] = useState<"WALK_IN" | "PRE_ORDER">("WALK_IN");
-  const [pickupDate, setPickupDate] = useState(
-    () => addDaysToIsoDate(getLocalTodayIso(), 1),
-  );
-  const [cart, setCart] = useState<CartLine[]>([]);
-  const [promoCode, setPromoCode] = useState("");
-  const [activePromos, setActivePromos] = useState<PromotionRecord[]>([]);
-  const [taxProfile, setTaxProfile] = useState<TenantTaxProfile>({
-    tax_enabled: false,
-    tax_rate_pct: "0",
-    service_charge_pct: "0",
-  });
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [receiptOrder, setReceiptOrder] = useState<OrderRecord | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    hydrate();
-    setHydrated(true);
-  }, [hydrate]);
-
-  const loadData = useCallback(async () => {
-    if (!hydrated) return;
-    if (!token || !tenantId) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const auth = { token, tenantId };
-      const [pRes, pmRes, oRes, sRes, profRes, promoRes] = await Promise.all([
-        tenantRequest<ProductRow[]>("/products?per_page=100", { method: "GET" }, auth),
-        tenantRequest<PaymentMethodOption[]>("/masters/payment-methods?per_page=50", { method: "GET" }, auth),
-        tenantRequest<OutletOption[]>("/outlets?per_page=50", { method: "GET" }, auth),
-        listShifts(auth, { status: "OPEN" }),
-        tenantRequest<TenantTaxProfile>("/tenant/profile", { method: "GET" }, auth),
-        listPromotions(auth, true),
-      ]);
-      setProducts(pRes.data ?? []);
-      setPaymentMethods(pmRes.data ?? []);
-      const oList = oRes.data ?? [];
-      setOutlets(oList);
-      setOutletId((prev) => prev || oList[0]?.id || "");
-      setActiveShift((sRes.data ?? [])[0] ?? null);
-      if (profRes.data) setTaxProfile(profRes.data);
-      setActivePromos(promoRes.data ?? []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal memuat katalog POS.");
-    } finally {
-      setLoading(false);
-    }
-  }, [hydrated, token, tenantId]);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -135,297 +30,260 @@ export function PosTerminal() {
       if (e.key === "F2") {
         e.preventDefault();
         searchRef.current?.focus();
-      } else if (e.key === "F4" && cart.length > 0 && activeShift) {
+      } else if (e.key === "F4" && (s.pendingOrder || (s.cart.length > 0 && s.activeShift))) {
         e.preventDefault();
-        setCheckoutOpen(true);
-      } else if (e.key === "F8") {
+        s.setCheckoutOpen(true);
+      } else if (e.key === "F8" && !s.pendingOrder) {
         e.preventDefault();
-        setOrderType((prev) => (prev === "WALK_IN" ? "PRE_ORDER" : "WALK_IN"));
+        s.setOrderType((prev) => (prev === "WALK_IN" ? "PRE_ORDER" : "WALK_IN"));
+        s.setPage(1);
+      } else if (e.key === "F9" && s.cart.length > 0 && !s.pendingOrder) {
+        e.preventDefault();
+        s.handleHoldCart();
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cart.length, activeShift]);
+  }, [s]);
 
-  if (hydrated && (!token || !tenantId)) {
+  if (s.hydrated && !s.auth) {
     return (
-      <SurfaceCard className="mx-auto max-w-lg p-6">
+      <div className="mx-auto max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
         <EmptyState
           title="Sesi kasir belum aktif"
           description="Silakan masuk terlebih dahulu untuk memuat katalog produk, status shift, dan memproses transaksi POS."
         />
         <Link
           href="/login"
-          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--primary)] px-5 text-sm font-semibold text-white"
+          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--primary-fg)]"
         >
           Masuk ke Craftelist →
         </Link>
-      </SurfaceCard>
+      </div>
     );
   }
 
-  const flatVariants = products.flatMap((p) =>
-    (p.variants ?? [])
-      .filter((v) => v.is_active)
-      .map((v) => ({
-        id: v.id,
-        sku: v.sku_code,
-        label: `${p.name} — ${v.name}`,
-        price: Number(v.selling_price),
-      })),
-  );
-  const filtered = flatVariants.filter(
-    (v) =>
-      v.label.toLowerCase().includes(search.toLowerCase()) ||
-      v.sku.toLowerCase().includes(search.toLowerCase()),
-  );
-  const subtotalAmount = cart.reduce((acc, it) => acc + it.price * it.qty, 0);
-  const totalItems = cart.reduce((acc, it) => acc + it.qty, 0);
-  const matchedPromo = activePromos.find(
-    (p) => p.code.toUpperCase() === promoCode.trim().toUpperCase(),
-  );
-  const pricing = computeOrderPreview({
-    subtotal: subtotalAmount,
-    discountValue: matchedPromo ? Number(matchedPromo.discount_value) : 0,
-    promoType: matchedPromo ? matchedPromo.promo_type : null,
-    minOrderAmount: matchedPromo ? Number(matchedPromo.min_order_amount) : 0,
-    totalQty: totalItems,
-    taxEnabled: taxProfile.tax_enabled,
-    taxRatePct: Number(taxProfile.tax_rate_pct || 0),
-    serviceChargePct: Number(taxProfile.service_charge_pct || 0),
-  });
-  const totalAmount = pricing.total;
-  const qtyByVariant = new Map(cart.map((c) => [c.variantId, c.qty]));
-
-  function addToCart(v: { id: string; sku: string; label: string; price: number }) {
-    setCart((prev) => {
-      const idx = prev.findIndex((c) => c.variantId === v.id);
-      if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = { ...next[idx], qty: next[idx].qty + 1 };
-        return next;
-      }
-      return [...prev, { variantId: v.id, sku: v.sku, name: v.label, price: v.price, qty: 1, notes: "" }];
-    });
-  }
-
-  async function handleCheckout(pay: {
-    paymentMethodId: string;
-    paymentKind: "FULL" | "DEPOSIT_DP";
-    amount: string;
-  }) {
-    if (!token || !tenantId || !outletId || cart.length === 0) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const auth = { token, tenantId };
-      const created = await createOrder(
-        auth,
-        {
-          outlet_id: outletId,
-          cashier_shift_id: activeShift?.id,
-          channel: "WEB_POS",
-          order_type: orderType,
-          fulfillment_type: "PICKUP",
-          pickup_date: orderType === "PRE_ORDER" ? pickupDate : undefined,
-          promo_code: promoCode.trim() || undefined,
-          items: cart.map((c) => ({
-            product_variant_id: c.variantId,
-            qty: String(c.qty),
-            notes: c.notes.trim() || undefined,
-          })),
-        },
-        makeIdemKey("web-pos-ord"),
-      );
-      const serverPayAmount =
-        pay.paymentKind === "FULL" ? created.data.total_amount : pay.amount;
-      await addOrderPayment(
-        auth,
-        created.data.id,
-        {
-          payment_method_id: pay.paymentMethodId,
-          payment_kind: pay.paymentKind,
-          amount: serverPayAmount,
-        },
-        makeIdemKey("web-pos-pay"),
-      );
-      const detail = await getOrderDetail(auth, created.data.id);
-      setReceiptOrder(detail.data);
-      setCart([]);
-      setPromoCode("");
-      setCheckoutOpen(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Transaksi gagal diproses.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-sm">
         <div>
-          <h1 className="text-lg font-bold tracking-tight">Web POS Kasir</h1>
+          <h1 className="text-lg font-bold tracking-tight text-[var(--text)]">Web POS Kasir</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <StatusBadge label="● DARING" tone="success" />
-            {activeShift ? (
-              <StatusBadge label="Shift Aktif" tone="info" />
+            {s.activeOutlet ? (
+              <StatusBadge
+                label={s.activeOutlet.is_open ? "Outlet Buka" : "Outlet Tutup"}
+                tone={s.activeOutlet.is_open ? "success" : "danger"}
+              />
+            ) : null}
+            {s.activeShift ? (
+              <StatusBadge label={`Shift Aktif · ${s.activeOutlet?.name ?? ""}`} tone="info" />
             ) : (
               <Link
                 href="/pos/shifts"
-                className="rounded-full bg-[var(--warning-bg)] px-3 py-0.5 text-xs font-semibold text-[var(--warning)] transition hover:opacity-85"
+                className="rounded-full bg-[var(--warning-bg)] px-3 py-0.5 text-xs font-semibold text-[var(--warning-fg)] transition hover:opacity-85"
               >
                 Shift Belum Dibuka — Buka di Sini →
               </Link>
             )}
-            <span className="text-xs text-[var(--text-muted)]">
-              {flatVariants.length} SKU tersedia
-            </span>
           </div>
         </div>
-
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/pos/customer-display"
+            target="_blank"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]"
+          >
+            <Monitor className="h-3.5 w-3.5" /> Layar Pelanggan
+          </Link>
+          <Link
+            href="/pos/queue"
+            target="_blank"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]"
+          >
+            <Tv className="h-3.5 w-3.5" /> Antrian TV
+          </Link>
           <CraftSelect
             id="pos-outlet-select"
-            value={outletId}
-            onChange={setOutletId}
+            value={s.outletId}
+            onChange={(next) => {
+              s.setOutletId(next);
+              s.setPage(1);
+              s.setDeliveryZoneId("");
+            }}
             placeholder="Memuat outlet..."
-            className="w-52"
-            options={outlets.map((o) => ({ value: o.id, label: o.name }))}
+            className="w-56"
+            options={s.outlets.map((o) => ({
+              value: o.id,
+              label: `${o.name} (${o.is_open ? "Buka" : "Tutup"})`,
+            }))}
           />
           <button
             type="button"
-            onClick={() => void loadData()}
-            className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold transition hover:border-[var(--primary)]"
+            onClick={() => {
+              void s.loadMetadata();
+              void s.loadCatalog();
+            }}
+            className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold hover:border-[var(--primary)]"
           >
             Muat Ulang
           </button>
         </div>
       </header>
 
-      {error ? <ErrorState message={error} onRetry={() => void loadData()} /> : null}
+      {s.loadError ? <ErrorState message={s.loadError} onRetry={() => void s.loadMetadata()} /> : null}
+      {s.feedback ? (
+        <div
+          className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium ${
+            s.feedback.kind === "success"
+              ? "border-[var(--success)]/40 bg-[var(--success-bg)] text-[var(--success-fg)]"
+              : "border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger-fg)]"
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            {s.feedback.kind === "error" ? <AlertTriangle className="h-4 w-4 shrink-0" /> : null}
+            {s.feedback.text}
+          </span>
+          <button type="button" onClick={() => s.setFeedback(null)} className="text-[11px] font-bold underline">
+            Tutup
+          </button>
+        </div>
+      ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[1.65fr_1fr]">
-        <SurfaceCard className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              ref={searchRef}
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="[F2] Cari SKU atau nama produk..."
-              className="min-h-11 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3.5 text-sm outline-none transition focus:border-[var(--primary)]"
-            />
-            {search ? (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                className="min-h-11 rounded-xl border border-[var(--border)] px-3 text-xs font-semibold"
-              >
-                Reset
-              </button>
-            ) : null}
-          </div>
-
-          {loading ? (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              <SkeletonBlock className="h-28 w-full rounded-2xl" />
-              <SkeletonBlock className="h-28 w-full rounded-2xl" />
-              <SkeletonBlock className="h-28 w-full rounded-2xl" />
-            </div>
-          ) : filtered.length === 0 ? (
-            <EmptyState
-              title="Produk tidak ditemukan"
-              description="Coba kata kunci lain atau tambahkan produk di menu Bahan & Katalog."
-            />
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {filtered.map((v) => {
-                const inCart = qtyByVariant.get(v.id) ?? 0;
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => addToCart(v)}
-                    className={`group relative flex flex-col justify-between rounded-2xl border p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-md ${
-                      inCart > 0
-                        ? "border-[var(--primary)] bg-[var(--primary)]/5"
-                        : "border-[var(--border)] bg-[var(--surface-elevated)] hover:border-[var(--primary)]"
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="rounded-md bg-[var(--surface)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-muted)]">
-                          {v.sku}
-                        </span>
-                        {inCart > 0 ? (
-                          <span className="rounded-full bg-[var(--primary)] px-2 py-0.5 text-[10px] font-bold text-white">
-                            {inCart}×
-                          </span>
-                        ) : null}
-                      </div>
-                      <div className="mt-2 line-clamp-2 text-sm font-semibold leading-snug">
-                        {v.label}
-                      </div>
-                    </div>
-                    <div className="mt-3 flex items-center justify-between">
-                      <span className="font-mono text-sm font-bold text-[var(--primary)] tabular-nums">
-                        Rp {Math.round(v.price).toLocaleString("id-ID")}
-                      </span>
-                      <span className="rounded-lg border border-[var(--border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-muted)] group-hover:border-[var(--primary)] group-hover:text-[var(--primary)]">
-                        + Tambah
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </SurfaceCard>
+        <PosCatalogGrid
+          searchRef={searchRef}
+          search={s.search}
+          onSearchChange={s.setSearch}
+          onBarcodeEnter={(code) => void s.handleBarcodeEnter(code)}
+          categories={s.categories}
+          categoryId={s.categoryId}
+          onCategoryChange={(id) => {
+            s.setCategoryId(id);
+            s.setPage(1);
+          }}
+          orderType={s.orderType}
+          inStockOnly={s.inStockOnly}
+          onInStockOnlyChange={(val) => {
+            s.setInStockOnly(val);
+            s.setPage(1);
+          }}
+          products={s.products}
+          qtyByVariant={s.qtyByVariant}
+          page={s.page}
+          totalPages={s.totalPages}
+          totalCount={s.totalCount}
+          loading={s.metaLoading || s.catalogLoading}
+          onPageChange={s.setPage}
+          onQuickAdd={(p, v) => void s.handleQuickAdd(p, v)}
+          onOpenDetail={s.setDetailProduct}
+        />
 
         <PosCartPanel
-          cart={cart}
-          orderType={orderType}
-          pickupDate={pickupDate}
-          promoCode={promoCode}
-          subtotalAmount={pricing.subtotal}
-          discountAmount={pricing.discount}
-          serviceChargeAmount={pricing.serviceCharge}
-          taxAmount={pricing.tax}
-          totalAmount={totalAmount}
-          totalItems={totalItems}
-          hasActiveShift={Boolean(activeShift)}
-          onOrderTypeChange={setOrderType}
-          onPickupDateChange={setPickupDate}
-          onPromoCodeChange={setPromoCode}
+          cart={s.cart}
+          orderType={s.orderType}
+          fulfillmentType={s.fulfillmentType}
+          pickupDate={s.pickupDate}
+          promoCode={s.promoCode}
+          promoStatus={s.promoCheck}
+          deliveryZones={s.deliveryZones}
+          deliveryZoneId={s.deliveryZoneId}
+          deliveryAddress={s.deliveryAddress}
+          poQuotaInfo={s.poQuotaInfo}
+          pricing={s.pricing}
+          totalItems={s.totalItems}
+          totalQuotaWeight={s.totalQuotaWeight}
+          hasActiveShift={Boolean(s.activeShift)}
+          outletIsOpen={s.activeOutlet?.is_open ?? true}
+          heldCarts={s.heldCarts}
+          pendingOrderNo={s.pendingOrder?.order.order_no ?? null}
+          onOrderTypeChange={(m) => {
+            s.setOrderType(m);
+            s.setPage(1);
+          }}
+          onFulfillmentChange={s.setFulfillmentType}
+          onPickupDateChange={s.setPickupDate}
+          onDeliveryZoneChange={s.setDeliveryZoneId}
+          onDeliveryAddressChange={s.setDeliveryAddress}
+          onPromoCodeChange={s.setPromoCode}
           onUpdateQty={(idx, delta) =>
-            setCart((prev) =>
+            s.setCart((prev) =>
               prev[idx].qty + delta <= 0
                 ? prev.filter((_, i) => i !== idx)
                 : prev.map((it, i) => (i === idx ? { ...it, qty: it.qty + delta } : it)),
             )
           }
           onUpdateNotes={(idx, notes) =>
-            setCart((prev) => prev.map((it, i) => (i === idx ? { ...it, notes } : it)))
+            s.setCart((prev) => prev.map((it, i) => (i === idx ? { ...it, notes } : it)))
           }
-          onClear={() => setCart([])}
-          onCheckout={() => setCheckoutOpen(true)}
+          onHoldCart={s.handleHoldCart}
+          onRecallCart={s.recallHeldCart}
+          onDeleteHeldCart={s.deleteHeldCart}
+          onClear={() => s.setCart([])}
+          onCheckout={() => s.setCheckoutOpen(true)}
         />
       </div>
 
-      {checkoutOpen ? (
-        <PosPaymentSheet
-          totalAmount={totalAmount}
-          orderType={orderType}
-          paymentMethods={paymentMethods}
-          busy={busy}
-          onCancel={() => setCheckoutOpen(false)}
-          onConfirm={(p) => void handleCheckout(p)}
+      <footer className="flex flex-wrap items-center justify-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-[11px] text-[var(--text-muted)]">
+        <span><kbd className="rounded border border-[var(--border)] bg-[var(--surface-elevated)] px-1.5 py-0.5 font-mono">F2</kbd> Cari / Scan Barcode</span>
+        <span><kbd className="rounded border border-[var(--border)] bg-[var(--surface-elevated)] px-1.5 py-0.5 font-mono">F4</kbd> Bayar Sekarang</span>
+        <span><kbd className="rounded border border-[var(--border)] bg-[var(--surface-elevated)] px-1.5 py-0.5 font-mono">F8</kbd> Ganti Walk-In / Pre-Order</span>
+        <span><kbd className="rounded border border-[var(--border)] bg-[var(--surface-elevated)] px-1.5 py-0.5 font-mono">F9</kbd> Parkir Keranjang</span>
+      </footer>
+
+      {s.auth ? (
+        <PosProductDetailModal
+          open={Boolean(s.detailProduct)}
+          auth={s.auth}
+          product={s.detailProduct}
+          orderType={s.orderType}
+          onClose={() => s.setDetailProduct(null)}
+          onPickVariant={(prod, variant, groups) => {
+            s.setDetailProduct(null);
+            if (groups.length > 0) {
+              s.setModPick({ product: prod, variant, groups });
+            } else {
+              s.appendCartLine(prod, variant, [], "");
+            }
+          }}
         />
       ) : null}
 
-      {receiptOrder ? (
-        <PosReceiptPreview order={receiptOrder} onClose={() => setReceiptOrder(null)} />
+      <PosModifierModal
+        open={Boolean(s.modPick)}
+        product={s.modPick?.product ?? null}
+        variant={s.modPick?.variant ?? null}
+        groups={s.modPick?.groups ?? []}
+        onClose={() => s.setModPick(null)}
+        onConfirm={(modifiers, notes) => {
+          if (s.modPick) s.appendCartLine(s.modPick.product, s.modPick.variant, modifiers, notes);
+          s.setModPick(null);
+        }}
+      />
+
+      <PosPaymentSheet
+        key={s.pendingOrder?.order.id ?? `pay-${s.checkoutOpen}`}
+        open={s.checkoutOpen}
+        totalScaled={s.effectiveTotalScaled}
+        orderType={s.orderType}
+        pendingOrderNo={s.pendingOrder?.order.order_no ?? null}
+        completedPartsCount={s.pendingOrder?.paidParts ?? 0}
+        paymentMethods={s.paymentMethods}
+        busy={s.busy}
+        onCancel={() => s.setCheckoutOpen(false)}
+        onConfirm={(payments) => void s.handleCheckout(payments)}
+      />
+
+      {s.receiptOrder && s.auth ? (
+        <PosReceiptPreview
+          auth={s.auth}
+          order={s.receiptOrder}
+          tenantName={s.tenantProfile.business_name}
+          outletName={s.activeOutlet?.name ?? ""}
+          outletAddress={s.activeOutlet?.address}
+          paymentMethodName={s.lastPaymentMethodName}
+          onClose={() => s.setReceiptOrder(null)}
+        />
       ) : null}
     </div>
   );

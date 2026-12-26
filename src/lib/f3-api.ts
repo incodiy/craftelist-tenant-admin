@@ -64,9 +64,12 @@ export interface ProductVariantDto {
   po_quota_weight: number;
   selling_price: string;
   weight_gram?: string | null;
+  prep_time_minutes?: number;
   is_active: boolean;
   live_hpp_murni_low?: string | null;
   is_margin_eroded: boolean;
+  available_qty?: string | null;
+  has_expiring_soon?: boolean;
 }
 
 export interface ProductDto {
@@ -283,6 +286,7 @@ export function createProductVariant(
     product_fulfillment_mode: FulfillmentMode;
     po_quota_weight: number;
     selling_price: string;
+    prep_time_minutes?: number;
   },
 ) {
   return tenantRequest<ProductVariantDto>(

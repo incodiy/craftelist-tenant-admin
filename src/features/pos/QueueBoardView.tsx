@@ -1,0 +1,231 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  Clock,
+  CraftSelect,
+  EmptyState,
+  ErrorState,
+  SkeletonBlock,
+  StatusBadge,
+  Tv,
+} from "@craftelist/ui/primitives";
+import { readApiBaseUrl } from "@/lib/env";
+import { getPosTenantProfile, listPosOutlets, type PosOutletOption } from "@/lib/pos-api";
+import { useTenantContextStore } from "@/stores/tenant-context";
+import { formatEtaTime } from "./pos-utils";
+
+interface PublicQueueItem {
+  queue_label: string;
+  order_type: string;
+  status: string;
+  estimated_ready_at?: string | null;
+}
+
+interface PublicQueueBoard {
+  outlet_id: string;
+  outlet_name: string;
+  queue_date: string;
+  preparing: PublicQueueItem[];
+  ready: PublicQueueItem[];
+}
+
+export function QueueBoardView() {
+  const token = useTenantContextStore((s) => s.accessToken);
+  const tenantId = useTenantContextStore((s) => s.activeTenantId);
+  const hydrate = useTenantContextStore((s) => s.hydrate);
+  const [hydrated, setHydrated] = useState(false);
+  const [slug, setSlug] = useState("");
+  const [tenantName, setTenantName] = useState("");
+  const [outlets, setOutlets] = useState<PosOutletOption[]>([]);
+  const [outletId, setOutletId] = useState("");
+  const [board, setBoard] = useState<PublicQueueBoard | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [clock, setClock] = useState("");
+
+  useEffect(() => {
+    hydrate();
+    setHydrated(true);
+  }, [hydrate]);
+
+  useEffect(() => {
+    const tick = () =>
+      setClock(new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }));
+    tick();
+    const id = setInterval(tick, 10000);
+    return () => clearInterval(id);
+  }, []);
+
+  const auth = useMemo(() => (token && tenantId ? { token, tenantId } : null), [token, tenantId]);
+
+  useEffect(() => {
+    if (!hydrated || !auth) {
+      if (hydrated) setLoading(false);
+      return;
+    }
+    Promise.all([getPosTenantProfile(auth), listPosOutlets(auth)])
+      .then(([prof, oRes]) => {
+        if (prof.data) {
+          setSlug(prof.data.slug);
+          setTenantName(prof.data.business_name);
+        }
+        const list = oRes.data ?? [];
+        setOutlets(list);
+        setOutletId((prev) => prev || list[0]?.id || "");
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Gagal memuat profil outlet.");
+        setLoading(false);
+      });
+  }, [hydrated, auth]);
+
+  const fetchBoard = useCallback(async () => {
+    if (!slug || !outletId) return;
+    setError(null);
+    try {
+      const base = readApiBaseUrl().replace(/\/api\/v1$/, "");
+      const res = await fetch(
+        `${base}/api/v1/public/tenants/${encodeURIComponent(slug)}/queue?outlet_id=${encodeURIComponent(outletId)}`,
+        { cache: "no-store" },
+      );
+      const json = (await res.json()) as { success?: boolean; message?: string; data?: PublicQueueBoard };
+      if (!res.ok || !json.success || !json.data) {
+        throw new Error(json.message ?? `HTTP ${res.status}`);
+      }
+      setBoard(json.data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal memuat papan antrian.");
+    } finally {
+      setLoading(false);
+    }
+  }, [slug, outletId]);
+
+  useEffect(() => {
+    if (!slug || !outletId) return;
+    void fetchBoard();
+    const id = setInterval(() => void fetchBoard(), 10000);
+    return () => clearInterval(id);
+  }, [slug, outletId, fetchBoard]);
+
+  if (hydrated && !auth) {
+    return (
+      <div className="mx-auto max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
+        <EmptyState
+          title="Masuk untuk membuka papan antrian cabang"
+          description="Sesi staf dibutuhkan untuk memilih outlet aktif. Data yang ditampilkan bebas PII pelanggan."
+        />
+        <Link
+          href="/login"
+          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--primary-fg)]"
+        >
+          Masuk →
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[var(--bg)] p-6 text-[var(--text)]">
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-6 py-4 shadow-sm">
+        <div className="flex items-center gap-3">
+          <Tv className="h-8 w-8 text-[var(--primary)]" />
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">
+              Papan Antrian — {tenantName || "Outlet"}
+            </h1>
+            <p className="text-xs text-[var(--text-muted)]">
+              Pembaruan otomatis setiap 10 detik · Bebas data pribadi (UU PDP)
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <CraftSelect
+            id="queue-outlet-select"
+            value={outletId}
+            onChange={setOutletId}
+            className="w-56"
+            options={outlets.map((o) => ({ value: o.id, label: o.name }))}
+          />
+          <StatusBadge label={clock} tone="info" dot />
+        </div>
+      </header>
+
+      {error ? <ErrorState message={error} onRetry={() => void fetchBoard()} /> : null}
+
+      {loading ? (
+        <div className="grid gap-6 md:grid-cols-2">
+          <SkeletonBlock className="h-96 rounded-3xl" />
+          <SkeletonBlock className="h-96 rounded-3xl" />
+        </div>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2">
+          <section className="rounded-3xl border border-[var(--warning)]/40 bg-[var(--surface)] p-6 shadow-sm">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Clock className="h-6 w-6 text-[var(--warning-fg)]" />
+                <h2 className="text-2xl font-bold">Sedang Disiapkan</h2>
+              </div>
+              <StatusBadge label={`${board?.preparing.length ?? 0}`} tone="warning" />
+            </div>
+            {(board?.preparing.length ?? 0) === 0 ? (
+              <p className="py-16 text-center text-base text-[var(--text-muted)]">
+                Tidak ada pesanan dalam antrian persiapan.
+              </p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {board?.preparing.map((item) => (
+                  <div
+                    key={item.queue_label}
+                    className="rounded-2xl border border-[var(--warning)]/30 bg-[var(--warning-bg)] p-5 text-center"
+                  >
+                    <div className="font-mono text-4xl font-extrabold text-[var(--warning-fg)] tabular-nums">
+                      #{item.queue_label}
+                    </div>
+                    <div className="mt-1 text-xs font-semibold text-[var(--text-muted)]">
+                      {item.order_type === "PRE_ORDER" ? "Pre-Order" : "Walk-In"}
+                      {item.estimated_ready_at ? ` · ±${formatEtaTime(item.estimated_ready_at)} WIB` : ""}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-3xl border border-[var(--success)]/40 bg-[var(--surface)] p-6 shadow-sm">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-6 w-6 text-[var(--success-fg)]" />
+                <h2 className="text-2xl font-bold">Siap Diambil</h2>
+              </div>
+              <StatusBadge label={`${board?.ready.length ?? 0}`} tone="success" />
+            </div>
+            {(board?.ready.length ?? 0) === 0 ? (
+              <p className="py-16 text-center text-base text-[var(--text-muted)]">
+                Belum ada pesanan yang siap diambil saat ini.
+              </p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {board?.ready.map((item) => (
+                  <div
+                    key={item.queue_label}
+                    className="rounded-2xl border-2 border-[var(--success)] bg-[var(--success-bg)] p-6 text-center shadow-sm"
+                  >
+                    <div className="font-mono text-5xl font-extrabold text-[var(--success-fg)] tabular-nums">
+                      #{item.queue_label}
+                    </div>
+                    <div className="mt-1 text-xs font-semibold text-[var(--text-muted)]">
+                      Silakan menuju meja pengambilan
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

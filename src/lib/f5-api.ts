@@ -2,6 +2,7 @@ import type { components } from "../types/api";
 import { tenantRequest, type TenantAuthOptions } from "./api-client";
 
 export type CashierShift = components["schemas"]["CashierShiftDto"];
+export type ShiftSummary = components["schemas"]["ShiftSummaryDto"];
 export type PoQuota = components["schemas"]["PoQuotaDto"];
 export type OrderItemModifier = components["schemas"]["OrderItemModifierDto"];
 export type OrderItem = components["schemas"]["OrderItemDto"];
@@ -53,6 +54,32 @@ export function closeShift(
 ) {
   return tenantRequest<CashierShift>(
     `/shifts/${shiftId}/close`,
+    { method: "POST", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
+export function getShiftSummary(auth: TenantAuthOptions, shiftId: string) {
+  return tenantRequest<ShiftSummary>(`/shifts/${shiftId}/summary`, { method: "GET" }, auth);
+}
+
+export interface OrderNotificationResult {
+  log_id: string;
+  channel: string;
+  event_type: string;
+  status: string;
+  recipient_masked: string;
+  message_preview: string;
+  whatsapp_share_url?: string | null;
+}
+
+export function sendOrderNotification(
+  auth: TenantAuthOptions,
+  orderId: string,
+  payload: { channel: "EMAIL" | "WHATSAPP"; event_type: "DIGITAL_RECEIPT" | "PO_CONFIRMED" | "PO_READY" | "PO_BALANCE_REMINDER"; recipient?: string },
+) {
+  return tenantRequest<OrderNotificationResult>(
+    `/orders/${orderId}/notifications/send`,
     { method: "POST", body: JSON.stringify(payload) },
     auth,
   );
