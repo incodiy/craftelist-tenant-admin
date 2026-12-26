@@ -1098,6 +1098,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar riwayat impor CSV tenant (paginated) */
+        get: operations["listDataImportJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/templates/{import_type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unduh templat CSV UTF-8 BOM siap Excel per tipe impor */
+        get: operations["downloadImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/imports/{import_type}": {
         parameters: {
             query?: never;
@@ -1107,7 +1141,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Unggah & validasi awal impor massal CSV/XLSX -> PREVIEW_READY (PRD-F-23) */
+        /** Unggah & validasi awal impor massal CSV -> PREVIEW_READY (PRD-F-23) */
         post: operations["createDataImportJob"];
         delete?: never;
         options?: never;
@@ -1126,7 +1160,8 @@ export interface paths {
         get: operations["getDataImportJob"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Soft-delete draf/gagal import job (menolak COMMITTED dengan 409) */
+        delete: operations["deleteDataImportJob"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1141,7 +1176,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mengonfirmasi & memasukkan baris valid impor ke DB (PREVIEW_READY -> COMMITTED) */
+        /** Mengonfirmasi & memasukkan baris valid impor ke DB secara atomik (PREVIEW_READY -> COMMITTED) */
         post: operations["commitDataImportJob"];
         delete?: never;
         options?: never;
@@ -3044,8 +3079,30 @@ export interface components {
             };
         };
         CreateImportJobRequest: {
+            csv_content: string;
             /** Format: uuid */
-            source_asset_id: string;
+            source_asset_id?: string | null;
+        };
+        ImportRowErrorDto: {
+            row_number: number;
+            message: string;
+        };
+        ImportCommitSummaryDto: {
+            created_count: number;
+            updated_count: number;
+            skipped_count: number;
+        };
+        ImportPreviewReportDto: {
+            total_rows: number;
+            valid_rows: number;
+            error_rows: number;
+            delimiter?: string | null;
+            headers?: string[];
+            preview_rows?: {
+                [key: string]: string;
+            }[];
+            errors: components["schemas"]["ImportRowErrorDto"][];
+            summary?: components["schemas"]["ImportCommitSummaryDto"] | null;
         };
         DataImportJobDto: {
             /** Format: uuid */
@@ -3054,16 +3111,45 @@ export interface components {
             import_type: "INVENTORY_ITEMS" | "PRODUCTS" | "RECIPES" | "OPENING_LOTS";
             /** @enum {string} */
             status: "VALIDATING" | "PREVIEW_READY" | "COMMITTED" | "FAILED";
+            /** Format: uuid */
+            source_asset_id: string;
+            /** Format: date-time */
+            created_at: string;
             total_rows: number;
             valid_rows: number;
             error_rows: number;
-            validation_errors?: string[];
+            report: components["schemas"]["ImportPreviewReportDto"];
+        };
+        DataImportJobListItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            import_type: "INVENTORY_ITEMS" | "PRODUCTS" | "RECIPES" | "OPENING_LOTS";
+            /** @enum {string} */
+            status: "VALIDATING" | "PREVIEW_READY" | "COMMITTED" | "FAILED";
+            /** Format: uuid */
+            source_asset_id: string;
+            total_rows: number;
+            valid_rows: number;
+            error_rows: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            summary?: components["schemas"]["ImportCommitSummaryDto"] | null;
         };
         DataImportJobEnvelope: {
             /** @constant */
             success: true;
             message: string;
             data: components["schemas"]["DataImportJobDto"];
+        };
+        DataImportJobListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["DataImportJobListItemDto"][];
+            meta: components["schemas"]["PaginatedMeta"];
         };
         PurchaseOrderItemInput: {
             /** Format: uuid */
@@ -6865,6 +6951,53 @@ export interface operations {
             };
         };
     };
+    listDataImportJobs: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+                import_type?: "INVENTORY_ITEMS" | "PRODUCTS" | "RECIPES" | "OPENING_LOTS";
+                status?: "VALIDATING" | "PREVIEW_READY" | "COMMITTED" | "FAILED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataImportJobListEnvelope"];
+                };
+            };
+        };
+    };
+    downloadImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_type: "INVENTORY_ITEMS" | "PRODUCTS" | "RECIPES" | "OPENING_LOTS";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
     createDataImportJob: {
         parameters: {
             query?: never;
@@ -6911,6 +7044,27 @@ export interface operations {
                     "application/json": components["schemas"]["DataImportJobEnvelope"];
                 };
             };
+        };
+    };
+    deleteDataImportJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dihapus */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["ConflictError"];
         };
     };
     commitDataImportJob: {
