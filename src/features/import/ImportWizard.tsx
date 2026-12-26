@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ConfirmDialog,
@@ -26,7 +27,8 @@ import {
   type ImportTypeSlug,
 } from "@/lib/imports-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
-import { canRunImports, getImportTypeMeta } from "./import-config";
+import { canRunImports, getImportTypeMeta, parseImportHubTab, type ImportHubTab } from "./import-config";
+import { ImportExportTab } from "./ImportExportTab";
 import { ImportHistoryTab } from "./ImportHistoryTab";
 import { ImportPreviewPanel } from "./ImportPreviewPanel";
 import { ImportUploadStep, type UploadedCsvFile } from "./ImportUploadStep";
@@ -35,6 +37,8 @@ type FeedbackState = { kind: "success" | "error"; text: string } | null;
 
 export function ImportWizard() {
   const qc = useQueryClient();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { accessToken, activeTenantId, activeRole, hydrate } = useTenantContextStore();
 
   useEffect(() => {
@@ -44,7 +48,19 @@ export function ImportWizard() {
   const auth = { token: accessToken, tenantId: activeTenantId };
   const isAllowed = !activeRole || canRunImports(activeRole);
 
-  const [tab, setTab] = useState<"wizard" | "history">("wizard");
+  const [tab, setTab] = useState<ImportHubTab>(() => parseImportHubTab(searchParams.get("tab")));
+  useEffect(() => {
+    const q = parseImportHubTab(searchParams.get("tab"));
+    setTab(q);
+  }, [searchParams]);
+
+  const handleSelectTab = (next: string) => {
+    const parsed = parseImportHubTab(next);
+    setTab(parsed);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", parsed);
+    router.replace(`/onboarding/import?${params.toString()}`, { scroll: false });
+  };
   const [importType, setImportType] = useState<ImportTypeSlug>("inventory-items");
   const [uploadedFile, setUploadedFile] = useState<UploadedCsvFile | null>(null);
   const [usePasteMode, setUsePasteMode] = useState(false);
@@ -223,9 +239,10 @@ export function ImportWizard() {
         tabs={[
           { id: "wizard", label: "Wizard Impor" },
           { id: "history", label: "Riwayat Impor" },
+          { id: "export", label: "Ekspor Data" },
         ]}
         activeId={tab}
-        onChange={(next) => setTab(next as "wizard" | "history")}
+        onChange={handleSelectTab}
       />
 
       {feedback ? (
@@ -335,7 +352,7 @@ export function ImportWizard() {
               />
             ) : null}
           </div>
-        ) : (
+        ) : tab === "history" ? (
           <ImportHistoryTab
             items={historyItems}
             isLoading={historyQuery.isLoading}
@@ -350,6 +367,8 @@ export function ImportWizard() {
             onDownloadSource={(assetId) => void handleDownloadSource(assetId)}
             onRequestDelete={setDeleteTarget}
           />
+        ) : (
+          <ImportExportTab auth={auth} onFeedback={setFeedback} />
         )}
       </InventoryTabLayout>
 

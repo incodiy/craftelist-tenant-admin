@@ -154,3 +154,29 @@ export function getPrivateAssetSignedUrl(assetId: string, auth: TenantAuthOption
     auth,
   );
 }
+
+export async function exportCsvRoundTrip(
+  importType: ImportTypeSlug,
+  auth: TenantAuthOptions,
+  params?: { outletId?: string; includeZeroStock?: boolean },
+): Promise<{ filename: string; blob: Blob; rowCount: number }> {
+  const qs = new URLSearchParams();
+  if (params?.outletId) qs.set("outlet_id", params.outletId);
+  if (params?.includeZeroStock) qs.set("include_zero_stock", "true");
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  const url = `${readApiBaseUrl()}/imports/exports/${importType}${suffix}`;
+  const res = await fetch(url, {
+    method: "GET",
+    headers: buildTenantHeaders(auth.tenantId ?? null, auth.token),
+  });
+  if (!res.ok) {
+    throw new Error(`Gagal mengekspor data CSV (HTTP ${res.status}).`);
+  }
+  const disp = res.headers.get("Content-Disposition") ?? "";
+  const match = disp.match(/filename="([^"]+)"/);
+  const filename = match?.[1] ?? `export_${importType}.csv`;
+  const rowCountHeader = Number(res.headers.get("X-Export-Row-Count") ?? "0");
+  const rowCount = Number.isFinite(rowCountHeader) ? rowCountHeader : 0;
+  const blob = await res.blob();
+  return { filename, blob, rowCount };
+}

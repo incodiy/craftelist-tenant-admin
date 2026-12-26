@@ -1132,6 +1132,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/imports/exports/{import_type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ekspor CSV round-trip server-authoritative simetris dengan templat impor (PRD-F-23) */
+        get: operations["exportRoundtripCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/imports/{import_type}": {
         parameters: {
             query?: never;
@@ -6996,6 +7013,42 @@ export interface operations {
                     "text/csv": string;
                 };
             };
+        };
+    };
+    exportRoundtripCsv: {
+        parameters: {
+            query?: {
+                outlet_id?: string;
+                include_zero_stock?: boolean;
+            };
+            header?: never;
+            path: {
+                import_type: "INVENTORY_ITEMS" | "PRODUCTS" | "RECIPES" | "OPENING_LOTS";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV export UTF-8 BOM (sanitasi CWE-1236) */
+            200: {
+                headers: {
+                    "X-Export-Row-Count"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Akses ditolak (khusus Owner/Admin Outlet) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationError"];
         };
     };
     createDataImportJob: {

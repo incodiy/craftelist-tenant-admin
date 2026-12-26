@@ -5,6 +5,7 @@ import {
   IMPORT_TYPE_LIST,
   labelImportStatus,
   MAX_CSV_UPLOAD_BYTES,
+  parseImportHubTab,
   toneForImportStatus,
   validateCsvFileClient,
 } from "../src/features/import/import-config";
@@ -47,5 +48,13 @@ describe("import-config helpers", () => {
     expect(
       validateCsvFileClient({ name: "besar.csv", size: MAX_CSV_UPLOAD_BYTES + 1 }),
     ).toMatch(/2 MB/);
+  });
+
+  it("parses import hub tab query parameter safely", () => {
+    expect(parseImportHubTab("export")).toBe("export");
+    expect(parseImportHubTab("history")).toBe("history");
+    expect(parseImportHubTab("wizard")).toBe("wizard");
+    expect(parseImportHubTab("unknown")).toBe("wizard");
+    expect(parseImportHubTab(null)).toBe("wizard");
   });
 });

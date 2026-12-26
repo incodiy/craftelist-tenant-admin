@@ -147,6 +147,14 @@ export function validateCsvFileClient(file: { name: string; size: number }): str
   return null;
 }
 
+export type ImportHubTab = "wizard" | "history" | "export";
+
+export function parseImportHubTab(raw: string | null | undefined): ImportHubTab {
+  if (raw === "history") return "history";
+  if (raw === "export") return "export";
+  return "wizard";
+}
+
 export function formatImportDateTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso || "—";
