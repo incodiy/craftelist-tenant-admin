@@ -123,6 +123,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/me/privacy-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar riwayat permintaan ekspor & penghapusan akun milik sendiri */
+        get: operations["listMyPrivacyRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/privacy-requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Membatalkan permintaan privasi yang masih PENDING milik sendiri */
+        delete: operations["cancelMyPrivacyRequest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/privacy-requests/{request_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mengunduh snapshot JSON data pribadi untuk tiket EXPORT milik sendiri */
+        get: operations["downloadMyPrivacyExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/privacy-consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar bukti persetujuan kebijakan privasi (UU PDP) milik sendiri */
+        get: operations["listMyPrivacyConsents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/me/device-tokens": {
         parameters: {
             query?: never;
@@ -2358,23 +2426,59 @@ export interface components {
             message: string;
             data: components["schemas"]["UserProfileDto"];
         };
+        PrivacyRequestInput: {
+            /** @enum {string} */
+            source_channel?: "WEB" | "MOBILE_APP" | "API";
+            reason?: string | null;
+        };
         PrivacyRequestDto: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
             request_type: "EXPORT" | "DELETION";
             /** @enum {string} */
+            source_channel: "WEB" | "MOBILE_APP" | "API";
+            /** @enum {string} */
             status: "PENDING" | "PROCESSING" | "COMPLETED" | "REJECTED";
+            reason?: string | null;
             /** Format: uuid */
-            export_asset_id?: string;
+            export_asset_id?: string | null;
+            /** Format: date-time */
+            completed_at?: string | null;
             /** Format: date-time */
             created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PrivacyConsentDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenant_id?: string | null;
+            /** @enum {string} */
+            controller_scope: "PLATFORM" | "TENANT";
+            policy_version: string;
+            /** Format: date-time */
+            consented_at: string;
         };
         PrivacyRequestEnvelope: {
             /** @constant */
             success: true;
             message: string;
             data: components["schemas"]["PrivacyRequestDto"];
+        };
+        PrivacyRequestListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PrivacyRequestDto"][];
+            meta: components["schemas"]["PaginatedMeta"];
+        };
+        PrivacyConsentListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PrivacyConsentDto"][];
         };
         RegisterDeviceTokenRequest: {
             /** @enum {string} */
@@ -5101,8 +5205,21 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PrivacyRequestInput"];
+            };
+        };
         responses: {
+            /** @description Tiket ekspor aktif eksisting dikembalikan (idempoten) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyRequestEnvelope"];
+                };
+            };
             /** @description Permintaan ekspor dibuat */
             202: {
                 headers: {
@@ -5121,12 +5238,21 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["DeleteAccountRequest"];
+                "application/json": components["schemas"]["PrivacyRequestInput"];
             };
         };
         responses: {
+            /** @description Tiket penghapusan aktif eksisting dikembalikan (idempoten) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyRequestEnvelope"];
+                };
+            };
             /** @description Permintaan penghapusan akun dibuat */
             202: {
                 headers: {
@@ -5134,6 +5260,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrivacyRequestEnvelope"];
+                };
+            };
+        };
+    };
+    listMyPrivacyRequests: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["PageParam"];
+                per_page?: components["parameters"]["PerPageParam"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Riwayat permintaan privasi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyRequestListEnvelope"];
+                };
+            };
+        };
+    };
+    cancelMyPrivacyRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Permintaan dibatalkan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyRequestEnvelope"];
+                };
+            };
+            409: components["responses"]["ConflictError"];
+        };
+    };
+    downloadMyPrivacyExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Berkas JSON snapshot data pribadi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    listMyPrivacyConsents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Riwayat persetujuan privasi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyConsentListEnvelope"];
                 };
             };
         };
