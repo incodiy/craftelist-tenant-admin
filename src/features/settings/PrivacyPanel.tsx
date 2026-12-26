@@ -264,11 +264,25 @@ export function PrivacyPanel() {
         </SurfaceCard>
 
         <SurfaceCard className="flex flex-col justify-between gap-3 border-[var(--danger)]/35">
-          <div className="space-y-1">
+          <div className="space-y-2">
             <h2 className="text-sm font-bold text-[var(--danger-fg)]">Hak Penghapusan Akun</h2>
             <p className="text-xs text-[var(--text-muted)]">
               Ajukan anonimisasi PII akun mandiri. Tiket berstatus Menunggu tetap dapat dibatalkan bila salah klik.
             </p>
+            <div className="space-y-1">
+              <label htmlFor="privacy-delete-reason" className="block text-xs font-semibold text-[var(--text)]">
+                Alasan (opsional)
+              </label>
+              <textarea
+                id="privacy-delete-reason"
+                rows={2}
+                maxLength={500}
+                placeholder="Ceritakan alasan Anda jika berkenan..."
+                value={deleteReason}
+                onChange={(e) => setDeleteReason(e.target.value)}
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
+              />
+            </div>
           </div>
           <button
             type="button"
@@ -401,24 +415,11 @@ export function PrivacyPanel() {
         title="Ajukan Penghapusan Akun?"
         description="Sesuai UU PDP, permintaan penghapusan akan dicatat. Anda tetap dapat membatalkannya selama masih berstatus Menunggu."
         confirmLabel={deleteMutation.isPending ? "Mengajukan..." : "Ajukan Hapus"}
+        danger
+        loading={deleteMutation.isPending}
         onCancel={() => setConfirmDelete(false)}
         onConfirm={() => deleteMutation.mutate()}
-      >
-        <div className="mt-3 space-y-1">
-          <label htmlFor="privacy-delete-reason" className="block text-xs font-semibold text-[var(--text)]">
-            Alasan (opsional)
-          </label>
-          <textarea
-            id="privacy-delete-reason"
-            rows={2}
-            maxLength={500}
-            placeholder="Ceritakan alasan Anda jika berkenan..."
-            value={deleteReason}
-            onChange={(e) => setDeleteReason(e.target.value)}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
-          />
-        </div>
-      </ConfirmDialog>
+      />
 
       <ConfirmDialog
         open={Boolean(confirmCancel)}
