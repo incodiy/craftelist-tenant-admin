@@ -2435,7 +2435,10 @@ export interface components {
             service_charge_pct: components["schemas"]["DecimalString"];
             /** @enum {string} */
             status: "TRIAL" | "ACTIVE" | "GRACE_PERIOD" | "SUSPENDED";
-            white_label_enabled?: boolean;
+            white_label_enabled: boolean;
+            /** Format: uuid */
+            logo_asset_id?: string | null;
+            logo_public_url?: string | null;
         };
         UpdateTenantProfileRequest: {
             business_name?: string;
@@ -2443,6 +2446,9 @@ export interface components {
             tax_enabled?: boolean;
             tax_rate_pct?: components["schemas"]["DecimalString"];
             service_charge_pct?: components["schemas"]["DecimalString"];
+            /** Format: uuid */
+            logo_asset_id?: string | null;
+            clear_logo?: boolean | null;
         };
         TenantProfileEnvelope: {
             /** @constant */
