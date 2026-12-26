@@ -146,13 +146,32 @@ export function buildOrderColumns() {
     },
     {
       key: "pickup_date",
-      label_id: "Jadwal Ambil",
-      label_en: "Pickup Date",
+      label_id: "Jadwal & Kurir",
+      label_en: "Schedule & Courier",
       sortable: true,
-      render: (val: unknown) => (
-        <span className="text-xs text-[var(--text-muted)] tabular-nums">
-          {val ? String(val) : "Hari ini"}
-        </span>
+      render: (_val: unknown, row: OrderTableRow) => (
+        <div className="space-y-0.5 text-xs">
+          <div className="text-[var(--text)] tabular-nums">
+            {row.serving_at
+              ? new Date(String(row.serving_at)).toLocaleString("id-ID", {
+                  dateStyle: "short",
+                  timeStyle: "short",
+                })
+              : row.pickup_date
+                ? String(row.pickup_date)
+                : "Hari ini"}
+          </div>
+          {row.production_start_date ? (
+            <p className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+              Start: {String(row.production_start_date)}
+            </p>
+          ) : null}
+          {row.courier_name ? (
+            <p className="text-[10px] font-semibold text-[var(--primary)]">
+              Kurir: {String(row.courier_name)}
+            </p>
+          ) : null}
+        </div>
       ),
     },
     {

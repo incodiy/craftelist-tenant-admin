@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
@@ -33,14 +34,18 @@ interface PublicQueueBoard {
 }
 
 export function QueueBoardView() {
+  const searchParams = useSearchParams();
+  const urlSlug = searchParams.get("slug")?.trim() ?? "";
+  const urlOutletId = searchParams.get("outlet_id")?.trim() ?? "";
+
   const token = useTenantContextStore((s) => s.accessToken);
   const tenantId = useTenantContextStore((s) => s.activeTenantId);
   const hydrate = useTenantContextStore((s) => s.hydrate);
   const [hydrated, setHydrated] = useState(false);
-  const [slug, setSlug] = useState("");
+  const [slug, setSlug] = useState(urlSlug);
   const [tenantName, setTenantName] = useState("");
   const [outlets, setOutlets] = useState<PosOutletOption[]>([]);
-  const [outletId, setOutletId] = useState("");
+  const [outletId, setOutletId] = useState(urlOutletId);
   const [board, setBoard] = useState<PublicQueueBoard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +67,11 @@ export function QueueBoardView() {
   const auth = useMemo(() => (token && tenantId ? { token, tenantId } : null), [token, tenantId]);
 
   useEffect(() => {
+    if (urlSlug) {
+      setSlug(urlSlug);
+      if (urlOutletId) setOutletId(urlOutletId);
+      return;
+    }
     if (!hydrated || !auth) {
       if (hydrated) setLoading(false);
       return;
@@ -80,15 +90,16 @@ export function QueueBoardView() {
         setError(err instanceof Error ? err.message : "Gagal memuat profil outlet.");
         setLoading(false);
       });
-  }, [hydrated, auth]);
+  }, [urlSlug, urlOutletId, hydrated, auth]);
 
   const fetchBoard = useCallback(async () => {
-    if (!slug || !outletId) return;
+    if (!slug) return;
     setError(null);
     try {
       const base = readApiBaseUrl().replace(/\/api\/v1$/, "");
+      const qs = outletId ? `?outlet_id=${encodeURIComponent(outletId)}` : "";
       const res = await fetch(
-        `${base}/api/v1/public/tenants/${encodeURIComponent(slug)}/queue?outlet_id=${encodeURIComponent(outletId)}`,
+        `${base}/api/v1/public/tenants/${encodeURIComponent(slug)}/queue${qs}`,
         { cache: "no-store" },
       );
       const json = (await res.json()) as { success?: boolean; message?: string; data?: PublicQueueBoard };
@@ -96,6 +107,7 @@ export function QueueBoardView() {
         throw new Error(json.message ?? `HTTP ${res.status}`);
       }
       setBoard(json.data);
+      if (!outletId) setOutletId(json.data.outlet_id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal memuat papan antrian.");
     } finally {
@@ -104,25 +116,27 @@ export function QueueBoardView() {
   }, [slug, outletId]);
 
   useEffect(() => {
-    if (!slug || !outletId) return;
+    if (!slug) return;
     void fetchBoard();
     const id = setInterval(() => void fetchBoard(), 10000);
     return () => clearInterval(id);
   }, [slug, outletId, fetchBoard]);
 
-  if (hydrated && !auth) {
+  if (hydrated && !urlSlug && !auth) {
     return (
-      <div className="mx-auto max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
-        <EmptyState
-          title="Masuk untuk membuka papan antrian cabang"
-          description="Sesi staf dibutuhkan untuk memilih outlet aktif. Data yang ditampilkan bebas PII pelanggan."
-        />
-        <Link
-          href="/login"
-          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--primary-fg)]"
-        >
-          Masuk →
-        </Link>
+      <div className="flex min-h-screen items-center justify-center p-6">
+        <div className="w-full max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
+          <EmptyState
+            title="Buka dari Web POS atau Masuk Terlebih Dahulu"
+            description="Gunakan tombol Antrian TV di Web POS agar tautan cabang (?slug=...) terisi otomatis tanpa perlu login ulang, atau masuk dengan sesi staf."
+          />
+          <Link
+            href="/login"
+            className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--primary-fg)]"
+          >
+            Masuk →
+          </Link>
+        </div>
       </div>
     );
   }
@@ -134,21 +148,25 @@ export function QueueBoardView() {
           <Tv className="h-8 w-8 text-[var(--primary)]" />
           <div>
             <h1 className="text-2xl font-bold tracking-tight">
-              Papan Antrian — {tenantName || "Outlet"}
+              Papan Antrian — {tenantName || board?.outlet_name || slug || "Outlet"}
             </h1>
             <p className="text-xs text-[var(--text-muted)]">
+              {board?.outlet_name ? `${board.outlet_name} · ` : ""}
+              {board?.queue_date ? `Tanggal ${board.queue_date} · ` : ""}
               Pembaruan otomatis setiap 10 detik · Bebas data pribadi (UU PDP)
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <CraftSelect
-            id="queue-outlet-select"
-            value={outletId}
-            onChange={setOutletId}
-            className="w-56"
-            options={outlets.map((o) => ({ value: o.id, label: o.name }))}
-          />
+          {outlets.length > 0 ? (
+            <CraftSelect
+              id="queue-outlet-select"
+              value={outletId}
+              onChange={setOutletId}
+              className="w-56"
+              options={outlets.map((o) => ({ value: o.id, label: o.name }))}
+            />
+          ) : null}
           <StatusBadge label={clock} tone="info" dot />
         </div>
       </header>

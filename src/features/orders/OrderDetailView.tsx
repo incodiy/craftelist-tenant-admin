@@ -42,6 +42,7 @@ import {
   TERMINAL_ORDER_STATUSES,
   VERIFICATION_META,
 } from "./orderColumns";
+import { OrderDeliveryCard } from "./OrderDeliveryCard";
 import { OrderNotifyBar } from "./OrderNotifyBar";
 import { PaymentProofModal } from "./PaymentProofModal";
 
@@ -425,6 +426,13 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           ]}
         />
       </div>
+
+      <OrderDeliveryCard
+        auth={auth}
+        order={order}
+        canEdit={!isTerminal && (canVerifyOrSettle || canAdvanceKitchen)}
+        onUpdated={refreshOrder}
+      />
 
       <OrderNotifyBar
         auth={auth}

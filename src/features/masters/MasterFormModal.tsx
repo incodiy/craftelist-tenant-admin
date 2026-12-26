@@ -17,6 +17,7 @@ import {
   type MasterSlug,
 } from "@/lib/masters-api";
 import { listOutlets } from "@/lib/outlets-api";
+import { MasterCourierFields } from "./MasterCourierFields";
 import {
   CATEGORY_SCOPE_OPTIONS,
   diffMasterPatch,
@@ -46,6 +47,12 @@ function buildInitialState(slug: MasterSlug, row?: MasterRecord | null): Record<
       return { code: "", name: "", default_allocation: "BISNIS", is_cogs_excluded_operational: true };
     case "delivery-zones":
       return { outlet_id: "", name: "", max_distance_km: "", flat_fee: "0", is_active: true };
+    case "couriers":
+      return {
+        outlet_id: "", code: "", name: "", courier_kind: "INTERNAL",
+        default_fee: "0", estimated_minutes: "30",
+        contact_name: "", contact_phone: "", vehicle_info: "", is_active: true,
+      };
     default:
       return {};
   }
@@ -110,6 +117,19 @@ function normalizePayload(slug: MasterSlug, form: Record<string, unknown>): Reco
         flat_fee: s("flat_fee") || "0",
         is_active: Boolean(form.is_active),
       };
+    case "couriers":
+      return {
+        outlet_id: s("outlet_id") || null,
+        code: s("code").toUpperCase(),
+        name: s("name"),
+        courier_kind: s("courier_kind") || "INTERNAL",
+        default_fee: s("default_fee") || "0",
+        estimated_minutes: Math.max(0, Math.floor(Number(form.estimated_minutes) || 0)),
+        contact_name: s("contact_name") || null,
+        contact_phone: s("contact_phone") || null,
+        vehicle_info: s("vehicle_info") || null,
+        is_active: Boolean(form.is_active),
+      };
     default:
       return form;
   }
@@ -142,7 +162,7 @@ export function MasterFormModal({
     }
   }, [open, slug, editing]);
 
-  const needOutlets = slug === "warehouses" || slug === "delivery-zones";
+  const needOutlets = slug === "warehouses" || slug === "delivery-zones" || slug === "couriers";
   const needWarehouses = slug === "storage-locations";
   const needUnits = slug === "unit-conversions";
   const needCats = slug === "categories";
@@ -170,7 +190,9 @@ export function MasterFormModal({
 
   const outletOpts = useMemo(
     () => [
-      ...(slug === "warehouses" ? [{ value: "", label: "Gudang Umum (Lintas Outlet)" }] : []),
+      ...(slug === "warehouses" || slug === "couriers"
+        ? [{ value: "", label: slug === "couriers" ? "Semua Outlet (Lintas Cabang)" : "Gudang Umum (Lintas Outlet)" }]
+        : []),
       ...(outletsQ.data?.data ?? []).map((o) => ({ value: o.id, label: `${o.name} (${o.code})` })),
     ],
     [outletsQ.data, slug],
@@ -214,6 +236,10 @@ export function MasterFormModal({
       if (slug === "delivery-zones" && patch.max_distance_km === null) {
         patch.clear_max_distance = true;
         delete patch.max_distance_km;
+      }
+      if (slug === "couriers" && patch.outlet_id === null) {
+        patch.clear_outlet = true;
+        delete patch.outlet_id;
       }
       if (Object.keys(patch).length === 0) {
         throw new Error("Tidak ada perubahan untuk disimpan.");
@@ -437,6 +463,15 @@ export function MasterFormModal({
               <span>Aktif di Storefront</span>
             </label>
           </>
+        ) : null}
+
+        {slug === "couriers" ? (
+          <MasterCourierFields
+            form={form}
+            outletOpts={outletOpts}
+            inputCls={inputCls}
+            setField={setField}
+          />
         ) : null}
 
         <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-3">

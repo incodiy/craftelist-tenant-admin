@@ -7,6 +7,8 @@ import {
   CraftSelect,
   EmptyState,
   ErrorState,
+  ExternalLink,
+  HelpCircle,
   Monitor,
   StatusBadge,
   Tv,
@@ -15,8 +17,9 @@ import { PosCartPanel } from "./PosCartPanel";
 import { PosCatalogGrid } from "./PosCatalogGrid";
 import { PosModifierModal } from "./PosModifierModal";
 import { PosPaymentSheet } from "./PosPaymentSheet";
-import { PosReceiptPreview } from "./PosReceiptPreview";
 import { PosProductDetailModal } from "./PosProductDetailModal";
+import { PosReceiptPreview } from "./PosReceiptPreview";
+import { PosShortcutsModal } from "./PosShortcutsModal";
 import { usePosSession } from "./usePosSession";
 
 export function PosTerminal() {
@@ -26,7 +29,13 @@ export function PosTerminal() {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      if (e.key === "F1" || (!inInput && e.key === "?")) {
+        e.preventDefault();
+        s.setShortcutsOpen((prev) => !prev);
+        return;
+      }
+      if (inInput) return;
       if (e.key === "F2") {
         e.preventDefault();
         searchRef.current?.focus();
@@ -45,6 +54,29 @@ export function PosTerminal() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [s]);
+
+  function openExternalDisplay(path: string, windowName: string) {
+    const win =
+      s.displayOpenMode === "window"
+        ? window.open(
+            path,
+            windowName,
+            "popup=yes,width=1280,height=800,menubar=no,toolbar=no,location=no,status=no",
+          )
+        : window.open(path, "_blank", "noopener");
+    if (!win) {
+      s.setFeedback({
+        kind: "error",
+        text: "Popup diblokir oleh browser. Izinkan popup untuk situs ini atau ubah mode ke Tab Baru.",
+      });
+    } else if (s.displayOpenMode === "window") {
+      win.focus();
+    }
+  }
+
+  const queueUrl = s.tenantProfile.slug
+    ? `/pos/queue?slug=${encodeURIComponent(s.tenantProfile.slug)}${s.outletId ? `&outlet_id=${encodeURIComponent(s.outletId)}` : ""}`
+    : "/pos/queue";
 
   if (s.hydrated && !s.auth) {
     return (
@@ -89,20 +121,37 @@ export function PosTerminal() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/pos/customer-display"
-            target="_blank"
+          <button
+            type="button"
+            onClick={() => openExternalDisplay("/pos/customer-display", "craftelist-customer-display")}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]"
           >
             <Monitor className="h-3.5 w-3.5" /> Layar Pelanggan
-          </Link>
-          <Link
-            href="/pos/queue"
-            target="_blank"
+          </button>
+          <button
+            type="button"
+            onClick={() => openExternalDisplay(queueUrl, "craftelist-queue-tv")}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]"
           >
             <Tv className="h-3.5 w-3.5" /> Antrian TV
-          </Link>
+          </button>
+          <button
+            type="button"
+            onClick={s.toggleDisplayOpenMode}
+            title="Klik untuk mengganti mode buka Layar Pelanggan & Antrian TV"
+            className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--text-muted)] hover:border-[var(--primary)] hover:text-[var(--text)]"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            {s.displayOpenMode === "window" ? "Jendela" : "Tab"}
+          </button>
+          <button
+            type="button"
+            onClick={() => s.setShortcutsOpen(true)}
+            title="Daftar pintasan keyboard (F1 atau ?)"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]"
+          >
+            <HelpCircle className="h-3.5 w-3.5" /> Pintasan
+          </button>
           <CraftSelect
             id="pos-outlet-select"
             value={s.outletId}
@@ -110,9 +159,10 @@ export function PosTerminal() {
               s.setOutletId(next);
               s.setPage(1);
               s.setDeliveryZoneId("");
+              s.handleCourierChange("");
             }}
             placeholder="Memuat outlet..."
-            className="w-56"
+            className="w-52"
             options={s.outlets.map((o) => ({
               value: o.id,
               label: `${o.name} (${o.is_open ? "Buka" : "Tutup"})`,
@@ -176,6 +226,7 @@ export function PosTerminal() {
           loading={s.metaLoading || s.catalogLoading}
           onPageChange={s.setPage}
           onQuickAdd={(p, v) => void s.handleQuickAdd(p, v)}
+          onDecrementVariant={s.handleDecrementVariant}
           onOpenDetail={s.setDetailProduct}
         />
 
@@ -184,10 +235,18 @@ export function PosTerminal() {
           orderType={s.orderType}
           fulfillmentType={s.fulfillmentType}
           pickupDate={s.pickupDate}
+          productionStartDate={s.productionStartDate}
+          servingTime={s.servingTime}
+          poLeadHint={s.poLeadHint}
           promoCode={s.promoCode}
           promoStatus={s.promoCheck}
           deliveryZones={s.deliveryZones}
           deliveryZoneId={s.deliveryZoneId}
+          couriers={s.couriers}
+          courierId={s.courierId}
+          driverName={s.driverName}
+          driverPhone={s.driverPhone}
+          trackingRef={s.trackingRef}
           deliveryAddress={s.deliveryAddress}
           poQuotaInfo={s.poQuotaInfo}
           pricing={s.pricing}
@@ -203,7 +262,13 @@ export function PosTerminal() {
           }}
           onFulfillmentChange={s.setFulfillmentType}
           onPickupDateChange={s.setPickupDate}
+          onProductionStartDateChange={s.setProductionStartDate}
+          onServingTimeChange={s.setServingTime}
           onDeliveryZoneChange={s.setDeliveryZoneId}
+          onCourierChange={s.handleCourierChange}
+          onDriverNameChange={s.setDriverName}
+          onDriverPhoneChange={s.setDriverPhone}
+          onTrackingRefChange={s.setTrackingRef}
           onDeliveryAddressChange={s.setDeliveryAddress}
           onPromoCodeChange={s.setPromoCode}
           onUpdateQty={(idx, delta) =>
@@ -224,12 +289,7 @@ export function PosTerminal() {
         />
       </div>
 
-      <footer className="flex flex-wrap items-center justify-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-[11px] text-[var(--text-muted)]">
-        <span><kbd className="rounded border border-[var(--border)] bg-[var(--surface-elevated)] px-1.5 py-0.5 font-mono">F2</kbd> Cari / Scan Barcode</span>
-        <span><kbd className="rounded border border-[var(--border)] bg-[var(--surface-elevated)] px-1.5 py-0.5 font-mono">F4</kbd> Bayar Sekarang</span>
-        <span><kbd className="rounded border border-[var(--border)] bg-[var(--surface-elevated)] px-1.5 py-0.5 font-mono">F8</kbd> Ganti Walk-In / Pre-Order</span>
-        <span><kbd className="rounded border border-[var(--border)] bg-[var(--surface-elevated)] px-1.5 py-0.5 font-mono">F9</kbd> Parkir Keranjang</span>
-      </footer>
+      <PosShortcutsModal open={s.shortcutsOpen} onClose={() => s.setShortcutsOpen(false)} />
 
       {s.auth ? (
         <PosProductDetailModal
@@ -270,7 +330,11 @@ export function PosTerminal() {
         completedPartsCount={s.pendingOrder?.paidParts ?? 0}
         paymentMethods={s.paymentMethods}
         busy={s.busy}
-        onCancel={() => s.setCheckoutOpen(false)}
+        onCancel={() => {
+          s.setCheckoutOpen(false);
+          s.setPreviewPm(null);
+        }}
+        onMethodPreviewChange={s.setPreviewPm}
         onConfirm={(payments) => void s.handleCheckout(payments)}
       />
 

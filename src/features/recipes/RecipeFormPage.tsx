@@ -60,6 +60,7 @@ export function RecipeFormPage({
   const [outputId, setOutputId] = useState("");
   const [mult, setMult] = useState("1");
   const [yieldQty, setYieldQty] = useState("1");
+  const [estPrepMinutes, setEstPrepMinutes] = useState("0");
   const [laborLow, setLaborLow] = useState("20");
   const [laborHigh, setLaborHigh] = useState("30");
   const [opsLow, setOpsLow] = useState("10");
@@ -94,6 +95,7 @@ export function RecipeFormPage({
     setOutputId(existingRecipe.output_inventory_item_id);
     setMult(String(existingRecipe.base_recipe_multiplier ?? "1"));
     setYieldQty(String(existingRecipe.expected_yield_qty ?? "1"));
+    setEstPrepMinutes(String(existingRecipe.estimated_prep_minutes ?? 0));
     setLaborLow(String(existingRecipe.labor_low_pct ?? "20"));
     setLaborHigh(String(existingRecipe.labor_high_pct ?? "30"));
     setOpsLow(String(existingRecipe.ops_low_pct ?? "10"));
@@ -127,6 +129,7 @@ export function RecipeFormPage({
         name: name.trim(),
         base_recipe_multiplier: mult.trim() || "1",
         expected_yield_qty: yieldQty.trim() || "1",
+        estimated_prep_minutes: Math.max(0, Math.min(10080, Math.floor(Number(estPrepMinutes) || 0))),
         labor_low_pct: laborLow.trim() || "20",
         labor_high_pct: laborHigh.trim() || "30",
         ops_low_pct: opsLow.trim() || "10",
@@ -269,6 +272,23 @@ export function RecipeFormPage({
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-[var(--text)]">Hasil (Yield)</label>
                 <input value={yieldQty} onChange={(e) => setYieldQty(e.target.value)} required className={NUM_INPUT} />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <label className="block text-xs font-semibold text-[var(--text)]">
+                  Estimasi Waktu Produksi Batch (menit)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={10080}
+                  value={estPrepMinutes}
+                  onChange={(e) => setEstPrepMinutes(e.target.value)}
+                  placeholder="Mis. 180 menit (mixing + proofing + oven)"
+                  className={NUM_INPUT}
+                />
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Dipakai Web POS untuk menyarankan tanggal mulai pengerjaan (Start Date) pesanan Pre-Order.
+                </p>
               </div>
             </div>
           </SurfaceCard>

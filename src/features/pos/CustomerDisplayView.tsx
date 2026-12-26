@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   CheckCircle2,
   ItemThumbnail,
   Monitor,
@@ -10,13 +11,16 @@ import {
 import {
   ORDER_TYPE_LABELS,
   POS_DISPLAY_CHANNEL,
+  POS_DISPLAY_REQUEST_STATE,
   formatDecimalRupiah,
   formatEtaTime,
+  loadDisplaySnapshot,
   type PosDisplaySnapshot,
 } from "./pos-utils";
 
 export function CustomerDisplayView() {
   const [snap, setSnap] = useState<PosDisplaySnapshot | null>(null);
+  const [qrisBrokenUrl, setQrisBrokenUrl] = useState<string | null>(null);
   const [clock, setClock] = useState("");
 
   useEffect(() => {
@@ -34,17 +38,22 @@ export function CustomerDisplayView() {
   }, []);
 
   useEffect(() => {
+    const cached = loadDisplaySnapshot();
+    if (cached) setSnap(cached);
+
     if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") return;
     const ch = new BroadcastChannel(POS_DISPLAY_CHANNEL);
-    ch.onmessage = (ev: MessageEvent<PosDisplaySnapshot>) => {
-      if (ev.data && typeof ev.data === "object" && "mode" in ev.data) {
-        setSnap(ev.data);
+    ch.onmessage = (ev: MessageEvent<unknown>) => {
+      if (ev.data && typeof ev.data === "object" && "mode" in (ev.data as Record<string, unknown>)) {
+        setSnap(ev.data as PosDisplaySnapshot);
       }
     };
+    ch.postMessage({ type: POS_DISPLAY_REQUEST_STATE });
     return () => ch.close();
   }, []);
 
   const etaTime = formatEtaTime(snap?.estimatedReadyAt);
+  const qrisFailed = Boolean(snap?.staticQrisUrl && qrisBrokenUrl === snap.staticQrisUrl);
 
   return (
     <div className="min-h-screen bg-[var(--bg)] p-6 text-[var(--text)]">
@@ -54,7 +63,7 @@ export function CustomerDisplayView() {
             {snap?.tenantName || "Layar Pelanggan POS"}
           </h1>
           <p className="text-sm text-[var(--text-muted)]">
-            {snap?.outletName || "Menunggu koneksi dari tab Web POS Kasir..."}
+            {snap?.outletName || "Menunggu koneksi dari jendela Web POS Kasir..."}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -70,7 +79,7 @@ export function CustomerDisplayView() {
       </header>
 
       {!snap || snap.mode === "IDLE" ? (
-        <div className="flex min-h-[68vh] flex-col items-center justify-center rounded-3xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-10 text-center">
+        <div className="flex min-h-[72vh] flex-col items-center justify-center rounded-3xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-10 text-center">
           <Monitor className="mb-4 h-16 w-16 text-[var(--primary)] opacity-80" />
           <h2 className="text-3xl font-bold">Selamat Datang</h2>
           <p className="mt-2 max-w-md text-base text-[var(--text-muted)]">
@@ -78,7 +87,7 @@ export function CustomerDisplayView() {
           </p>
         </div>
       ) : snap.mode === "RECEIPT" ? (
-        <div className="flex min-h-[68vh] flex-col items-center justify-center rounded-3xl border border-[var(--success)]/40 bg-[var(--surface)] p-10 text-center shadow-lg">
+        <div className="flex min-h-[72vh] flex-col items-center justify-center rounded-3xl border border-[var(--success)]/40 bg-[var(--surface)] p-10 text-center shadow-lg">
           <CheckCircle2 className="mb-4 h-16 w-16 text-[var(--success-fg)]" />
           <h2 className="text-3xl font-bold">Terima Kasih!</h2>
           <p className="mt-2 text-base text-[var(--text-muted)]">
@@ -178,18 +187,28 @@ export function CustomerDisplayView() {
 
             {snap.staticQrisUrl ? (
               <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)] p-4 text-center">
-                <div className="mb-2 text-sm font-semibold">Scan QRIS untuk Membayar</div>
-                <img
-                  src={snap.staticQrisUrl}
-                  alt="QRIS Pembayaran"
-                  className="mx-auto h-52 w-52 rounded-xl border border-[var(--border)] bg-white object-contain p-1"
-                />
+                <div className="mb-2 text-sm font-semibold">
+                  Scan QRIS {snap.paymentMethodName ? `— ${snap.paymentMethodName}` : "untuk Membayar"}
+                </div>
+                {qrisFailed ? (
+                  <div className="flex flex-col items-center gap-2 rounded-xl border border-[var(--warning)]/40 bg-[var(--warning-bg)] p-4 text-xs text-[var(--warning-fg)]">
+                    <AlertTriangle className="h-5 w-5" />
+                    <span>Gambar QRIS belum tersedia. Minta kasir memperbarui gambar QRIS di Master Data › Metode Bayar.</span>
+                  </div>
+                ) : (
+                  <img
+                    src={snap.staticQrisUrl}
+                    alt="QRIS Pembayaran"
+                    onError={() => setQrisBrokenUrl(snap.staticQrisUrl ?? null)}
+                    className="mx-auto h-56 w-56 rounded-xl border border-[var(--border)] bg-white object-contain p-2"
+                  />
+                )}
               </div>
             ) : null}
 
             {snap.mode === "PAYMENT" ? (
               <div className="rounded-2xl bg-[var(--primary)]/10 p-4 text-center text-sm font-semibold text-[var(--primary)]">
-                Kasir sedang memproses pembayaran Anda...
+                Kasir sedang memproses pembayaran Anda{snap.paymentMethodName ? ` (${snap.paymentMethodName})` : ""}...
               </div>
             ) : null}
           </aside>

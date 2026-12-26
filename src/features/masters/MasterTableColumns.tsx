@@ -379,5 +379,60 @@ export function getMasterColumns(slug: MasterSlug): CraftTableProps<MasterTableR
           render: (v) => <StatusBadge label={v ? "Aktif" : "Nonaktif"} tone={v ? "success" : "neutral"} dot />,
         },
       ];
+    case "couriers":
+      return [
+        {
+          key: "code",
+          label_id: "Kode",
+          label_en: "Code",
+          sortable: true,
+          render: (v) => <span className="font-mono text-xs font-bold text-[var(--primary)]">{String(v)}</span>,
+        },
+        {
+          key: "name",
+          label_id: "Kurir & Cakupan",
+          label_en: "Courier",
+          sortable: true,
+          render: (_v, r) => (
+            <div>
+              <p className="text-xs font-semibold text-[var(--text)]">{String(r.name ?? "")}</p>
+              <p className="text-[10px] text-[var(--text-muted)]">
+                {r.outlet_name ? `Cabang: ${String(r.outlet_name)}` : "Semua Outlet"}
+                {r.vehicle_info ? ` · ${String(r.vehicle_info)}` : ""}
+              </p>
+            </div>
+          ),
+        },
+        {
+          key: "courier_kind",
+          label_id: "Jenis",
+          label_en: "Kind",
+          sortable: true,
+          render: (v) => <StatusBadge label={labelEnumValue(v)} tone="info" />,
+        },
+        {
+          key: "default_fee",
+          label_id: "Tarif Default / ETA",
+          label_en: "Default Fee",
+          sortable: true,
+          render: (v, r) => (
+            <div>
+              <span className="font-mono text-xs font-bold tabular-nums text-[var(--primary)]">
+                {formatRupiahInt(v)}
+              </span>
+              <p className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                ±{String(r.estimated_minutes ?? 0)} mnt
+              </p>
+            </div>
+          ),
+        },
+        {
+          key: "is_active",
+          label_id: "Status",
+          label_en: "Status",
+          sortable: true,
+          render: (v) => <StatusBadge label={v ? "Aktif" : "Nonaktif"} tone={v ? "success" : "neutral"} dot />,
+        },
+      ];
   }
 }

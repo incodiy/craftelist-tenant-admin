@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ActionButton,
   AlertTriangle,
@@ -34,6 +35,7 @@ export function PosPaymentSheet({
   busy,
   onCancel,
   onConfirm,
+  onMethodPreviewChange,
 }: {
   open: boolean;
   totalScaled: bigint;
@@ -44,9 +46,11 @@ export function PosPaymentSheet({
   busy: boolean;
   onCancel: () => void;
   onConfirm: (payments: PosPaymentLineInput[]) => void;
+  onMethodPreviewChange?: (pm: PosPaymentMethodOption | null) => void;
 }) {
   const activeMethods = paymentMethods.filter((pm) => pm.is_active !== false);
   const [pmId, setPmId] = useState(activeMethods[0]?.id ?? "");
+  const [qrisBrokenUrl, setQrisBrokenUrl] = useState<string | null>(null);
   const [kind, setKind] = useState<"FULL" | "DEPOSIT_DP" | "SPLIT">(
     orderType === "PRE_ORDER" && !pendingOrderNo ? "DEPOSIT_DP" : "FULL",
   );
@@ -59,6 +63,13 @@ export function PosPaymentSheet({
   ]);
 
   const selectedPm = activeMethods.find((p) => p.id === pmId);
+  useEffect(() => {
+    if (!open) {
+      onMethodPreviewChange?.(null);
+      return;
+    }
+    onMethodPreviewChange?.(kind === "SPLIT" ? null : (selectedPm ?? null));
+  }, [open, kind, selectedPm, onMethodPreviewChange]);
   const isCash = kind !== "SPLIT" && selectedPm?.channel_type === "CASH";
   const payableWhole = kind === "FULL" ? totalWhole : Math.max(0, Math.round(Number(dpAmount || 0)));
   const tenderedWhole = Math.max(0, Math.round(Number(cashTendered || 0)));
@@ -240,16 +251,29 @@ export function PosPaymentSheet({
             }))}
           />
 
-          {selectedPm?.channel_type === "STATIC_QRIS" && selectedPm.static_qris_public_url ? (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2.5 text-center">
+          {selectedPm?.channel_type === "STATIC_QRIS" ? (
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-center">
               <div className="mb-1.5 text-[11px] font-semibold text-[var(--text-muted)]">
                 Scan QRIS Statis Toko
               </div>
-              <img
-                src={selectedPm.static_qris_public_url}
-                alt={`QRIS ${selectedPm.name}`}
-                className="mx-auto h-40 w-40 rounded-lg border border-[var(--border)] object-contain"
-              />
+              {selectedPm.static_qris_public_url && qrisBrokenUrl !== selectedPm.static_qris_public_url ? (
+                <img
+                  src={selectedPm.static_qris_public_url}
+                  alt={`QRIS ${selectedPm.name}`}
+                  onError={() => setQrisBrokenUrl(selectedPm.static_qris_public_url ?? null)}
+                  className="mx-auto h-44 w-44 rounded-lg border border-[var(--border)] bg-white object-contain p-1.5"
+                />
+              ) : (
+                <div className="space-y-1.5 rounded-lg border border-[var(--warning)]/40 bg-[var(--warning-bg)] p-3 text-xs text-[var(--warning-fg)]">
+                  <p className="font-semibold">Gambar QRIS tidak dapat dimuat.</p>
+                  <Link
+                    href="/masters?tab=payment-methods"
+                    className="inline-block font-semibold underline"
+                  >
+                    Unggah ulang QRIS di Master Data › Metode Bayar →
+                  </Link>
+                </div>
+              )}
             </div>
           ) : null}
 

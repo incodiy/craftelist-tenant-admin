@@ -3,6 +3,24 @@ import type { ProductModifierGroupWithItems } from "@/lib/pos-api";
 
 export const SCALE = BigInt(10000);
 export const POS_DISPLAY_CHANNEL = "craftelist-pos-display";
+export const POS_DISPLAY_STORAGE_KEY = "craftelist:pos:display:latest";
+export const POS_DISPLAY_OPEN_MODE_KEY = "craftelist:pos:display-open-mode";
+export const POS_DISPLAY_REQUEST_STATE = "REQUEST_STATE";
+
+export type DisplayOpenMode = "window" | "tab";
+
+export const COURIER_KIND_LABELS: Record<string, string> = {
+  INTERNAL: "Kurir Internal",
+  INSTANT_APP: "Instan (Ojek Online)",
+  EXPEDITION: "Ekspedisi",
+};
+
+export const DELIVERY_STATUS_LABELS: Record<string, string> = {
+  NOT_REQUIRED: "Ambil di Toko",
+  PENDING_DISPATCH: "Menunggu Kurir",
+  OUT_FOR_DELIVERY: "Dalam Pengiriman",
+  DELIVERED: "Terkirim",
+};
 
 export const ORDER_TYPE_LABELS: Record<string, string> = {
   WALK_IN: "Walk-In",
@@ -55,6 +73,8 @@ export interface PosCartLine {
   imageUrl?: string | null;
   unitPrice: string;
   prepTimeMinutes: number;
+  poLeadTimeHours?: number;
+  recipePrepMinutes?: number;
   poQuotaWeight: number;
   qty: number;
   notes: string;
@@ -68,6 +88,9 @@ export interface HeldCart {
   orderType: "WALK_IN" | "PRE_ORDER";
   fulfillmentType: "PICKUP" | "DELIVERY";
   pickupDate: string;
+  productionStartDate?: string;
+  servingTime?: string;
+  courierId?: string;
   promoCode: string;
   deliveryZoneId: string;
   deliveryAddress: string;
@@ -284,7 +307,13 @@ export function validateModifierSelection(
 }
 
 export function publishDisplayState(snapshot: PosDisplaySnapshot): void {
-  if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") return;
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(POS_DISPLAY_STORAGE_KEY, JSON.stringify(snapshot));
+  } catch {
+    // Storage quota guard — display snapshot contains zero tokens/PII
+  }
+  if (typeof BroadcastChannel === "undefined") return;
   try {
     const ch = new BroadcastChannel(POS_DISPLAY_CHANNEL);
     ch.postMessage(snapshot);
@@ -292,6 +321,99 @@ export function publishDisplayState(snapshot: PosDisplaySnapshot): void {
   } catch {
     // Non-critical cross-tab display broadcast
   }
+}
+
+export function loadDisplaySnapshot(): PosDisplaySnapshot | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(POS_DISPLAY_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PosDisplaySnapshot;
+    return parsed && typeof parsed === "object" && "mode" in parsed ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadDisplayOpenMode(): DisplayOpenMode {
+  if (typeof window === "undefined") return "window";
+  try {
+    const saved = window.localStorage.getItem(POS_DISPLAY_OPEN_MODE_KEY);
+    return saved === "tab" ? "tab" : "window";
+  } catch {
+    return "window";
+  }
+}
+
+export function saveDisplayOpenMode(mode: DisplayOpenMode): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(POS_DISPLAY_OPEN_MODE_KEY, mode);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/**
+ * Calculates server-aligned suggested PO `serving_at` and optional `production_start_date`
+ * based on max `po_lead_time_hours` and batch `estimated_prep_minutes` across cart items.
+ */
+export function computePoScheduleDefaults(
+  lines: Array<Pick<PosCartLine, "prepTimeMinutes" | "poLeadTimeHours" | "recipePrepMinutes">>,
+  now: Date = new Date(),
+): {
+  maxLeadHours: number;
+  maxPrepMinutes: number;
+  servingDateIso: string;
+  servingTimeLocal: string;
+  productionStartDateIso: string;
+} {
+  const maxLeadHours = lines.reduce((m, l) => Math.max(m, Math.max(0, l.poLeadTimeHours ?? 0)), 0);
+  const maxPrepMinutes = lines.reduce(
+    (m, l) => Math.max(m, Math.max(l.recipePrepMinutes ?? 0, l.prepTimeMinutes ?? 0)),
+    0,
+  );
+  const serving = new Date(now.getTime());
+  if (maxLeadHours > 0) {
+    serving.setMinutes(serving.getMinutes() + maxLeadHours * 60);
+    const rem = serving.getMinutes() % 30;
+    if (rem > 0) serving.setMinutes(serving.getMinutes() + (30 - rem));
+    serving.setSeconds(0, 0);
+  } else {
+    serving.setDate(serving.getDate() + 1);
+    serving.setHours(9, 0, 0, 0);
+  }
+  const toIsoDate = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const toLocalTime = (d: Date) =>
+    `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const start = new Date(serving.getTime() - maxPrepMinutes * 60_000);
+  const todayIso = toIsoDate(now);
+  const rawStartIso = toIsoDate(start);
+  return {
+    maxLeadHours,
+    maxPrepMinutes,
+    servingDateIso: toIsoDate(serving),
+    servingTimeLocal: toLocalTime(serving),
+    productionStartDateIso: rawStartIso < todayIso ? todayIso : rawStartIso,
+  };
+}
+
+/**
+ * Resolves effective delivery fee preview: zone flat_fee takes precedence;
+ * courier default_fee acts as fallback when no zone is selected.
+ */
+export function resolvePreviewDeliveryFee(
+  zoneFlatFee?: string | null,
+  courierDefaultFee?: string | null,
+): string {
+  if (zoneFlatFee !== undefined && zoneFlatFee !== null && String(zoneFlatFee).trim() !== "") {
+    return String(zoneFlatFee);
+  }
+  if (courierDefaultFee !== undefined && courierDefaultFee !== null && String(courierDefaultFee).trim() !== "") {
+    return String(courierDefaultFee);
+  }
+  return "0";
 }
 
 function heldCartStorageKey(tenantId: string, outletId: string): string {

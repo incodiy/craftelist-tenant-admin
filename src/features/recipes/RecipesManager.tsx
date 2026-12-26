@@ -198,12 +198,19 @@ export function RecipesManager() {
           },
           {
             key: "base_recipe_multiplier",
-            label_id: "Skala / Hasil",
+            label_id: "Skala / Hasil / Durasi",
             label_en: "Scale / Yield",
             render: (_v, row) => (
-              <span className="font-mono text-xs tabular-nums">
-                {row.base_recipe_multiplier}x → {row.expected_yield_qty}
-              </span>
+              <div>
+                <span className="font-mono text-xs tabular-nums">
+                  {row.base_recipe_multiplier}x → {row.expected_yield_qty}
+                </span>
+                {(row.estimated_prep_minutes ?? 0) > 0 ? (
+                  <p className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                    ±{row.estimated_prep_minutes} mnt / batch
+                  </p>
+                ) : null}
+              </div>
             ),
           },
           {

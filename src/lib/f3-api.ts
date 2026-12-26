@@ -65,6 +65,7 @@ export interface ProductVariantDto {
   selling_price: string;
   weight_gram?: string | null;
   prep_time_minutes?: number;
+  po_lead_time_hours?: number;
   is_active: boolean;
   live_hpp_murni_low?: string | null;
   is_margin_eroded: boolean;
@@ -116,6 +117,7 @@ export interface RecipeDto {
   risk_pct: string;
   profit_low_pct: string;
   profit_high_pct: string;
+  estimated_prep_minutes?: number;
   ingredients: RecipeIngredientDto[];
 }
 
@@ -287,6 +289,7 @@ export function createProductVariant(
     po_quota_weight: number;
     selling_price: string;
     prep_time_minutes?: number;
+    po_lead_time_hours?: number;
   },
 ) {
   return tenantRequest<ProductVariantDto>(
@@ -374,6 +377,7 @@ export function createRecipe(
     risk_pct?: string;
     profit_low_pct?: string;
     profit_high_pct?: string;
+    estimated_prep_minutes?: number;
     ingredients: RecipeIngredientInput[];
   },
 ) {
@@ -395,6 +399,7 @@ export function updateRecipe(
     risk_pct?: string;
     profit_low_pct?: string;
     profit_high_pct?: string;
+    estimated_prep_minutes?: number;
     ingredients: RecipeIngredientInput[];
   },
 ) {

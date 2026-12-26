@@ -27,6 +27,19 @@ export interface PosDeliveryZoneOption {
   is_active: boolean;
 }
 
+export interface PosCourierOption {
+  id: string;
+  outlet_id?: string | null;
+  code: string;
+  name: string;
+  courier_kind: "INTERNAL" | "INSTANT_APP" | "EXPEDITION";
+  default_fee: string;
+  estimated_minutes: number;
+  contact_name?: string | null;
+  contact_phone?: string | null;
+  is_active: boolean;
+}
+
 export interface PosPaymentMethodOption {
   id: string;
   code: string;
@@ -96,10 +109,20 @@ export function listPosPaymentMethods(auth: TenantAuthOptions) {
 }
 
 export function listPosDeliveryZones(auth: TenantAuthOptions, outletId: string) {
-  const qs = new URLSearchParams({ per_page: "100" });
+  const qs = new URLSearchParams({ per_page: "100", active_only: "true" });
   if (outletId) qs.set("outlet_id", outletId);
   return tenantRequest<PosDeliveryZoneOption[]>(
     `/masters/delivery-zones?${qs.toString()}`,
+    { method: "GET" },
+    auth,
+  );
+}
+
+export function listPosCouriers(auth: TenantAuthOptions, outletId: string) {
+  const qs = new URLSearchParams({ per_page: "100", active_only: "true" });
+  if (outletId) qs.set("outlet_id", outletId);
+  return tenantRequest<PosCourierOption[]>(
+    `/masters/couriers?${qs.toString()}`,
     { method: "GET" },
     auth,
   );

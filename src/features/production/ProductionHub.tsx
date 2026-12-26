@@ -8,6 +8,7 @@ import { ActionButton, CraftSlidingTabs, SurfaceCard } from "@craftelist/ui/prim
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { ProductionBatchesTab } from "./ProductionBatchesTab";
 import { ShortageBoardTab } from "./ShortageBoardTab";
+import { UpcomingPoScheduleStrip } from "./UpcomingPoScheduleStrip";
 
 export type ProductionTabId = "batches" | "shortages";
 
@@ -94,6 +95,8 @@ export function ProductionHub() {
           </Link>
         </div>
       </div>
+
+      <UpcomingPoScheduleStrip auth={auth} />
 
       <CraftSlidingTabs
         tabs={TABS}

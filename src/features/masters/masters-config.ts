@@ -104,6 +104,22 @@ export const MASTER_TAB_LIST: readonly MasterTabMeta[] = [
       { term: "Tarif Flat", description: "Otomatis ditambahkan saat pelanggan memilih pengiriman di Storefront." },
     ],
   },
+  {
+    slug: "couriers",
+    label: "Kurir & Pengiriman",
+    singular: "Kurir",
+    description: "Master kurir internal, ojek instan, dan ekspedisi yang terhubung ke POS & pesanan.",
+    guideItems: [
+      { term: "Cakupan Outlet", description: "Kosongkan outlet agar kurir berlaku di seluruh cabang bakery." },
+      { term: "Ongkir Fallback", description: "Jika zona kirim tidak dipilih, tarif default kurir dihitung server-authoritative." },
+    ],
+  },
+];
+
+export const COURIER_KIND_OPTIONS = [
+  { value: "INTERNAL", label: "Kurir Internal Toko", description: "Armada milik bakery sendiri" },
+  { value: "INSTANT_APP", label: "Instan (Ojek Online)", description: "GoSend, GrabExpress, Lalamove, dll." },
+  { value: "EXPEDITION", label: "Ekspedisi", description: "JNE, SiCepat, Paxel, dll." },
 ];
 
 export const CATEGORY_SCOPE_OPTIONS = [
@@ -157,6 +173,9 @@ const LABEL_MAP: Record<string, string> = {
   EWALLET: "E-Wallet",
   BISNIS: "Bisnis",
   PRIBADI: "Pribadi",
+  INTERNAL: "Kurir Internal",
+  INSTANT_APP: "Instan",
+  EXPEDITION: "Ekspedisi",
 };
 
 export function labelEnumValue(raw: unknown): string {
@@ -243,6 +262,15 @@ export function validateLightMaster(
       const km = Number(v.max_distance_km);
       if (!Number.isFinite(km) || km < 0) return "Jarak maksimum tidak boleh negatif.";
     }
+  }
+  if (slug === "couriers") {
+    if (!str("code")) return "Kode kurir wajib diisi.";
+    if (!str("name")) return "Nama kurir wajib diisi.";
+    if (!str("courier_kind")) return "Pilih jenis kurir.";
+    const fee = Number(v.default_fee ?? 0);
+    if (!Number.isFinite(fee) || fee < 0) return "Tarif default tidak boleh negatif.";
+    const est = Number(v.estimated_minutes ?? 0);
+    if (!Number.isFinite(est) || est < 0) return "Estimasi waktu antar tidak boleh negatif.";
   }
   return null;
 }

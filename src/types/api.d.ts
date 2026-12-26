@@ -901,6 +901,42 @@ export interface paths {
         patch: operations["updateDeliveryZone"];
         trace?: never;
     };
+    "/masters/couriers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar kurir & layanan pengiriman per tenant/outlet */
+        get: operations["listCouriers"];
+        put?: never;
+        /** Menambahkan kurir & layanan pengiriman baru */
+        post: operations["createCourier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/masters/couriers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-delete kurir (409 bila masih terikat pesanan aktif) */
+        delete: operations["deleteCourier"];
+        options?: never;
+        head?: never;
+        /** Memperbarui kurir & layanan pengiriman (anti-silent-reset) */
+        patch: operations["updateCourier"];
+        trace?: never;
+    };
     "/settings/payment-gateway": {
         parameters: {
             query?: never;
@@ -1980,6 +2016,23 @@ export interface paths {
         head?: never;
         /** Transisi status pesanan eksplisit (409 Conflict untuk lompatan ilegal) */
         patch: operations["transitionOrderStatus"];
+        trace?: never;
+    };
+    "/orders/{order_id}/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Memperbarui kurir, driver, resi, status pengiriman, dan jadwal produksi/serving PO */
+        patch: operations["updateOrderDelivery"];
         trace?: never;
     };
     "/orders/{order_id}/void-or-refund": {
@@ -3234,6 +3287,53 @@ export interface components {
             id: string;
             outlet_name?: string | null;
         };
+        CreateCourierRequest: {
+            /** Format: uuid */
+            outlet_id?: string | null;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            courier_kind: "INTERNAL" | "INSTANT_APP" | "EXPEDITION";
+            default_fee?: components["schemas"]["DecimalString"];
+            estimated_minutes?: number;
+            contact_name?: string | null;
+            contact_phone?: string | null;
+            vehicle_info?: string | null;
+            is_active?: boolean;
+        };
+        UpdateCourierRequest: {
+            /** Format: uuid */
+            outlet_id?: string | null;
+            clear_outlet?: boolean;
+            code?: string;
+            name?: string;
+            /** @enum {string} */
+            courier_kind?: "INTERNAL" | "INSTANT_APP" | "EXPEDITION";
+            default_fee?: components["schemas"]["DecimalString"];
+            estimated_minutes?: number;
+            contact_name?: string | null;
+            contact_phone?: string | null;
+            vehicle_info?: string | null;
+            is_active?: boolean;
+        };
+        CourierDto: components["schemas"]["CreateCourierRequest"] & {
+            /** Format: uuid */
+            id: string;
+            outlet_name?: string | null;
+        };
+        CourierEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["CourierDto"];
+        };
+        CourierListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["CourierDto"][];
+            meta: components["schemas"]["PaginatedMeta"];
+        };
         DeliveryZoneEnvelope: {
             /** @constant */
             success: true;
@@ -3351,12 +3451,14 @@ export interface components {
             selling_price: components["schemas"]["DecimalString"];
             weight_gram?: components["schemas"]["DecimalString"];
             prep_time_minutes?: number;
+            po_lead_time_hours?: number;
             is_active?: boolean;
         };
         ProductVariantDto: components["schemas"]["ProductVariantRequest"] & {
             /** Format: uuid */
             id: string;
             prep_time_minutes: number;
+            po_lead_time_hours: number;
             live_hpp_murni_low?: components["schemas"]["DecimalString"];
             is_margin_eroded: boolean;
             available_qty?: components["schemas"]["DecimalString"];
@@ -3427,6 +3529,7 @@ export interface components {
             risk_pct?: components["schemas"]["DecimalString"];
             profit_low_pct?: components["schemas"]["DecimalString"];
             profit_high_pct?: components["schemas"]["DecimalString"];
+            estimated_prep_minutes?: number;
             ingredients: components["schemas"]["RecipeIngredientInput"][];
         };
         RecipeDto: components["schemas"]["RecipeRequest"] & {
@@ -3434,6 +3537,7 @@ export interface components {
             id: string;
             version: number;
             is_active: boolean;
+            estimated_prep_minutes: number;
         };
         RecipeEnvelope: {
             /** @constant */
@@ -4603,6 +4707,11 @@ export interface components {
             customer_id?: string;
             /** Format: uuid */
             delivery_zone_id?: string;
+            /** Format: uuid */
+            courier_id?: string;
+            delivery_driver_name?: string;
+            delivery_driver_phone?: string;
+            delivery_tracking_ref?: string;
             /** @enum {string} */
             channel: "WEB_POS" | "DESKTOP_POS" | "MOBILE_POS" | "STOREFRONT_WEB" | "CUSTOMER_APP";
             /** @enum {string} */
@@ -4611,6 +4720,10 @@ export interface components {
             fulfillment_type: "PICKUP" | "DELIVERY";
             /** Format: date */
             pickup_date?: string;
+            /** Format: date */
+            production_start_date?: string;
+            /** Format: date-time */
+            serving_at?: string;
             delivery_address?: string;
             notes?: string;
             promo_code?: string;
@@ -4634,6 +4747,10 @@ export interface components {
             status: "PENDING_PAYMENT" | "AWAITING_VERIFICATION" | "CONFIRMED" | "IN_PRODUCTION" | "READY" | "COMPLETED" | "EXPIRED" | "VOIDED" | "REFUNDED";
             /** Format: date */
             pickup_date?: string | null;
+            /** Format: date */
+            production_start_date?: string | null;
+            /** Format: date-time */
+            serving_at?: string | null;
             /** Format: date-time */
             reservation_expires_at?: string | null;
             subtotal_amount: components["schemas"]["DecimalString"];
@@ -4654,6 +4771,16 @@ export interface components {
             customer_name?: string | null;
             customer_phone?: string | null;
             delivery_address?: string | null;
+            /** Format: uuid */
+            courier_id?: string | null;
+            courier_name?: string | null;
+            /** @enum {string|null} */
+            courier_kind?: "INTERNAL" | "INSTANT_APP" | "EXPEDITION" | null;
+            delivery_driver_name?: string | null;
+            delivery_driver_phone?: string | null;
+            delivery_tracking_ref?: string | null;
+            /** @enum {string} */
+            delivery_status: "NOT_REQUIRED" | "PENDING_DISPATCH" | "OUT_FOR_DELIVERY" | "DELIVERED";
             /** @enum {string|null} */
             void_reason_kind?: "INPUT_ERROR_UNHANDLED" | "DAMAGED_FOOD_RETURN" | "CUSTOMER_CANCEL_PO" | null;
             offline_stock_conflict: boolean;
@@ -4717,6 +4844,21 @@ export interface components {
             void_reason_kind: "INPUT_ERROR_UNHANDLED" | "DAMAGED_FOOD_RETURN" | "CUSTOMER_CANCEL_PO";
             refund_amount?: components["schemas"]["DecimalString"];
             reason: string;
+        };
+        UpdateOrderDeliveryRequest: {
+            /** Format: uuid */
+            courier_id?: string | null;
+            clear_courier?: boolean;
+            delivery_driver_name?: string | null;
+            delivery_driver_phone?: string | null;
+            delivery_tracking_ref?: string | null;
+            /** @enum {string} */
+            delivery_status?: "NOT_REQUIRED" | "PENDING_DISPATCH" | "OUT_FOR_DELIVERY" | "DELIVERED";
+            /** Format: date */
+            production_start_date?: string | null;
+            clear_production_start_date?: boolean;
+            /** Format: date-time */
+            serving_at?: string | null;
         };
         CreateCashLedgerRequest: {
             /** Format: uuid */
@@ -7427,6 +7569,97 @@ export interface operations {
             };
         };
     };
+    listCouriers: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["PageParam"];
+                per_page?: components["parameters"]["PerPageParam"];
+                search?: string;
+                outlet_id?: string;
+                active_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierListEnvelope"];
+                };
+            };
+        };
+    };
+    createCourier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCourierRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierEnvelope"];
+                };
+            };
+        };
+    };
+    deleteCourier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AckOk"];
+            409: components["responses"]["ConflictError"];
+        };
+    };
+    updateCourier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCourierRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierEnvelope"];
+                };
+            };
+        };
+    };
     getPaymentGatewaySettings: {
         parameters: {
             query?: never;
@@ -9572,6 +9805,33 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TransitionOrderStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEnvelope"];
+                };
+            };
+            409: components["responses"]["ConflictError"];
+        };
+    };
+    updateOrderDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: components["parameters"]["OrderIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOrderDeliveryRequest"];
             };
         };
         responses: {

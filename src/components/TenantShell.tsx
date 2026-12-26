@@ -145,6 +145,56 @@ export function TenantShell({
     setThemePref(next);
   };
 
+  const isDisplayStandalone =
+    pathname === "/pos/customer-display" || pathname === "/pos/queue";
+  const isBareRoute = pathname === "/login" || isDisplayStandalone;
+
+  const profileQuery = useQuery({
+    queryKey: ["tenant", "profile", activeTenantId],
+    queryFn: () =>
+      tenantRequest<{ business_name: string }>(
+        "/tenant/profile",
+        { method: "GET" },
+        { token: accessToken, tenantId: activeTenantId },
+      ),
+    enabled: Boolean(accessToken && activeTenantId && !isBareRoute),
+    staleTime: 5 * 60_000,
+  });
+
+  const meQuery = useQuery({
+    queryKey: ["auth", "me", activeTenantId],
+    queryFn: () =>
+      tenantRequest<{
+        memberships?: Array<{ tenant_id: string; role: string }>;
+      }>("/auth/me", { method: "GET" }, { token: accessToken, tenantId: activeTenantId }),
+    enabled: Boolean(accessToken && activeTenantId && !isBareRoute),
+    staleTime: 5 * 60_000,
+  });
+
+  useEffect(() => {
+    if (isBareRoute) return;
+    const memberships = meQuery.data?.data?.memberships ?? [];
+    const matched = memberships.find((m) => m.tenant_id === activeTenantId);
+    if (matched?.role && matched.role !== activeRole) {
+      setActiveRole(matched.role);
+    }
+  }, [isBareRoute, meQuery.data, activeTenantId, activeRole, setActiveRole]);
+
+  if (isDisplayStandalone) {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        <div className="fixed bottom-4 right-4 z-40 print:hidden">
+          <ThemeToggle
+            compact
+            initialTheme={resolveThemePreference(themePref)}
+            onChange={handleQuickThemeChange}
+          />
+        </div>
+        {children}
+      </div>
+    );
+  }
+
   if (pathname === "/login") {
     return (
       <div className="relative flex min-h-screen flex-col items-center justify-center p-6">
@@ -155,36 +205,6 @@ export function TenantShell({
       </div>
     );
   }
-
-  const profileQuery = useQuery({
-    queryKey: ["tenant", "profile", activeTenantId],
-    queryFn: () =>
-      tenantRequest<{ business_name: string }>(
-        "/tenant/profile",
-        { method: "GET" },
-        { token: accessToken, tenantId: activeTenantId },
-      ),
-    enabled: Boolean(accessToken && activeTenantId && pathname !== "/login"),
-    staleTime: 5 * 60_000,
-  });
-
-  const meQuery = useQuery({
-    queryKey: ["auth", "me", activeTenantId],
-    queryFn: () =>
-      tenantRequest<{
-        memberships?: Array<{ tenant_id: string; role: string }>;
-      }>("/auth/me", { method: "GET" }, { token: accessToken, tenantId: activeTenantId }),
-    enabled: Boolean(accessToken && activeTenantId && pathname !== "/login"),
-    staleTime: 5 * 60_000,
-  });
-
-  useEffect(() => {
-    const memberships = meQuery.data?.data?.memberships ?? [];
-    const matched = memberships.find((m) => m.tenant_id === activeTenantId);
-    if (matched?.role && matched.role !== activeRole) {
-      setActiveRole(matched.role);
-    }
-  }, [meQuery.data, activeTenantId, activeRole, setActiveRole]);
 
   const crumb = findBreadcrumb(pathname);
   const businessName = profileQuery.data?.data?.business_name?.trim();

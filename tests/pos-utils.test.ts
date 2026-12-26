@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { PromotionRecord } from "../src/lib/f6b-api";
 import {
   buildCartLineKey,
+  computePoScheduleDefaults,
   computePosPricing,
   formatDecimalRupiah,
   formatQtyBadge,
   formatScaledRupiah,
   parseDecimalToScaled,
+  resolvePreviewDeliveryFee,
   stripHtmlPreview,
   validateModifierSelection,
   validatePromoForCart,
@@ -110,5 +112,37 @@ describe("pos-utils", () => {
   it("strips HTML safely for compact catalog card excerpts", () => {
     expect(stripHtmlPreview("<p>Roti <strong>lembut</strong> panggang</p>")).toBe("Roti lembut panggang");
     expect(stripHtmlPreview("<script>alert(1)</script>Aman", 40)).toContain("Aman");
+  });
+
+  it("computes PO start and serving defaults from lead time and batch prep minutes", () => {
+    const fixedNow = new Date("2026-12-26T08:12:00");
+    const def = computePoScheduleDefaults(
+      [
+        { prepTimeMinutes: 15, poLeadTimeHours: 4, recipePrepMinutes: 180 },
+        { prepTimeMinutes: 5, poLeadTimeHours: 48, recipePrepMinutes: 1500 },
+      ],
+      fixedNow,
+    );
+    expect(def.maxLeadHours).toBe(48);
+    expect(def.maxPrepMinutes).toBe(1500);
+    expect(def.servingDateIso).toBe("2026-12-28");
+    expect(def.servingTimeLocal).toBe("08:30");
+    expect(def.productionStartDateIso).toBe("2026-12-27");
+  });
+
+  it("clamps PO production start date to today when batch prep exceeds lead time", () => {
+    const fixedNow = new Date("2026-12-26T10:00:00");
+    const def = computePoScheduleDefaults(
+      [{ prepTimeMinutes: 0, poLeadTimeHours: 2, recipePrepMinutes: 300 }],
+      fixedNow,
+    );
+    expect(def.productionStartDateIso).toBe("2026-12-26");
+  });
+
+  it("resolves delivery fee with zone flat_fee precedence over courier default_fee", () => {
+    expect(resolvePreviewDeliveryFee("15000.0000", "12000.0000")).toBe("15000.0000");
+    expect(resolvePreviewDeliveryFee("", "12000.0000")).toBe("12000.0000");
+    expect(resolvePreviewDeliveryFee(null, "18000.0000")).toBe("18000.0000");
+    expect(resolvePreviewDeliveryFee(undefined, undefined)).toBe("0");
   });
 });

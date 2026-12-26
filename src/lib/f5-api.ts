@@ -142,10 +142,16 @@ export function createOrder(
     outlet_id: string;
     cashier_shift_id?: string;
     delivery_zone_id?: string;
+    courier_id?: string;
+    delivery_driver_name?: string;
+    delivery_driver_phone?: string;
+    delivery_tracking_ref?: string;
     channel: string;
     order_type: "WALK_IN" | "PRE_ORDER";
     fulfillment_type: "PICKUP" | "DELIVERY";
     pickup_date?: string;
+    production_start_date?: string;
+    serving_at?: string;
     delivery_address?: string;
     notes?: string;
     promo_code?: string;
@@ -212,6 +218,28 @@ export function transitionOrderStatus(
   return tenantRequest<OrderRecord>(
     `/orders/${orderId}/status`,
     { method: "PATCH", body: JSON.stringify({ target_status: targetStatus }) },
+    auth,
+  );
+}
+
+export function updateOrderDelivery(
+  auth: TenantAuthOptions,
+  orderId: string,
+  payload: {
+    courier_id?: string;
+    clear_courier?: boolean;
+    delivery_driver_name?: string;
+    delivery_driver_phone?: string;
+    delivery_tracking_ref?: string;
+    delivery_status?: "NOT_REQUIRED" | "PENDING_DISPATCH" | "OUT_FOR_DELIVERY" | "DELIVERED";
+    production_start_date?: string;
+    clear_production_start_date?: boolean;
+    serving_at?: string;
+  },
+) {
+  return tenantRequest<OrderRecord>(
+    `/orders/${orderId}/delivery`,
+    { method: "PATCH", body: JSON.stringify(payload) },
     auth,
   );
 }

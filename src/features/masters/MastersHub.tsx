@@ -95,7 +95,7 @@ export function MastersHub() {
     () => rows.filter((r) => r.is_active !== false).length,
     [rows],
   );
-  const hasActiveFlag = tab === "waste-reasons" || tab === "payment-methods" || tab === "delivery-zones";
+  const hasActiveFlag = tab === "waste-reasons" || tab === "payment-methods" || tab === "delivery-zones" || tab === "couriers";
 
   const handleSelectTab = (next: string) => {
     if (!isMasterSlug(next)) return;

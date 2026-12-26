@@ -47,6 +47,7 @@ export function ProductVariantsCard({
   const [price, setPrice] = useState("");
   const [poWeight, setPoWeight] = useState("1");
   const [prepMinutes, setPrepMinutes] = useState("0");
+  const [poLeadHours, setPoLeadHours] = useState("0");
   const [isActive, setIsActive] = useState(true);
   const [delTarget, setDelTarget] = useState<ProductVariantDto | null>(null);
 
@@ -60,6 +61,7 @@ export function ProductVariantsCard({
     setPrice("");
     setPoWeight("1");
     setPrepMinutes("0");
+    setPoLeadHours("0");
     setIsActive(true);
   };
 
@@ -72,6 +74,7 @@ export function ProductVariantsCard({
     setPrice(v.selling_price);
     setPoWeight(String(v.po_quota_weight));
     setPrepMinutes(String(v.prep_time_minutes ?? 0));
+    setPoLeadHours(String(v.po_lead_time_hours ?? 0));
     setIsActive(v.is_active);
     setFormOpen(true);
   };
@@ -80,6 +83,7 @@ export function ProductVariantsCard({
     mutationFn: () => {
       if (!linkedItem) throw new Error("Pilih item persediaan tertaut untuk varian ini.");
       const prepVal = Math.max(0, Math.min(1440, Math.floor(Number(prepMinutes) || 0)));
+      const leadVal = Math.max(0, Math.min(720, Math.floor(Number(poLeadHours) || 0)));
       return editing
         ? updateProductVariant(auth, productId, editing.id, {
             sku_code: sku.trim(),
@@ -89,6 +93,7 @@ export function ProductVariantsCard({
             po_quota_weight: Math.max(1, Number(poWeight) || 1),
             selling_price: price.trim(),
             prep_time_minutes: prepVal,
+            po_lead_time_hours: leadVal,
             is_active: isActive,
           })
         : createProductVariant(auth, productId, {
@@ -99,6 +104,7 @@ export function ProductVariantsCard({
             po_quota_weight: Math.max(1, Number(poWeight) || 1),
             selling_price: price.trim(),
             prep_time_minutes: prepVal,
+            po_lead_time_hours: leadVal,
           });
     },
     onSuccess: () => {
@@ -150,6 +156,7 @@ export function ProductVariantsCard({
                 {(v.prep_time_minutes ?? 0) > 0
                   ? ` · Saji ±${v.prep_time_minutes} mnt`
                   : " · Siap saji"}
+                {(v.po_lead_time_hours ?? 0) > 0 ? ` · Lead PO ${v.po_lead_time_hours} jam` : ""}
                 {v.live_hpp_murni_low ? ` · HPP: ${v.live_hpp_murni_low}` : ""}
               </p>
             </div>
@@ -182,8 +189,12 @@ export function ProductVariantsCard({
             <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Harga Jual (Rp)" required className={NUM_INPUT} />
             <input value={poWeight} onChange={(e) => setPoWeight(e.target.value)} type="number" min={1} placeholder="Bobot Kuota PO" className={NUM_INPUT} />
             <label className="space-y-1 text-[11px] font-semibold text-[var(--text-muted)]">
-              <span>Estimasi Waktu Saji (menit)</span>
+              <span>Estimasi Waktu Saji Walk-In (menit)</span>
               <input value={prepMinutes} onChange={(e) => setPrepMinutes(e.target.value)} type="number" min={0} max={1440} placeholder="0 = siap saji etalase" className={NUM_INPUT} />
+            </label>
+            <label className="space-y-1 text-[11px] font-semibold text-[var(--text-muted)]">
+              <span>Lead Time Pre-Order (jam)</span>
+              <input value={poLeadHours} onChange={(e) => setPoLeadHours(e.target.value)} type="number" min={0} max={720} placeholder="mis. 24 jam" className={NUM_INPUT} />
             </label>
             <CraftSelect label="Mode Pemenuhan" value={mode} onChange={(v) => setMode(v as FulfillmentMode)} options={(Object.keys(FULFILLMENT_MODE_LABELS) as FulfillmentMode[]).map((k) => ({ value: k, label: FULFILLMENT_MODE_LABELS[k] }))} />
             <CraftSelect label="Item Persediaan Tertaut" value={linkedItem} onChange={setLinkedItem} placeholder="Pilih SKU stok..." options={items.map((i) => ({ value: i.id, label: `${i.sku_code} — ${i.name}` }))} />

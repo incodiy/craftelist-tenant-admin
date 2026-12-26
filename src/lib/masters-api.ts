@@ -10,7 +10,23 @@ export type MasterSlug =
   | "waste-reasons"
   | "payment-methods"
   | "expense-categories"
-  | "delivery-zones";
+  | "delivery-zones"
+  | "couriers";
+
+export interface CourierDto extends MasterRecord {
+  id: string;
+  outlet_id?: string | null;
+  outlet_name?: string | null;
+  code: string;
+  name: string;
+  courier_kind: "INTERNAL" | "INSTANT_APP" | "EXPEDITION";
+  default_fee: string;
+  estimated_minutes: number;
+  contact_name?: string | null;
+  contact_phone?: string | null;
+  vehicle_info?: string | null;
+  is_active: boolean;
+}
 
 export interface MasterRecord {
   id: string;
@@ -44,12 +60,14 @@ export interface PaymentMethodDto extends MasterRecord {
 export function listMasterRecords<T extends MasterRecord = MasterRecord>(
   auth: TenantAuthOptions,
   slug: MasterSlug,
-  opts: { page?: number; perPage?: number; search?: string } = {},
+  opts: { page?: number; perPage?: number; search?: string; outletId?: string; activeOnly?: boolean } = {},
 ) {
   const qs = new URLSearchParams();
   qs.set("page", String(opts.page ?? 1));
   qs.set("per_page", String(opts.perPage ?? 100));
   if (opts.search?.trim()) qs.set("search", opts.search.trim());
+  if (opts.outletId) qs.set("outlet_id", opts.outletId);
+  if (opts.activeOnly) qs.set("active_only", "true");
   return tenantRequest<T[]>(`/masters/${slug}?${qs.toString()}`, { method: "GET" }, auth);
 }
 

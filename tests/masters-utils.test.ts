@@ -12,14 +12,16 @@ import {
 } from "../src/features/masters/masters-config";
 
 describe("masters-config helpers", () => {
-  it("lists all 10 dynamic master entities with dedicated form flags", () => {
-    expect(MASTER_TAB_LIST).toHaveLength(10);
+  it("lists all 11 dynamic master entities with dedicated form flags", () => {
+    expect(MASTER_TAB_LIST).toHaveLength(11);
     expect(getMasterTabMeta("suppliers").dedicatedForm).toBe(true);
     expect(getMasterTabMeta("payment-methods").dedicatedForm).toBe(true);
     expect(getMasterTabMeta("warehouses").dedicatedForm).toBeUndefined();
     expect(isMasterSlug("units")).toBe(true);
+    expect(isMasterSlug("couriers")).toBe(true);
     expect(isMasterSlug("unknown-slug")).toBe(false);
     expect(getMasterTabMeta("delivery-zones").label).toBe("Zona Kirim");
+    expect(getMasterTabMeta("couriers").label).toBe("Kurir & Pengiriman");
   });
 
   it("maps raw technical enum values to Indonesian labels", () => {
@@ -31,6 +33,9 @@ describe("masters-config helpers", () => {
     expect(labelEnumValue("MANUAL_TRANSFER")).toBe("Transfer Manual");
     expect(labelEnumValue("BISNIS")).toBe("Bisnis");
     expect(labelEnumValue("PRIBADI")).toBe("Pribadi");
+    expect(labelEnumValue("INTERNAL")).toBe("Kurir Internal");
+    expect(labelEnumValue("INSTANT_APP")).toBe("Instan");
+    expect(labelEnumValue("EXPEDITION")).toBe("Ekspedisi");
     expect(labelEnumValue("")).toBe("—");
     expect(labelEnumValue(null)).toBe("—");
   });
@@ -161,5 +166,30 @@ describe("masters-config helpers", () => {
         max_distance_km: "-2",
       }),
     ).toBe("Jarak maksimum tidak boleh negatif.");
+
+    expect(
+      validateLightMaster("couriers", {
+        code: "KUR-1",
+        name: "Kurir Internal",
+        courier_kind: "INTERNAL",
+        default_fee: "12000",
+        estimated_minutes: 30,
+      }),
+    ).toBeNull();
+    expect(
+      validateLightMaster("couriers", {
+        code: "",
+        name: "Kurir Internal",
+        courier_kind: "INTERNAL",
+      }),
+    ).toBe("Kode kurir wajib diisi.");
+    expect(
+      validateLightMaster("couriers", {
+        code: "KUR-1",
+        name: "Kurir Internal",
+        courier_kind: "INTERNAL",
+        default_fee: "-1",
+      }),
+    ).toBe("Tarif default tidak boleh negatif.");
   });
 });
