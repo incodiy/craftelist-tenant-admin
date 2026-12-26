@@ -226,6 +226,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar paket langganan komersial aktif untuk checkout tenant */
+        get: operations["listBillingPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat invoice langganan tenant (append-only, terpaginasi) */
+        get: operations["listBillingInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/checkout": {
         parameters: {
             query?: never;
@@ -235,7 +269,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Membuat invoice perpanjangan/upgrade paket langganan otomatis */
+        /** Membuat invoice perpanjangan/upgrade paket langganan (OWNER eksklusif) */
         post: operations["createSubscriptionCheckout"];
         delete?: never;
         options?: never;
@@ -2401,26 +2435,123 @@ export interface components {
             message: string;
             data: components["schemas"]["TenantSubscriptionDto"];
         };
+        BillingPlanDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            max_outlets: number;
+            max_users: number;
+            max_monthly_transactions: number;
+            monthly_price: components["schemas"]["DecimalString"];
+            annual_price: components["schemas"]["DecimalString"];
+            white_label_enabled: boolean;
+            is_active: boolean;
+        };
+        BillingPlanListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["BillingPlanDto"][];
+        };
+        SubscriptionDetailDto: {
+            /** Format: uuid */
+            subscription_id: string;
+            /** Format: uuid */
+            plan_id: string;
+            plan_code: string;
+            plan_name: string;
+            /** @enum {string} */
+            billing_mode: "PAID" | "TRIAL" | "INTERNAL_COMPED";
+            /** @enum {string} */
+            billing_cycle: "MONTHLY" | "ANNUAL" | "NONE";
+            /** @enum {string} */
+            status: "TRIAL" | "ACTIVE" | "GRACE_PERIOD" | "EXPIRED" | "CANCELLED";
+            max_outlets: number;
+            max_users: number;
+            max_monthly_transactions: number;
+            monthly_price: components["schemas"]["DecimalString"];
+            annual_price: components["schemas"]["DecimalString"];
+            white_label_enabled: boolean;
+            active_outlets: number;
+            active_users: number;
+            /** Format: date-time */
+            current_period_start: string;
+            /** Format: date-time */
+            current_period_end?: string | null;
+            /** Format: date-time */
+            grace_until?: string | null;
+            override_reason?: string | null;
+        };
+        TenantSubscriptionDetailEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["SubscriptionDetailDto"];
+        };
         SubscriptionCheckoutRequest: {
             /** Format: uuid */
             plan_id: string;
             /** @enum {string} */
             billing_cycle: "MONTHLY" | "ANNUAL";
+            idempotency_key: string;
+        };
+        BillingCheckoutDto: {
+            /** Format: uuid */
+            invoice_id: string;
+            invoice_no: string;
+            /** Format: uuid */
+            plan_id: string;
+            plan_code: string;
+            plan_name: string;
+            /** @enum {string} */
+            billing_cycle: "MONTHLY" | "ANNUAL";
+            amount: components["schemas"]["DecimalString"];
+            currency: string;
+            /** @enum {string} */
+            status: "PENDING" | "PAID" | "EXPIRED" | "VOID";
+            idempotency_key: string;
+        };
+        BillingCheckoutEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["BillingCheckoutDto"];
         };
         SubscriptionInvoiceDto: {
             /** Format: uuid */
             id: string;
             invoice_no: string;
+            /** Format: uuid */
+            plan_id?: string | null;
+            plan_code?: string | null;
+            plan_name?: string | null;
+            /** @enum {string} */
+            billing_cycle: "MONTHLY" | "ANNUAL" | "NONE";
             amount: components["schemas"]["DecimalString"];
+            currency: string;
             /** @enum {string} */
             status: "PENDING" | "PAID" | "EXPIRED" | "VOID";
-            payment_url?: string;
+            provider?: string | null;
+            provider_ref?: string | null;
+            idempotency_key: string;
+            /** Format: date-time */
+            paid_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
         };
         SubscriptionInvoiceEnvelope: {
             /** @constant */
             success: true;
             message: string;
             data: components["schemas"]["SubscriptionInvoiceDto"];
+        };
+        SubscriptionInvoiceListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["SubscriptionInvoiceDto"][];
+            meta: components["schemas"]["PaginatedMeta"];
         };
         WebhookPayload: {
             [key: string]: unknown;
@@ -5115,7 +5246,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TenantSubscriptionEnvelope"];
+                    "application/json": components["schemas"]["TenantSubscriptionDetailEnvelope"];
+                };
+            };
+        };
+    };
+    listBillingPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Daftar paket langganan komersial */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingPlanListEnvelope"];
+                };
+            };
+        };
+    };
+    listBillingInvoices: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["PageParam"];
+                per_page?: components["parameters"]["PerPageParam"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Riwayat invoice langganan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionInvoiceListEnvelope"];
                 };
             };
         };
@@ -5123,9 +5297,7 @@ export interface operations {
     createSubscriptionCheckout: {
         parameters: {
             query?: never;
-            header: {
-                "Idempotency-Key": components["parameters"]["IdempotencyKeyHeader"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -5135,15 +5307,34 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Replay idempoten mengembalikan invoice eksisting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingCheckoutEnvelope"];
+                };
+            };
             /** @description Invoice dibuat */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SubscriptionInvoiceEnvelope"];
+                    "application/json": components["schemas"]["BillingCheckoutEnvelope"];
                 };
             };
+            /** @description Akses ditolak (hanya OWNER) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationError"];
         };
     };
     handlePlatformPaymentWebhook: {
