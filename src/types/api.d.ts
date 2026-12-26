@@ -1149,6 +1149,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar riwayat ekspor 5 laporan operasional & keuangan (PRD-F-26) */
+        get: operations["listReportExports"];
+        put?: never;
+        /** Buat ekspor laporan resmi CSV UTF-8 BOM (PRD-F-26 Fase A) */
+        post: operations["createReportExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail job ekspor laporan */
+        get: operations["getReportExport"];
+        put?: never;
+        post?: never;
+        /** Soft-delete riwayat ekspor laporan */
+        delete: operations["deleteReportExport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/{job_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unduh berkas CSV UTF-8 BOM hasil ekspor laporan (SP-04 read-only safe) */
+        get: operations["downloadReportExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/imports/{import_type}": {
         parameters: {
             query?: never;
@@ -3166,6 +3219,59 @@ export interface components {
             success: true;
             message: string;
             data: components["schemas"]["DataImportJobListItemDto"][];
+            meta: components["schemas"]["PaginatedMeta"];
+        };
+        ReportExportFilterDto: {
+            /** Format: date */
+            date_from: string;
+            /** Format: date */
+            date_to: string;
+            /** Format: uuid */
+            outlet_id?: string | null;
+        };
+        CreateReportExportRequest: {
+            /** @enum {string} */
+            report_type: "SALES_SUMMARY" | "BATCH_HPP" | "FEFO_MOVEMENTS" | "CASHIER_SHIFTS" | "PROFIT_AND_LOSS";
+            /**
+             * @default CSV
+             * @enum {string}
+             */
+            export_format: "CSV" | "XLSX" | "PDF";
+            /** Format: date */
+            date_from: string;
+            /** Format: date */
+            date_to: string;
+            /** Format: uuid */
+            outlet_id?: string | null;
+        };
+        ReportExportJobDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            report_type: "SALES_SUMMARY" | "BATCH_HPP" | "FEFO_MOVEMENTS" | "CASHIER_SHIFTS" | "PROFIT_AND_LOSS";
+            /** @enum {string} */
+            export_format: "CSV" | "XLSX" | "PDF";
+            /** @enum {string} */
+            status: "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED";
+            row_count: number;
+            filter_params: components["schemas"]["ReportExportFilterDto"];
+            error_summary?: string | null;
+            /** Format: date-time */
+            completed_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ReportExportJobEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ReportExportJobDto"];
+        };
+        ReportExportJobListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ReportExportJobDto"][];
             meta: components["schemas"]["PaginatedMeta"];
         };
         PurchaseOrderItemInput: {
@@ -7049,6 +7155,129 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationError"];
+        };
+    };
+    listReportExports: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+                report_type?: "SALES_SUMMARY" | "BATCH_HPP" | "FEFO_MOVEMENTS" | "CASHIER_SHIFTS" | "PROFIT_AND_LOSS";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportExportJobListEnvelope"];
+                };
+            };
+        };
+    };
+    createReportExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReportExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Job ekspor selesai dibuat */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportExportJobEnvelope"];
+                };
+            };
+            /** @description Akses ditolak */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            422: components["responses"]["ValidationError"];
+        };
+    };
+    getReportExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportExportJobEnvelope"];
+                };
+            };
+        };
+    };
+    deleteReportExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dihapus */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    downloadReportExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV report export */
+            200: {
+                headers: {
+                    "X-Export-Row-Count"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
         };
     };
     createDataImportJob: {

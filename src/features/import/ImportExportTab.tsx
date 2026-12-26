@@ -8,12 +8,12 @@ import {
   Download,
   ErrorState,
   FileSpreadsheet,
-  Info,
   StatusBadge,
 } from "@craftelist/ui/primitives";
 import { tenantRequest, type TenantAuthOptions } from "@/lib/api-client";
 import { exportCsvRoundTrip, type ImportTypeSlug } from "@/lib/imports-api";
 import { IMPORT_TYPE_LIST } from "./import-config";
+import { ReportExportsSection } from "./ReportExportsSection";
 
 interface OutletOption {
   id: string;
@@ -23,10 +23,11 @@ interface OutletOption {
 
 interface ImportExportTabProps {
   auth: TenantAuthOptions;
+  role: string | null;
   onFeedback: (fb: { kind: "success" | "error"; text: string }) => void;
 }
 
-export function ImportExportTab({ auth, onFeedback }: ImportExportTabProps) {
+export function ImportExportTab({ auth, role, onFeedback }: ImportExportTabProps) {
   const [downloadingSlug, setDownloadingSlug] = useState<ImportTypeSlug | null>(null);
   const [outletId, setOutletId] = useState<string>("");
   const [includeZeroStock, setIncludeZeroStock] = useState<boolean>(false);
@@ -174,22 +175,12 @@ export function ImportExportTab({ auth, onFeedback }: ImportExportTabProps) {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)]/30 p-4">
-        <div className="flex items-start gap-3">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--info-fg)]" aria-hidden="true" />
-          <div className="space-y-1 text-xs">
-            <p className="font-semibold text-[var(--text)]">
-              Tahap 2: Ekspor Laporan Operasional &amp; Keuangan (PDF / Excel)
-            </p>
-            <p className="text-[var(--text-muted)]">
-              Ekspor asinkron untuk 5 laporan resmi (Rekap Penjualan &amp; PO, HPP per Batch, Mutasi
-              FEFO, Laporan Shift Kasir, serta Laba Rugi Dual-Costing) dijadwalkan pada{" "}
-              <span className="font-semibold text-[var(--text)]">PRD-F-26</span> melalui antrean
-              pekerja latar belakang dan penyimpanan privat (signed URL ≤ 5 menit).
-            </p>
-          </div>
-        </div>
-      </section>
+      <ReportExportsSection
+        auth={auth}
+        role={role}
+        outletOptions={outletOptions}
+        onFeedback={onFeedback}
+      />
     </div>
   );
 }

@@ -368,7 +368,7 @@ export function ImportWizard() {
             onRequestDelete={setDeleteTarget}
           />
         ) : (
-          <ImportExportTab auth={auth} onFeedback={setFeedback} />
+          <ImportExportTab auth={auth} role={activeRole} onFeedback={setFeedback} />
         )}
       </InventoryTabLayout>
 
