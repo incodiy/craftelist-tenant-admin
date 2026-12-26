@@ -851,6 +851,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/payment-gateway/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar seluruh konfigurasi provider payment gateway tenant (OWNER eksklusif) */
+        get: operations["listPaymentGatewayProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment-gateway/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Memutuskan (soft-delete) konfigurasi provider payment gateway */
+        delete: operations["deletePaymentGatewayProvider"];
+        options?: never;
+        head?: never;
+        /** Mengaktifkan/menonaktifkan provider tanpa memasukkan ulang secret */
+        patch: operations["togglePaymentGatewayProvider"];
+        trace?: never;
+    };
     "/settings/payment-gateway/rotate-webhook-token": {
         parameters: {
             query?: never;
@@ -3031,7 +3066,11 @@ export interface components {
             is_enabled: boolean;
             /** @enum {string} */
             kyc_status: "NOT_STARTED" | "PENDING" | "VERIFIED" | "REJECTED";
-            has_credentials: boolean;
+            key_version: number;
+            has_api_key: boolean;
+            has_webhook_secret: boolean;
+            /** Format: date-time */
+            updated_at: string;
         };
         PaymentGatewaySettingsEnvelope: {
             /** @constant */
@@ -3046,7 +3085,9 @@ export interface components {
             data: {
                 /** @enum {string} */
                 provider: "XENDIT" | "MIDTRANS";
+                webhook_token: string;
                 webhook_url_once: string;
+                key_version: number;
             };
         };
         InventoryItemRequest: {
@@ -6736,6 +6777,75 @@ export interface operations {
             };
         };
     };
+    listPaymentGatewayProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentGatewaySettingsEnvelope"];
+                };
+            };
+            /** @description Akses ditolak (hanya OWNER) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deletePaymentGatewayProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "XENDIT" | "MIDTRANS";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    togglePaymentGatewayProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "XENDIT" | "MIDTRANS";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    is_enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     rotatePaymentGatewayWebhookToken: {
         parameters: {
             query?: never;
@@ -6743,11 +6853,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    provider: "XENDIT" | "MIDTRANS";
+                    provider?: "XENDIT" | "MIDTRANS";
                 };
             };
         };
@@ -6761,6 +6871,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaymentGatewayRotateEnvelope"];
                 };
             };
+            422: components["responses"]["ValidationError"];
         };
     };
     listInventoryItems: {
