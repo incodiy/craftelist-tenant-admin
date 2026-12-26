@@ -6,6 +6,7 @@ import {
   StatusBadge,
 } from "@craftelist/ui/primitives";
 import type { PosCourierOption, PosDeliveryZoneOption } from "@/lib/pos-api";
+import { DeliveryAddressPicker } from "./DeliveryAddressPicker";
 import { COURIER_KIND_LABELS, formatDecimalRupiah } from "./pos-utils";
 
 interface PosOrderOptionsPanelProps {
@@ -27,6 +28,8 @@ interface PosOrderOptionsPanelProps {
   trackingRef: string;
   deliveryAddress: string;
   pendingOrderLocked: boolean;
+  originLat?: number;
+  originLng?: number;
   onFulfillmentChange: (next: "PICKUP" | "DELIVERY") => void;
   onPickupDateChange: (next: string) => void;
   onProductionStartDateChange: (next: string) => void;
@@ -167,12 +170,12 @@ export function PosOrderOptionsPanel(p: PosOrderOptionsPanelProps) {
                 })),
             ]}
           />
-          <input
-            type="text"
+          <DeliveryAddressPicker
             value={p.deliveryAddress}
-            onChange={(e) => p.onDeliveryAddressChange(e.target.value)}
-            placeholder="Alamat lengkap penerima..."
-            className="min-h-9 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs"
+            onChange={p.onDeliveryAddressChange}
+            originLat={p.originLat}
+            originLng={p.originLng}
+            disabled={p.pendingOrderLocked}
           />
           <div className="grid gap-2 sm:grid-cols-2">
             <input

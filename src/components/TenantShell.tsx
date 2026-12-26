@@ -21,24 +21,8 @@ import { tenantRequest } from "../lib/api-client";
 import { readApiBaseUrl } from "../lib/env";
 import { useTenantContextStore } from "../stores/tenant-context";
 import { getRoleMeta } from "@/features/settings/staff-config";
-import { findBreadcrumb, FOOTER_LINKS, NAV_GROUPS } from "./tenant-nav";
-
-function NavIcon({ d }: { d: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.75}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-4 w-4 shrink-0"
-      aria-hidden="true"
-    >
-      <path d={d} />
-    </svg>
-  );
-}
+import { findBreadcrumb, FOOTER_LINKS } from "./tenant-nav";
+import { NavIcon, TenantNavMenu } from "./TenantNavMenu";
 
 export interface TenantOption {
   id: string;
@@ -60,6 +44,7 @@ export function TenantShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [collapsedItems, setCollapsedItems] = useState<Record<string, boolean>>({});
   const [loggingOut, setLoggingOut] = useState(false);
   const [apiStatus, setApiStatus] = useState<ApiHealthState>("checking");
   const [themePref, setThemePref] = useState<CraftelistThemePreference>("light");
@@ -68,6 +53,8 @@ export function TenantShell({
     try {
       const saved = window.localStorage.getItem("craftelist_nav_groups");
       if (saved) setCollapsedGroups(JSON.parse(saved) as Record<string, boolean>);
+      const savedItems = window.localStorage.getItem("craftelist_nav_items");
+      if (savedItems) setCollapsedItems(JSON.parse(savedItems) as Record<string, boolean>);
     } catch {
       // ignore storage errors
     }
@@ -78,6 +65,18 @@ export function TenantShell({
       const next = { ...prev, [title]: !prev[title] };
       try {
         window.localStorage.setItem("craftelist_nav_groups", JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const toggleItem = (href: string) => {
+    setCollapsedItems((prev) => {
+      const next = { ...prev, [href]: !prev[href] };
+      try {
+        window.localStorage.setItem("craftelist_nav_items", JSON.stringify(next));
       } catch {
         // ignore storage errors
       }
@@ -265,64 +264,14 @@ export function TenantShell({
         </div>
       ) : null}
 
-      <nav className="flex-1 space-y-2.5 overflow-y-auto px-3 py-3" aria-label="Navigasi Tenant">
-        {NAV_GROUPS.map((group) => {
-          const hasActive = group.items.some((item) => isActive(item.href));
-          const isGroupCollapsed = !compact && Boolean(collapsedGroups[group.title]) && !hasActive;
-          return (
-            <div key={group.title}>
-              {!compact ? (
-                <button
-                  type="button"
-                  onClick={() => toggleGroup(group.title)}
-                  aria-expanded={!isGroupCollapsed}
-                  className="mb-1 flex w-full items-center justify-between rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] transition hover:bg-[var(--surface-elevated)]/70 hover:text-[var(--text)]"
-                >
-                  <span>{group.title}</span>
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className={`h-3 w-3 transition-transform duration-200 ${
-                      isGroupCollapsed ? "-rotate-90" : "rotate-0"
-                    }`}
-                    aria-hidden="true"
-                  >
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
-                </button>
-              ) : null}
-              {!isGroupCollapsed ? (
-                <div className="space-y-0.5">
-                  {group.items.map((item) => {
-                    const active = isActive(item.href);
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        title={item.label}
-                        className={`flex items-center rounded-lg text-[13px] transition ${
-                          compact ? "justify-center p-2.5" : "gap-2.5 px-2.5 py-2"
-                        } ${
-                          active
-                            ? "bg-[var(--primary)]/12 font-semibold text-[var(--primary)]"
-                            : "font-medium text-[var(--text-muted)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text)]"
-                        }`}
-                      >
-                        <NavIcon d={item.icon} />
-                        {!compact ? <span className="truncate">{item.label}</span> : null}
-                      </Link>
-                    );
-                  })}
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
-      </nav>
+      <TenantNavMenu
+        compact={compact}
+        collapsedGroups={collapsedGroups}
+        collapsedItems={collapsedItems}
+        onToggleGroup={toggleGroup}
+        onToggleItem={toggleItem}
+        isActive={isActive}
+      />
 
       <div className="flex min-h-[52px] shrink-0 items-center border-t border-[var(--border)] px-3 py-2">
         {accessToken ? (

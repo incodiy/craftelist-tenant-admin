@@ -440,3 +440,44 @@ export function saveHeldCarts(tenantId: string, outletId: string, carts: HeldCar
     // Storage quota guard
   }
 }
+
+export function isWalkInStockExceeded(
+  orderType: "WALK_IN" | "PRE_ORDER",
+  availableQty: string | number | null | undefined,
+  currentQty: number,
+): boolean {
+  if (orderType !== "WALK_IN" || availableQty === null || availableQty === undefined || availableQty === "") return false;
+  return BigInt(currentQty + 1) * BigInt(10000) > parseDecimalToScaled(availableQty);
+}
+
+const POS_QUEUE_URL_KEY = "craftelist:pos:queue-url";
+
+/** Persists the non-sensitive public queue URL (slug + outlet) so sidebar launches work without a session. */
+export function saveQueueUrl(url: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(POS_QUEUE_URL_KEY, url);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadQueueUrl(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(POS_QUEUE_URL_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Opens a POS secondary screen following the active Jendela/Tab preference. Returns false if blocked. */
+export function openPosExternalView(path: string, windowName: string, mode: DisplayOpenMode): boolean {
+  const win =
+    mode === "window"
+      ? window.open(path, windowName, "popup=yes,width=1280,height=800,menubar=no,toolbar=no,location=no,status=no")
+      : window.open(path, "_blank", "noopener");
+  if (!win) return false;
+  if (mode === "window") win.focus();
+  return true;
+}

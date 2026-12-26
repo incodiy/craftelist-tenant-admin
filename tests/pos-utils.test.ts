@@ -146,3 +146,15 @@ describe("pos-utils", () => {
     expect(resolvePreviewDeliveryFee(undefined, undefined)).toBe("0");
   });
 });
+
+import { isWalkInStockExceeded as _exceeded } from "../src/features/pos/pos-utils";
+describe("isWalkInStockExceeded", () => {
+  it("blocks WALK_IN add at stock limit", () => {
+    expect(_exceeded("WALK_IN", "5.0000", 5)).toBe(true);
+    expect(_exceeded("WALK_IN", "5.0000", 4)).toBe(false);
+  });
+  it("never blocks PRE_ORDER or unknown stock", () => {
+    expect(_exceeded("PRE_ORDER", "0", 9)).toBe(false);
+    expect(_exceeded("WALK_IN", null, 9)).toBe(false);
+  });
+});

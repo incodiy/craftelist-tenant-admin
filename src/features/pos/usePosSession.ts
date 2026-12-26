@@ -17,7 +17,7 @@ import {
 } from "@/lib/pos-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import {
-  buildCartLineKey, computeLineUnitScaled, computePoScheduleDefaults, computePosPricing,
+  buildCartLineKey, isWalkInStockExceeded, computeLineUnitScaled, computePoScheduleDefaults, computePosPricing,
   loadDisplayOpenMode, loadHeldCarts, parseDecimalToScaled, POS_DISPLAY_CHANNEL,
   POS_DISPLAY_REQUEST_STATE, publishDisplayState, resolvePreviewDeliveryFee, saveDisplayOpenMode,
   saveHeldCarts, scaledToDecimalString, validatePromoForCart,
@@ -253,6 +253,11 @@ export function usePosSession() {
 
   const appendCartLine = useCallback((product: ProductDto, variant: ProductVariantDto, modifiers: PosCartModifier[], notes: string) => {
     const lineKey = buildCartLineKey(variant.id, modifiers.map((m) => m.id));
+    const inCartQty = cart.filter((c) => c.variantId === variant.id).reduce((s, c) => s + c.qty, 0);
+    if (isWalkInStockExceeded(orderType, variant.available_qty, inCartQty)) {
+      setFeedback({ kind: "error", text: `Stok ${product.name} (${variant.name}) hanya tersedia ${inCartQty} — tidak bisa ditambah lagi.` });
+      return;
+    }
     setCart((prev) => {
       const idx = prev.findIndex((c) => c.lineKey === lineKey);
       if (idx >= 0) {
@@ -270,7 +275,7 @@ export function usePosSession() {
       }];
     });
     setFeedback({ kind: "success", text: `${product.name} (${variant.name}) ditambahkan ke keranjang.` });
-  }, [recipePrepByItem]);
+  }, [recipePrepByItem, cart, orderType]);
 
   const handleDecrementVariant = useCallback((variantId: string) => {
     if (pendingOrder) return;

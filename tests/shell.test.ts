@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildTenantHeaders } from "../src/lib/api-client";
+import { findBreadcrumb, NAV_GROUPS } from "../src/components/tenant-nav";
 import { readApiBaseUrl } from "../src/lib/env";
 import { SURFACE_HEADER, SURFACE_VALUE } from "../src/middleware";
 import { useTenantContextStore } from "../src/stores/tenant-context";
@@ -41,5 +42,26 @@ describe("craftelist-tenant-admin shell", () => {
     expect(useTenantContextStore.getState().activeTenantId).toBe("tnt-b");
     expect(useTenantContextStore.getState().activeOutletId).toBeNull();
     expect(onResetCache).toHaveBeenCalledTimes(1);
+  });
+
+  it("nests Layar Pelanggan and Antrian TV directly under Web POS as external children", () => {
+    const salesGroup = NAV_GROUPS.find((g) => g.title === "Kasir & Penjualan");
+    expect(salesGroup).toBeDefined();
+    const posItem = salesGroup!.items.find((i) => i.href === "/pos");
+    expect(posItem?.children?.map((c) => c.href)).toEqual([
+      "/pos/customer-display",
+      "/pos/queue",
+    ]);
+    expect(posItem?.children?.every((c) => c.external === true)).toBe(true);
+    expect(salesGroup!.items.some((i) => i.href === "/pos/customer-display")).toBe(false);
+    expect(salesGroup!.items.some((i) => i.href === "/pos/queue")).toBe(false);
+    expect(findBreadcrumb("/pos/customer-display")).toEqual({
+      group: "Kasir & Penjualan",
+      label: "Layar Pelanggan",
+    });
+    expect(findBreadcrumb("/pos/queue")).toEqual({
+      group: "Kasir & Penjualan",
+      label: "Antrian TV",
+    });
   });
 });

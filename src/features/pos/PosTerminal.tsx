@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { openPosExternalView, saveQueueUrl } from "./pos-utils";
 import {
   AlertTriangle,
   CraftSelect,
@@ -56,27 +57,21 @@ export function PosTerminal() {
   }, [s]);
 
   function openExternalDisplay(path: string, windowName: string) {
-    const win =
-      s.displayOpenMode === "window"
-        ? window.open(
-            path,
-            windowName,
-            "popup=yes,width=1280,height=800,menubar=no,toolbar=no,location=no,status=no",
-          )
-        : window.open(path, "_blank", "noopener");
-    if (!win) {
+    if (!openPosExternalView(path, windowName, s.displayOpenMode)) {
       s.setFeedback({
         kind: "error",
         text: "Popup diblokir oleh browser. Izinkan popup untuk situs ini atau ubah mode ke Tab Baru.",
       });
-    } else if (s.displayOpenMode === "window") {
-      win.focus();
     }
   }
 
   const queueUrl = s.tenantProfile.slug
     ? `/pos/queue?slug=${encodeURIComponent(s.tenantProfile.slug)}${s.outletId ? `&outlet_id=${encodeURIComponent(s.outletId)}` : ""}`
     : "/pos/queue";
+
+  useEffect(() => {
+    if (s.tenantProfile.slug) saveQueueUrl(queueUrl);
+  }, [s.tenantProfile.slug, queueUrl]);
 
   if (s.hydrated && !s.auth) {
     return (

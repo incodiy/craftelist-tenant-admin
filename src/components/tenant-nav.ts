@@ -2,6 +2,10 @@ export interface NavItem {
   href: string;
   label: string;
   icon: string;
+  /** Opens in a new window/tab following the POS "Jendela/Tab" preference instead of navigating. */
+  external?: boolean;
+  /** Nested submenu items rendered in a collapsible tree directly below this item. */
+  children?: NavItem[];
 }
 
 export interface NavGroup {
@@ -14,10 +18,26 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "Kasir & Penjualan",
     items: [
       { href: "/", label: "Owner Cockpit", icon: "M3 13h8V3H3v10Zm10 8h8V11h-8v10ZM3 21h8v-6H3v6Zm10-18v6h8V3h-8Z" },
-      { href: "/pos", label: "Web POS", icon: "M4 7h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Zm0 0 2-3h12l2 3M9 12h6" },
+      {
+        href: "/pos",
+        label: "Web POS",
+        icon: "M4 7h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Zm0 0 2-3h12l2 3M9 12h6",
+        children: [
+          {
+            href: "/pos/customer-display",
+            label: "Layar Pelanggan",
+            external: true,
+            icon: "M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5Zm5 16h8m-4-4v4",
+          },
+          {
+            href: "/pos/queue",
+            label: "Antrian TV",
+            external: true,
+            icon: "M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Zm4 13h8M8 5l4-3 4 3",
+          },
+        ],
+      },
       { href: "/pos/shifts", label: "Shift Kasir", icon: "M12 8v4l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" },
-      { href: "/pos/customer-display", label: "Layar Pelanggan", icon: "M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5Zm5 16h8m-4-4v4" },
-      { href: "/pos/queue", label: "Antrian TV", icon: "M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Zm4 13h8M8 5l4-3 4 3" },
       { href: "/orders", label: "Pesanan & PO", icon: "M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 12h6m-6 4h4" },
       { href: "/orders/po-quotas", label: "Kuota PO", icon: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z" },
       { href: "/promotions", label: "Promo & Voucher", icon: "M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 0 1 0 2.828l-7 7a2 2 0 0 1-2.828 0l-7-7A2 2 0 0 1 3 12V7a4 4 0 0 1 4-4Z" },
@@ -60,14 +80,23 @@ export const FOOTER_LINKS = [
   { label: "Langganan", href: "/settings/billing" },
 ];
 
+function flattenNavItems(items: NavItem[]): NavItem[] {
+  const flat: NavItem[] = [];
+  for (const item of items) {
+    flat.push(item);
+    if (item.children?.length) flat.push(...flattenNavItems(item.children));
+  }
+  return flat;
+}
+
 export function findBreadcrumb(pathname: string): { group: string; label: string } {
   for (const g of NAV_GROUPS) {
-    for (const item of g.items) {
+    for (const item of flattenNavItems(g.items)) {
       if (pathname === item.href) return { group: g.title, label: item.label };
     }
   }
   for (const g of NAV_GROUPS) {
-    for (const item of g.items) {
+    for (const item of flattenNavItems(g.items)) {
       if (item.href !== "/" && pathname.startsWith(`${item.href}/`)) {
         return { group: g.title, label: item.label };
       }

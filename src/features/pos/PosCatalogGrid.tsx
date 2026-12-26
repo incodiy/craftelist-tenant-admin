@@ -22,6 +22,7 @@ import type { MasterRefItem, ProductDto, ProductVariantDto } from "@/lib/f3-api"
 import {
   formatDecimalRupiah,
   formatQtyBadge,
+  isWalkInStockExceeded,
   parseDecimalToScaled,
   stripHtmlPreview,
 } from "./pos-utils";
@@ -177,6 +178,7 @@ export function PosCatalogGrid({
             const stockScaled = parseDecimalToScaled(variant.available_qty);
             const isOutOfStock = orderType === "WALK_IN" && hasStockInfo && stockScaled <= BigInt(0);
             const excerpt = stripHtmlPreview(product.description, 72);
+            const atStockLimit = !isOutOfStock && isWalkInStockExceeded(orderType, variant.available_qty, inCart);
 
             return (
               <div
@@ -299,9 +301,10 @@ export function PosCatalogGrid({
                       <button
                         type="button"
                         aria-label={`Tambah ${product.name}`}
-                        title="Tambah 1"
+                        title={atStockLimit ? "Batas stok tercapai" : "Tambah 1"}
+                        disabled={atStockLimit}
                         onClick={() => onQuickAdd(product, variant)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] transition hover:bg-[var(--primary-hover)]"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
