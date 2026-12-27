@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActionButton,
   Check,
@@ -52,6 +52,15 @@ export function GatewayChannelFeesSection({
   const taxPct = Number(draft.fee_tax_rate_percent) || 0;
   const ticketNum = Math.max(0, Number(sampleAmount) || 0);
   const selectableChannels = draft.channels.filter((c) => c.category !== "HOSTED");
+  const activeSimChannel = draft.channels.some((c) => c.channel_code === simChannel)
+    ? simChannel
+    : (draft.channels[0]?.channel_code ?? "");
+
+  // Reset simulator state when switching provider so stale channel/results never leak across tabs.
+  useEffect(() => {
+    setSimResult(null);
+    setSimError(null);
+  }, [provider]);
 
   const updateChannel = (code: string, patch: Partial<ChannelRuleDto>) => {
     onPatchDraft({
@@ -60,7 +69,7 @@ export function GatewayChannelFeesSection({
   };
 
   const runServerSim = async () => {
-    const ch = draft.channels.find((c) => c.channel_code === simChannel) ?? draft.channels[0];
+    const ch = draft.channels.find((c) => c.channel_code === activeSimChannel) ?? draft.channels[0];
     if (!ch) return;
     setSimLoading(true);
     setSimError(null);
@@ -128,7 +137,11 @@ export function GatewayChannelFeesSection({
       </div>
 
       {/* Operational Policy */}
-      <div className="grid gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)]/30 p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        className={`grid gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)]/30 p-4 sm:grid-cols-2 ${
+          draft.fee_bearer === "SPLIT" ? "lg:grid-cols-3" : "lg:grid-cols-4"
+        }`}
+      >
         <CraftSelect
           id="gw-fee-bearer"
           label="Penanggung Biaya"
@@ -153,20 +166,19 @@ export function GatewayChannelFeesSection({
               className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs tabular-nums"
             />
           </label>
-        ) : (
-          <label className="block space-y-1.5 text-xs font-semibold text-[var(--text)]">
-            <span>Tarif PPN Fee (%)</span>
-            <input
-              type="number"
-              min={0}
-              max={50}
-              step="0.5"
-              value={draft.fee_tax_rate_percent}
-              onChange={(e) => onPatchDraft({ fee_tax_rate_percent: e.target.value })}
-              className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs tabular-nums"
-            />
-          </label>
-        )}
+        ) : null}
+        <label className="block space-y-1.5 text-xs font-semibold text-[var(--text)]">
+          <span>Tarif PPN Fee (%)</span>
+          <input
+            type="number"
+            min={0}
+            max={50}
+            step="0.5"
+            value={draft.fee_tax_rate_percent}
+            onChange={(e) => onPatchDraft({ fee_tax_rate_percent: e.target.value })}
+            className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs tabular-nums"
+          />
+        </label>
         <label className="block space-y-1.5 text-xs font-semibold text-[var(--text)]">
           <span>Batas Kedaluwarsa (Jam)</span>
           <input
@@ -178,7 +190,11 @@ export function GatewayChannelFeesSection({
             className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs tabular-nums"
           />
         </label>
-        <label className="flex cursor-pointer items-center gap-2 self-end rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-xs font-semibold text-[var(--text)]">
+        <label
+          className={`flex min-h-10 cursor-pointer items-center gap-2 self-end rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-xs font-semibold text-[var(--text)] ${
+            draft.fee_bearer === "SPLIT" ? "sm:col-span-2 lg:col-span-2" : ""
+          }`}
+        >
           <input
             type="checkbox"
             checked={draft.auto_confirm_order}
@@ -194,7 +210,7 @@ export function GatewayChannelFeesSection({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-bold text-[var(--text)]">
-              Simulator Tiket Bakery &amp; Verifikasi Gross-Up Server (`rust_decimal`)
+              Simulator Tiket Bakery &amp; Verifikasi Gross-Up Server (rust_decimal)
             </p>
             <p className="text-[11px] text-[var(--text-muted)]">
               Uji dampak MDR terhadap harga jual &amp; penerimaan bersih usaha sebelum transaksi live.
@@ -231,8 +247,12 @@ export function GatewayChannelFeesSection({
           <CraftSelect
             id="sim-channel"
             label="Kanal Simulasi"
-            value={simChannel}
-            onChange={setSimChannel}
+            value={activeSimChannel}
+            onChange={(v) => {
+              setSimChannel(v);
+              setSimResult(null);
+              setSimError(null);
+            }}
             options={draft.channels.map((c) => ({ value: c.channel_code, label: c.label }))}
           />
           <ActionButton
