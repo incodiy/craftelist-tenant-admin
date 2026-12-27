@@ -73,7 +73,17 @@ describe("Wave A2 dynamic navigation & entitlements", () => {
       "/finance/payables-ar",
       "/finance/capex",
     ]);
-    // Unimplemented Wave B/C HR group stays hidden until backend endpoints ship
+    // Wave B HR LITE routes are live; Wave C items (leaves/payroll) stay hidden
+    const hrGroup = ownerGroups.find((g) => g.title === "SDM & Karyawan");
+    expect(hrGroup?.items.map((i) => i.href)).toEqual([
+      "/hr/employees",
+      "/hr/attendance",
+    ]);
+  });
+
+  it("hides SDM & Karyawan completely when hr module is OFF without historical data", () => {
+    const ents = [makeEnt("hr", "OFF", []), makeEnt("finance", "LITE")];
+    const ownerGroups = filterNavGroups(NAV_GROUPS, ents, "OWNER");
     expect(ownerGroups.some((g) => g.title === "SDM & Karyawan")).toBe(false);
   });
 });

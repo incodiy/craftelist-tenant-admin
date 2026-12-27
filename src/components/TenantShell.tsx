@@ -148,7 +148,9 @@ export function TenantShell({
   };
 
   const isDisplayStandalone =
-    pathname === "/pos/customer-display" || pathname === "/pos/queue";
+    pathname === "/pos/customer-display" ||
+    pathname === "/pos/queue" ||
+    pathname === "/hr/kiosk";
   const isBareRoute = pathname === "/login" || isDisplayStandalone;
 
   const profileQuery = useQuery({

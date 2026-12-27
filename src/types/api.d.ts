@@ -294,6 +294,270 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hr/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List departments */
+        get: operations["listHrDepartments"];
+        put?: never;
+        /** Create department */
+        post: operations["createHrDepartment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/departments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-delete department */
+        delete: operations["deleteHrDepartment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/positions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List job positions */
+        get: operations["listHrPositions"];
+        put?: never;
+        /** Create job position */
+        post: operations["createHrPosition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List work shift templates */
+        get: operations["listHrShifts"];
+        put?: never;
+        /** Create work shift template */
+        post: operations["createHrShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List national and tenant holidays */
+        get: operations["listHrHolidays"];
+        put?: never;
+        /** Create tenant custom holiday */
+        post: operations["createHrHoliday"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List employees (OWNER / HR_ADMIN only) */
+        get: operations["listHrEmployees"];
+        put?: never;
+        /** Create employee with AES-256-GCM encrypted PII */
+        post: operations["createHrEmployee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/employees/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get employee detail */
+        get: operations["getHrEmployee"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update employee (anti-silent-reset) */
+        patch: operations["updateHrEmployee"];
+        trace?: never;
+    };
+    "/hr/employees/{id}/rotate-qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue one-time employee kiosk QR token */
+        post: operations["rotateHrEmployeeQr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/kiosk-devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List outlet kiosk devices */
+        get: operations["listHrKioskDevices"];
+        put?: never;
+        /** Register scoped outlet kiosk device (returns raw token once) */
+        post: operations["createHrKioskDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/kiosk-devices/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke outlet kiosk device token immediately */
+        post: operations["revokeHrKioskDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List employee schedules */
+        get: operations["listHrSchedules"];
+        put?: never;
+        /** Upsert employee shift schedule */
+        post: operations["upsertHrSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List attendance logs */
+        get: operations["listHrAttendance"];
+        put?: never;
+        /** Record supervisor manual attendance adjustment */
+        post: operations["recordHrManualAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/kiosk/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scoped zero-PII daily schedule for kiosk device token */
+        get: operations["getHrKioskSchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/kiosk/selfie-upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Presigned private MinIO upload URL for attendance selfie */
+        post: operations["createHrKioskSelfieUploadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/kiosk/clock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PIN/QR verified kiosk clock-in or clock-out with mandatory selfie */
+        post: operations["postHrKioskClock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/feature-modules": {
         parameters: {
             query?: never;
@@ -6238,6 +6502,402 @@ export interface components {
             message: string;
             data: components["schemas"]["TenantEntitlementsOverviewDto"];
         };
+        DepartmentDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            is_active: boolean;
+        };
+        UpsertDepartmentRequest: {
+            code: string;
+            name: string;
+            is_active?: boolean | null;
+        };
+        JobPositionDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            department_id: string;
+            department_name?: string | null;
+            code: string;
+            name: string;
+            is_active: boolean;
+        };
+        UpsertJobPositionRequest: {
+            /** Format: uuid */
+            department_id: string;
+            code: string;
+            name: string;
+            is_active?: boolean | null;
+        };
+        WorkShiftTemplateDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            start_time: string;
+            end_time: string;
+            crosses_midnight: boolean;
+            grace_minutes_late: number;
+            break_minutes: number;
+            is_active: boolean;
+        };
+        UpsertWorkShiftTemplateRequest: {
+            code: string;
+            name: string;
+            start_time: string;
+            end_time: string;
+            crosses_midnight?: boolean;
+            grace_minutes_late?: number;
+            break_minutes?: number;
+            is_active?: boolean | null;
+        };
+        PublicHolidayDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenant_id?: string | null;
+            /** Format: date */
+            holiday_date: string;
+            name: string;
+            is_national: boolean;
+        };
+        CreatePublicHolidayRequest: {
+            /** Format: date */
+            holiday_date: string;
+            name: string;
+        };
+        EmployeeDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            user_id?: string | null;
+            /** Format: uuid */
+            home_outlet_id?: string | null;
+            /** Format: uuid */
+            cost_center_outlet_id?: string | null;
+            /** Format: uuid */
+            department_id: string;
+            department_name?: string | null;
+            /** Format: uuid */
+            job_position_id: string;
+            job_position_name?: string | null;
+            employee_code: string;
+            full_name: string;
+            /** @enum {string} */
+            employment_status: "ACTIVE" | "RESIGNED" | "INACTIVE";
+            /** Format: date */
+            joined_date: string;
+            /** Format: date */
+            resigned_date?: string | null;
+            ptkp_status: string;
+            base_salary: string;
+            nik_hint?: string | null;
+            npwp_hint?: string | null;
+            bank_account_hint?: string | null;
+            has_kiosk_pin: boolean;
+            has_kiosk_qr: boolean;
+            /** Format: date-time */
+            pin_locked_until?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        CreateEmployeeRequest: {
+            /** Format: uuid */
+            user_id?: string | null;
+            /** Format: uuid */
+            home_outlet_id?: string | null;
+            /** Format: uuid */
+            cost_center_outlet_id?: string | null;
+            /** Format: uuid */
+            department_id: string;
+            /** Format: uuid */
+            job_position_id: string;
+            employee_code: string;
+            full_name: string;
+            employment_status?: string | null;
+            /** Format: date */
+            joined_date: string;
+            ptkp_status?: string | null;
+            base_salary?: string | null;
+            nik?: string | null;
+            npwp?: string | null;
+            bank_account?: string | null;
+            kiosk_pin?: string | null;
+        };
+        UpdateEmployeeRequest: {
+            /** Format: uuid */
+            home_outlet_id?: string | null;
+            clear_home_outlet?: boolean | null;
+            /** Format: uuid */
+            cost_center_outlet_id?: string | null;
+            clear_cost_center_outlet?: boolean | null;
+            /** Format: uuid */
+            department_id?: string | null;
+            /** Format: uuid */
+            job_position_id?: string | null;
+            full_name?: string | null;
+            employment_status?: string | null;
+            /** Format: date */
+            resigned_date?: string | null;
+            ptkp_status?: string | null;
+            base_salary?: string | null;
+            nik?: string | null;
+            npwp?: string | null;
+            bank_account?: string | null;
+            kiosk_pin?: string | null;
+        };
+        EmployeeQrTokenDto: {
+            /** Format: uuid */
+            employee_id: string;
+            qr_token_once: string;
+        };
+        KioskDeviceDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            outlet_id: string;
+            outlet_name?: string | null;
+            device_name: string;
+            /** Format: date-time */
+            last_seen_at?: string | null;
+            is_active: boolean;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        KioskDeviceCreatedDto: {
+            device: components["schemas"]["KioskDeviceDto"];
+            kiosk_token_once: string;
+        };
+        CreateKioskDeviceRequest: {
+            /** Format: uuid */
+            outlet_id: string;
+            device_name: string;
+        };
+        EmployeeScheduleDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            employee_id: string;
+            employee_code: string;
+            employee_name: string;
+            /** Format: uuid */
+            outlet_id: string;
+            /** Format: uuid */
+            shift_template_id: string;
+            shift_name: string;
+            start_time: string;
+            end_time: string;
+            crosses_midnight: boolean;
+            /** Format: date */
+            work_date: string;
+            notes?: string | null;
+        };
+        UpsertEmployeeScheduleRequest: {
+            /** Format: uuid */
+            employee_id: string;
+            /** Format: uuid */
+            outlet_id: string;
+            /** Format: uuid */
+            shift_template_id: string;
+            /** Format: date */
+            work_date: string;
+            notes?: string | null;
+        };
+        AttendanceLogDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            employee_id: string;
+            employee_code: string;
+            employee_name: string;
+            /** Format: uuid */
+            scheduled_outlet_id?: string | null;
+            /** Format: uuid */
+            actual_clock_in_outlet_id?: string | null;
+            /** Format: date */
+            shift_work_date: string;
+            /** Format: date-time */
+            clock_in_at?: string | null;
+            /** Format: date-time */
+            clock_out_at?: string | null;
+            source: string;
+            /** Format: uuid */
+            selfie_asset_id?: string | null;
+            missing_clockout: boolean;
+            late_minutes: number;
+            notes?: string | null;
+        };
+        ManualAttendanceRequest: {
+            /** Format: uuid */
+            employee_id: string;
+            /** Format: uuid */
+            outlet_id: string;
+            /** Format: date */
+            shift_work_date: string;
+            /** Format: date-time */
+            clock_in_at?: string | null;
+            /** Format: date-time */
+            clock_out_at?: string | null;
+            missing_clockout?: boolean | null;
+            late_minutes?: number | null;
+            notes?: string | null;
+        };
+        KioskScheduleEntryDto: {
+            /** Format: uuid */
+            employee_id: string;
+            employee_code: string;
+            full_name: string;
+            shift_name: string;
+            start_time: string;
+            end_time: string;
+            crosses_midnight: boolean;
+            /** Format: date */
+            work_date: string;
+            already_clocked_in: boolean;
+            already_clocked_out: boolean;
+        };
+        KioskSelfieUploadRequest: {
+            ext: string;
+            mime_type: string;
+        };
+        KioskClockRequest: {
+            /** Format: uuid */
+            employee_id: string;
+            /** @enum {string} */
+            action: "CLOCK_IN" | "CLOCK_OUT";
+            /** @enum {string} */
+            auth_method: "KIOSK_PIN" | "KIOSK_QR";
+            pin_or_qr: string;
+            /** Format: uuid */
+            selfie_asset_id: string;
+            notes?: string | null;
+        };
+        KioskClockResultDto: {
+            /** Format: uuid */
+            attendance_log_id: string;
+            action: string;
+            /** Format: date */
+            shift_work_date: string;
+            late_minutes: number;
+            /** Format: date-time */
+            recorded_at: string;
+        };
+        DepartmentEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["DepartmentDto"];
+        };
+        DepartmentListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["DepartmentDto"][];
+        };
+        JobPositionEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["JobPositionDto"];
+        };
+        JobPositionListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["JobPositionDto"][];
+        };
+        WorkShiftTemplateEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["WorkShiftTemplateDto"];
+        };
+        WorkShiftTemplateListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["WorkShiftTemplateDto"][];
+        };
+        PublicHolidayEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PublicHolidayDto"];
+        };
+        PublicHolidayListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PublicHolidayDto"][];
+        };
+        EmployeeEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["EmployeeDto"];
+        };
+        EmployeeListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["EmployeeDto"][];
+            meta: components["schemas"]["PaginatedMeta"];
+        };
+        EmployeeQrTokenEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["EmployeeQrTokenDto"];
+        };
+        KioskDeviceListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["KioskDeviceDto"][];
+        };
+        KioskDeviceCreatedEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["KioskDeviceCreatedDto"];
+        };
+        EmployeeScheduleListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["EmployeeScheduleDto"][];
+        };
+        AttendanceLogListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["AttendanceLogDto"][];
+        };
+        KioskScheduleEntryListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["KioskScheduleEntryDto"][];
+        };
+        KioskClockResultEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["KioskClockResultDto"];
+        };
+        HrIdEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: {
+                /** Format: uuid */
+                id: string;
+            };
+        };
     };
     responses: {
         /** @description Sesi aktif */
@@ -6711,6 +7371,548 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResolvedTenantEntitlementListEnvelope"];
+                };
+            };
+        };
+    };
+    listHrDepartments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Departments list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentListEnvelope"];
+                };
+            };
+        };
+    };
+    createHrDepartment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertDepartmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Department created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentEnvelope"];
+                };
+            };
+        };
+    };
+    deleteHrDepartment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    listHrPositions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Positions list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPositionListEnvelope"];
+                };
+            };
+        };
+    };
+    createHrPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertJobPositionRequest"];
+            };
+        };
+        responses: {
+            /** @description Position created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPositionEnvelope"];
+                };
+            };
+        };
+    };
+    listHrShifts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shifts list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkShiftTemplateListEnvelope"];
+                };
+            };
+        };
+    };
+    createHrShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertWorkShiftTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description Shift created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkShiftTemplateEnvelope"];
+                };
+            };
+        };
+    };
+    listHrHolidays: {
+        parameters: {
+            query?: {
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Holidays list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicHolidayListEnvelope"];
+                };
+            };
+        };
+    };
+    createHrHoliday: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePublicHolidayRequest"];
+            };
+        };
+        responses: {
+            /** @description Holiday created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicHolidayEnvelope"];
+                };
+            };
+        };
+    };
+    listHrEmployees: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["PageParam"];
+                per_page?: components["parameters"]["PerPageParam"];
+                outlet_id?: string;
+                department_id?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Employees list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeListEnvelope"];
+                };
+            };
+        };
+    };
+    createHrEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEmployeeRequest"];
+            };
+        };
+        responses: {
+            /** @description Employee created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeEnvelope"];
+                };
+            };
+        };
+    };
+    getHrEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Employee detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeEnvelope"];
+                };
+            };
+        };
+    };
+    updateHrEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEmployeeRequest"];
+            };
+        };
+        responses: {
+            /** @description Employee updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeEnvelope"];
+                };
+            };
+        };
+    };
+    rotateHrEmployeeQr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description QR token issued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeQrTokenEnvelope"];
+                };
+            };
+        };
+    };
+    listHrKioskDevices: {
+        parameters: {
+            query?: {
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kiosk devices list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KioskDeviceListEnvelope"];
+                };
+            };
+        };
+    };
+    createHrKioskDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateKioskDeviceRequest"];
+            };
+        };
+        responses: {
+            /** @description Kiosk device created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KioskDeviceCreatedEnvelope"];
+                };
+            };
+        };
+    };
+    revokeHrKioskDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    listHrSchedules: {
+        parameters: {
+            query: {
+                date_from: string;
+                date_to: string;
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schedules list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeScheduleListEnvelope"];
+                };
+            };
+        };
+    };
+    upsertHrSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertEmployeeScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Schedule saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrIdEnvelope"];
+                };
+            };
+        };
+    };
+    listHrAttendance: {
+        parameters: {
+            query: {
+                date_from: string;
+                date_to: string;
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attendance logs list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceLogListEnvelope"];
+                };
+            };
+        };
+    };
+    recordHrManualAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualAttendanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Manual attendance saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrIdEnvelope"];
+                };
+            };
+        };
+    };
+    getHrKioskSchedule: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Kiosk-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kiosk daily schedule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KioskScheduleEntryListEnvelope"];
+                };
+            };
+        };
+    };
+    createHrKioskSelfieUploadUrl: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Kiosk-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KioskSelfieUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Presigned selfie upload URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadUrlEnvelope"];
+                };
+            };
+        };
+    };
+    postHrKioskClock: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Kiosk-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KioskClockRequest"];
+            };
+        };
+        responses: {
+            /** @description Attendance recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KioskClockResultEnvelope"];
                 };
             };
         };
