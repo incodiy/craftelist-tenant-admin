@@ -4467,8 +4467,10 @@ export interface components {
             message: string;
             data: {
                 /** Format: uuid */
-                source_warehouse_id: string;
+                source_warehouse_id?: string | null;
                 source_warehouse_name: string;
+                is_all_outlets: boolean;
+                outlet_count: number;
                 /** Format: date */
                 expiry_cutoff_date: string;
                 in_production_order_count: number;
@@ -5235,6 +5237,8 @@ export interface components {
             meta: components["schemas"]["PaginatedMeta"];
         };
         PromotionRequest: {
+            /** Format: uuid */
+            outlet_id?: string | null;
             code: string;
             /** @enum {string} */
             promo_type: "PERCENT" | "FIXED_AMOUNT" | "BUNDLE";
@@ -5248,6 +5252,9 @@ export interface components {
             is_active?: boolean;
         };
         UpdatePromotionRequest: {
+            /** Format: uuid */
+            outlet_id?: string | null;
+            apply_all_outlets?: boolean;
             is_active?: boolean;
             quota_total?: number;
             discount_value?: components["schemas"]["DecimalString"];
@@ -5260,6 +5267,7 @@ export interface components {
         PromotionDto: components["schemas"]["PromotionRequest"] & {
             /** Format: uuid */
             id: string;
+            outlet_name?: string | null;
             quota_used: number;
             is_active: boolean;
         };
@@ -5277,6 +5285,8 @@ export interface components {
             meta: components["schemas"]["PaginatedMeta"];
         };
         PublicPromotionDto: {
+            /** Format: uuid */
+            outlet_id?: string | null;
             code: string;
             /** @enum {string} */
             promo_type: "PERCENT" | "FIXED_AMOUNT" | "BUNDLE";
@@ -6242,6 +6252,8 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                /** @description Filter staf yang ditugaskan ke outlet tertentu (staf lintas outlet tetap ditampilkan) */
+                outlet_id?: string;
             };
             header?: never;
             path?: never;
@@ -9263,7 +9275,7 @@ export interface operations {
     getProductionMaterialShortages: {
         parameters: {
             query: {
-                outlet_id: string;
+                outlet_id?: string;
                 date_from: string;
                 date_to: string;
             };
@@ -10202,6 +10214,7 @@ export interface operations {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
                 is_active?: boolean;
+                outlet_id?: string;
             };
             header?: never;
             path?: never;
@@ -10286,7 +10299,9 @@ export interface operations {
     };
     listPublicPromotions: {
         parameters: {
-            query?: never;
+            query?: {
+                outlet_id?: string;
+            };
             header?: never;
             path: {
                 slug: string;
@@ -10308,7 +10323,9 @@ export interface operations {
     };
     getPublicStorefront: {
         parameters: {
-            query?: never;
+            query?: {
+                outlet_id?: string;
+            };
             header?: never;
             path: {
                 slug: string;

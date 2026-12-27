@@ -8,6 +8,7 @@ import {
   ActionButton,
   ConfirmDialog,
   ContextualGuideBanner,
+  DetailDrawer,
   Download,
   EmptyState,
   ErrorState,
@@ -19,6 +20,7 @@ import {
   Trash2,
   XCircle,
 } from "@craftelist/ui/primitives";
+import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
 import { buildTenantHeaders, tenantRequest } from "@/lib/api-client";
 import { readApiBaseUrl } from "@/lib/env";
 import { useTenantContextStore } from "@/stores/tenant-context";
@@ -64,6 +66,7 @@ export function PrivacyPanel() {
   }, [hydrate]);
   const auth = { token: accessToken, tenantId: activeTenantId };
 
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteReason, setDeleteReason] = useState("");
   const [confirmCancel, setConfirmCancel] = useState<PrivacyTicket | null>(null);
@@ -119,6 +122,7 @@ export function PrivacyPanel() {
       ),
     onSuccess: (res) => {
       setConfirmDelete(false);
+      setDeleteModalOpen(false);
       setDeleteReason("");
       setFeedback({
         kind: "success",
@@ -210,31 +214,59 @@ export function PrivacyPanel() {
   return (
     <section className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">Privasi &amp; Data (UU PDP)</h1>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold text-[var(--text)]">Privasi &amp; Data (UU PDP)</h1>
+            <StatusBadge label="UU PDP Ready" tone="success" dot />
+          </div>
           <p className="text-sm text-[var(--text-muted)]">
             Tinjau bukti persetujuan, unduh salinan data pribadi JSON, atau ajukan penghapusan akun mandiri.
           </p>
         </div>
-        <StatusBadge label="UU PDP Ready" tone="success" dot />
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={deleteMutation.isPending}
+            onClick={() => setDeleteModalOpen(true)}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--danger)]/50 bg-[var(--danger-bg)]/40 px-4 text-xs font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]/70 disabled:opacity-50"
+          >
+            <Trash2 className="h-4 w-4" />
+            Ajukan Hapus Akun
+          </button>
+          <ActionButton
+            disabled={exportMutation.isPending}
+            onClick={() => exportMutation.mutate()}
+            className="min-h-10"
+          >
+            <Download className="mr-1.5 h-4 w-4" />
+            {exportMutation.isPending ? "Membuat Tiket..." : "Minta Ekspor Data"}
+          </ActionButton>
+        </div>
       </header>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatCard label="Bukti Persetujuan" value={consents.length} tone="success" loading={consentsQuery.isLoading} />
-        <StatCard label="Permintaan Aktif" value={pendingCount} tone="warning" loading={requestsQuery.isLoading} />
-        <StatCard label="Total Riwayat Tiket" value={tickets.length} tone="neutral" loading={requestsQuery.isLoading} />
-      </div>
+      <SplitSidebarLayout
+        sidebar={
+          <>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:grid-cols-1">
+              <StatCard label="Bukti Persetujuan" value={consents.length} tone="success" loading={consentsQuery.isLoading} />
+              <StatCard label="Permintaan Aktif" value={pendingCount} tone="warning" loading={requestsQuery.isLoading} />
+              <StatCard label="Total Riwayat Tiket" value={tickets.length} tone="neutral" loading={requestsQuery.isLoading} />
+            </div>
 
-      <ContextualGuideBanner
-        storageKey="tenant-privacy-uupdp"
-        compact
-        title="Pemisahan Peran UU PDP (Dual-Role Controller)"
-        summary="Craftelist bertindak sebagai Data Controller untuk akun global pengguna (email, nama, persetujuan), sedangkan setiap usaha/bakery bertindak sebagai Data Controller untuk data operasional pesanan, resep, dan pelanggan."
-        items={[
-          { term: "Ekspor Data Pribadi", description: "Snapshot JSON hanya memuat profil & persetujuan milik Anda sendiri (tanpa password hash atau kredensial rahasia)." },
-          { term: "Penghapusan Akun", description: "Anonimisasi PII menjaga integritas histori transaksi & laporan keuangan tetap utuh (append-only)." },
-        ]}
-      />
+            <ContextualGuideBanner
+              storageKey="tenant-privacy-uupdp"
+              compact
+              defaultOpen
+              title="Pemisahan Peran UU PDP (Dual-Role Controller)"
+              summary="Craftelist menjadi Data Controller untuk akun global pengguna, sedangkan setiap bakery menjadi Data Controller untuk data operasional pesanan, resep, dan pelanggan."
+              items={[
+                { term: "Ekspor Data Pribadi", description: "Snapshot JSON hanya memuat profil & persetujuan milik Anda sendiri (tanpa password hash atau kredensial rahasia)." },
+                { term: "Penghapusan Akun", description: "Anonimisasi PII menjaga integritas histori transaksi & laporan keuangan tetap utuh (append-only)." },
+              ]}
+            />
+          </>
+        }
+      >
 
       {feedback ? (
         <div
@@ -247,53 +279,6 @@ export function PrivacyPanel() {
           {feedback.text}
         </div>
       ) : null}
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <SurfaceCard className="flex flex-col justify-between gap-3">
-          <div className="space-y-1">
-            <h2 className="text-sm font-bold text-[var(--text)]">Hak Akses &amp; Ekspor Data</h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              Buat tiket ekspor lalu unduh snapshot JSON profil, bukti persetujuan, dan daftar keanggotaan Anda.
-            </p>
-          </div>
-          <ActionButton disabled={exportMutation.isPending} onClick={() => exportMutation.mutate()} className="min-h-10 self-start">
-            <Download className="mr-1.5 h-4 w-4" />
-            {exportMutation.isPending ? "Membuat Tiket..." : "Minta Ekspor Data"}
-          </ActionButton>
-        </SurfaceCard>
-
-        <SurfaceCard className="flex flex-col justify-between gap-3 border-[var(--danger)]/35">
-            <div className="space-y-2">
-              <h2 className="text-sm font-bold text-[var(--danger-fg)]">Hak Penghapusan Akun</h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Ajukan anonimisasi PII akun mandiri. Tiket berstatus Menunggu tetap dapat dibatalkan bila salah klik.
-              </p>
-              <div className="space-y-1">
-                <label htmlFor="privacy-delete-reason" className="block text-xs font-semibold text-[var(--text)]">
-                  Alasan (opsional)
-                </label>
-                <textarea
-                  id="privacy-delete-reason"
-                  rows={2}
-                  maxLength={500}
-                  placeholder="Ceritakan alasan Anda jika berkenan..."
-                  value={deleteReason}
-                  onChange={(e) => setDeleteReason(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
-                />
-              </div>
-            </div>
-            <button
-              type="button"
-              disabled={deleteMutation.isPending}
-              onClick={() => setConfirmDelete(true)}
-              className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-xl border border-[var(--danger)]/50 bg-[var(--danger-bg)]/40 px-4 text-xs font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]/70 disabled:opacity-50"
-            >
-              <Trash2 className="h-4 w-4" />
-              Ajukan Hapus Akun
-            </button>
-        </SurfaceCard>
-      </div>
 
       <div className="space-y-3">
         <h2 className="text-base font-bold text-[var(--text)]">Riwayat Permintaan Data (UU PDP)</h2>
@@ -408,6 +393,51 @@ export function PrivacyPanel() {
           </div>
         )}
       </SurfaceCard>
+      </SplitSidebarLayout>
+
+      <DetailDrawer
+        open={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        variant="modal"
+        maxWidthClass="max-w-md"
+        title="Ajukan Penghapusan Akun"
+        subtitle="Anonimisasi PII akun mandiri sesuai hak UU PDP."
+      >
+        <div className="space-y-3">
+          <p className="text-xs text-[var(--text-muted)]">
+            Tiket berstatus Menunggu tetap dapat dibatalkan kapan saja sebelum diproses.
+          </p>
+          <label className="block space-y-1.5 text-xs font-semibold text-[var(--text)]">
+            <span>Alasan (opsional)</span>
+            <textarea
+              id="privacy-delete-reason"
+              rows={3}
+              maxLength={500}
+              placeholder="Ceritakan alasan Anda jika berkenan..."
+              value={deleteReason}
+              onChange={(e) => setDeleteReason(e.target.value)}
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-normal text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <ActionButton type="button" variant="secondary" onClick={() => setDeleteModalOpen(false)}>
+              Batal
+            </ActionButton>
+            <button
+              type="button"
+              disabled={deleteMutation.isPending}
+              onClick={() => {
+                setDeleteModalOpen(false);
+                setConfirmDelete(true);
+              }}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--danger)]/50 bg-[var(--danger-bg)]/60 px-4 text-xs font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)] disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Lanjutkan
+            </button>
+          </div>
+        </div>
+      </DetailDrawer>
 
       <ConfirmDialog
         open={confirmDelete}

@@ -17,6 +17,8 @@ import {
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { tenantRequest } from "@/lib/api-client";
 import { listOutlets } from "@/lib/outlets-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
@@ -37,6 +39,7 @@ export function StaffManager() {
   const router = useRouter();
   const qc = useQueryClient();
   const { accessToken, activeTenantId, activeRole, hydrate } = useTenantContextStore();
+  const { activeOutletId } = useActiveOutlet();
 
   useEffect(() => {
     hydrate();
@@ -48,9 +51,12 @@ export function StaffManager() {
   const [feedback, setFeedback] = useState<FeedbackState>(null);
 
   const listQuery = useQuery({
-    queryKey: ["tenant", "members", activeTenantId],
-    queryFn: () =>
-      tenantRequest<MemberItem[]>("/tenant/members?page=1&per_page=100", { method: "GET" }, auth),
+    queryKey: ["tenant", "members", activeTenantId, activeOutletId ?? "all"],
+    queryFn: () => {
+      const qs = new URLSearchParams({ page: "1", per_page: "100" });
+      if (activeOutletId) qs.set("outlet_id", activeOutletId);
+      return tenantRequest<MemberItem[]>(`/tenant/members?${qs.toString()}`, { method: "GET" }, auth);
+    },
     enabled: Boolean(accessToken && activeTenantId && canManage),
   });
 
@@ -149,28 +155,35 @@ export function StaffManager() {
         </Link>
       </header>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatCard label="Total Anggota Tim" value={members.length} tone="neutral" loading={listQuery.isLoading} />
-        <StatCard
-          label="Anggota Aktif"
-          value={activeCount}
-          tone="success"
-          loading={listQuery.isLoading}
-          progress={members.length ? (activeCount / members.length) * 100 : 0}
-        />
-        <StatCard label="Pemilik & Admin" value={ownerAdminCount} tone="info" loading={listQuery.isLoading} />
-      </div>
+      <SplitSidebarLayout
+        sidebar={
+          <>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:grid-cols-1">
+              <StatCard label="Total Anggota Tim" value={members.length} tone="neutral" loading={listQuery.isLoading} />
+              <StatCard
+                label="Anggota Aktif"
+                value={activeCount}
+                tone="success"
+                loading={listQuery.isLoading}
+                progress={members.length ? (activeCount / members.length) * 100 : 0}
+              />
+              <StatCard label="Pemilik & Admin" value={ownerAdminCount} tone="info" loading={listQuery.isLoading} />
+            </div>
 
-      <ContextualGuideBanner
-        storageKey="tenant-staff-rbac"
-        compact
-        title="Panduan Hak Akses (RBAC)"
-        summary="Hanya Pemilik Usaha yang dapat mengelola akun Pemilik Usaha, kas pribadi, Laba Rugi, serta kredensial payment gateway."
-        items={[
-          { term: "Pemilik Aktif Terakhir", description: "Sistem menolak penonaktifan atau penurunan peran satu-satunya Pemilik Usaha aktif (HTTP 409)." },
-          { term: "Penugasan Outlet", description: "Staf tanpa outlet spesifik dapat mengakses sesuai peran di seluruh cabang milik usaha Anda." },
-        ]}
-      />
+            <ContextualGuideBanner
+              storageKey="tenant-staff-rbac"
+              compact
+              defaultOpen
+              title="Panduan Hak Akses (RBAC)"
+              summary="Hanya Pemilik Usaha yang dapat mengelola akun Pemilik Usaha, kas pribadi, Laba Rugi, serta kredensial payment gateway."
+              items={[
+                { term: "Pemilik Aktif Terakhir", description: "Sistem menolak penonaktifan atau penurunan peran satu-satunya Pemilik Usaha aktif (HTTP 409)." },
+                { term: "Penugasan Outlet", description: "Staf tanpa outlet spesifik dapat mengakses sesuai peran di seluruh cabang milik usaha Anda." },
+              ]}
+            />
+          </>
+        }
+      >
 
       {feedback ? (
         <div
@@ -292,6 +305,7 @@ export function StaffManager() {
           );
         }}
       />
+      </SplitSidebarLayout>
 
       <ConfirmDialog
         open={Boolean(confirmDelete)}

@@ -16,6 +16,7 @@ import {
 } from "@craftelist/ui/primitives";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { fetchOwnerCockpit, type RevenueSeriesPoint } from "@/lib/cockpit-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { CockpitActionCenter } from "./CockpitActionCenter";
@@ -47,7 +48,9 @@ export function OwnerCockpitDashboard() {
   }, [hydrate]);
 
   const todayIso = getJakartaTodayIso();
-  const [outletId, setOutletId] = useState("");
+  const { activeOutletId, setActiveOutlet } = useActiveOutlet();
+  const outletId = activeOutletId ?? "";
+  const setOutletId = (id: string) => setActiveOutlet(id || null);
   const [preset, setPreset] = useState<CockpitPreset>("30d");
   const [customFrom, setCustomFrom] = useState(todayIso);
   const [customTo, setCustomTo] = useState(todayIso);
@@ -226,19 +229,6 @@ export function OwnerCockpitDashboard() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <CraftSelect
-              id="cockpit-outlet-filter"
-              value={outletId}
-              onChange={(v) => {
-                setFocusRange(null);
-                setOutletId(v);
-              }}
-              className="w-48"
-              options={[
-                { value: "", label: `Semua Outlet (${data.outlets.length})` },
-                ...data.outlets.map((o) => ({ value: o.outlet_id, label: o.outlet_name })),
-              ]}
-            />
             <button
               type="button"
               onClick={() => void query.refetch()}

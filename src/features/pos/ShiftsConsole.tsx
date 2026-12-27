@@ -5,14 +5,16 @@ import { CraftTable } from "@craftelist/ui/table";
 import {
   ActionButton,
   AlertTriangle,
+  ContextualGuideBanner,
   CraftSelect,
   DetailDrawer,
   ErrorState,
   Eye,
   StatCard,
   StatusBadge,
-  SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { tenantRequest } from "@/lib/api-client";
 import {
   closeShift,
@@ -48,9 +50,11 @@ function formatDateTime(val?: string | null): string {
 export function ShiftsConsole() {
   const token = useTenantContextStore((s) => s.accessToken);
   const tenantId = useTenantContextStore((s) => s.activeTenantId);
+  const { activeOutletId, outletIdParam } = useActiveOutlet();
   const [shifts, setShifts] = useState<CashierShift[]>([]);
   const [outlets, setOutlets] = useState<OutletOption[]>([]);
   const [outletId, setOutletId] = useState("");
+  const [openModalVisible, setOpenModalVisible] = useState(false);
   const [openingCash, setOpeningCash] = useState("");
   const [closingShift, setClosingShift] = useState<CashierShift | null>(null);
   const [actualCash, setActualCash] = useState("");
@@ -69,19 +73,19 @@ export function ShiftsConsole() {
     try {
       const auth = { token, tenantId };
       const [sRes, oRes] = await Promise.all([
-        listShifts(auth),
+        listShifts(auth, { outletId: outletIdParam }),
         tenantRequest<OutletOption[]>("/outlets?per_page=50", { method: "GET" }, auth),
       ]);
       setShifts(sRes.data ?? []);
       const list = oRes.data ?? [];
       setOutlets(list);
-      setOutletId((prev) => prev || list[0]?.id || "");
+      setOutletId((prev) => activeOutletId || prev || list[0]?.id || "");
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Gagal memuat data shift.");
     } finally {
       setLoading(false);
     }
-  }, [token, tenantId]);
+  }, [token, tenantId, outletIdParam, activeOutletId]);
 
   useEffect(() => {
     void loadData();
@@ -99,6 +103,7 @@ export function ShiftsConsole() {
         makeIdemKey("shift-open"),
       );
       setOpeningCash("");
+      setOpenModalVisible(false);
       setFeedback({ kind: "success", text: "Shift kasir berhasil dibuka." });
       await loadData();
     } catch (err) {
@@ -149,36 +154,63 @@ export function ShiftsConsole() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">Shift Kasir</h1>
-          <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold text-[var(--text)]">Shift Kasir</h1>
+            {openShifts.length > 0 ? (
+              <StatusBadge label={`${openShifts.length} Shift Aktif`} tone="success" dot />
+            ) : (
+              <StatusBadge label="Belum Ada Shift Terbuka" tone="warning" dot />
+            )}
+          </div>
+          <p className="text-sm text-[var(--text-muted)]">
             Buka shift sebelum transaksi kasir dan rekonsiliasi uang fisik saat menutup shift.
           </p>
         </div>
-        {openShifts.length > 0 ? (
-          <StatusBadge label={`${openShifts.length} Shift Aktif`} tone="success" dot />
-        ) : (
-          <StatusBadge label="Belum Ada Shift Terbuka" tone="warning" dot />
-        )}
+        <ActionButton
+          type="button"
+          onClick={() => setOpenModalVisible(true)}
+          className="min-h-10 shrink-0"
+        >
+          + Buka Shift
+        </ActionButton>
       </header>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatCard label="Total Riwayat Shift" value={shifts.length} tone="neutral" loading={loading} />
-        <StatCard
-          label="Shift Aktif"
-          value={openShifts.length}
-          subtitle={
-            openShifts[0]
-              ? `Modal: ${formatDecimalRupiah(openShifts[0].opening_cash)}`
-              : "Buka shift untuk mulai transaksi"
-          }
-          tone={openShifts.length > 0 ? "success" : "warning"}
-          pulse={openShifts.length > 0}
-          loading={loading}
-        />
-        <StatCard label="Shift Selesai" value={closedCount} tone="info" loading={loading} />
-      </div>
+      <SplitSidebarLayout
+        sidebar={
+          <>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:grid-cols-1">
+              <StatCard label="Total Riwayat Shift" value={shifts.length} tone="neutral" loading={loading} />
+              <StatCard
+                label="Shift Aktif"
+                value={openShifts.length}
+                subtitle={
+                  openShifts[0]
+                    ? `Modal: ${formatDecimalRupiah(openShifts[0].opening_cash)}`
+                    : "Buka shift untuk mulai transaksi"
+                }
+                tone={openShifts.length > 0 ? "success" : "warning"}
+                pulse={openShifts.length > 0}
+                loading={loading}
+              />
+              <StatCard label="Shift Selesai" value={closedCount} tone="info" loading={loading} />
+            </div>
+
+            <ContextualGuideBanner
+              compact
+              storageKey="pos-shifts-guide"
+              defaultOpen
+              title="Panduan Shift Kasir"
+              summary="Setiap transaksi POS terikat ke shift terbuka. Catat modal awal sebelum berjualan dan hitung uang fisik saat menutup shift."
+              items={[
+                { term: "Selisih Kas", description: "Jika uang fisik berbeda dari ekspektasi sistem, alasan selisih wajib diisi untuk jejak audit." },
+                { term: "Ringkasan Shift", description: "Klik ikon mata pada baris shift untuk meninjau penjualan tunai, non-tunai, dan refund." },
+              ]}
+            />
+          </>
+        }
+      >
 
       {loadError ? <ErrorState message={loadError} onRetry={() => void loadData()} /> : null}
       {feedback ? (
@@ -193,39 +225,6 @@ export function ShiftsConsole() {
           {feedback.text}
         </div>
       ) : null}
-
-      <SurfaceCard className="space-y-3">
-        <h2 className="text-base font-bold text-[var(--text)]">Buka Shift Baru</h2>
-        <form onSubmit={handleOpen} className="grid gap-3 sm:grid-cols-3 sm:items-end">
-          <CraftSelect
-            id="shift-outlet"
-            label="Outlet"
-            value={outletId}
-            onChange={setOutletId}
-            placeholder="Pilih outlet..."
-            options={outlets.map((o) => ({ value: o.id, label: o.name }))}
-          />
-          <div className="space-y-1.5">
-            <label htmlFor="shift-cash" className="block text-xs font-semibold text-[var(--text)]">
-              Modal Kas Awal (Rp)
-            </label>
-            <input
-              id="shift-cash"
-              type="number"
-              min="0"
-              step="1000"
-              required
-              value={openingCash}
-              onChange={(e) => setOpeningCash(e.target.value)}
-              placeholder="Contoh: 200000"
-              className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums"
-            />
-          </div>
-          <ActionButton type="submit" disabled={busy || !outletId || openingCash.trim() === ""} className="min-h-10">
-            {busy ? "Membuka..." : "+ Buka Shift"}
-          </ActionButton>
-        </form>
-      </SurfaceCard>
 
       <CraftTable<ShiftRow>
         tableId="tenant-shifts-table"
@@ -337,6 +336,49 @@ export function ShiftsConsole() {
           </div>
         )}
       />
+      </SplitSidebarLayout>
+
+      <DetailDrawer
+        open={openModalVisible}
+        onClose={() => setOpenModalVisible(false)}
+        variant="modal"
+        maxWidthClass="max-w-md"
+        title="Buka Shift Kasir Baru"
+        subtitle="Pilih outlet dan masukkan modal awal di laci kasir."
+      >
+        <form onSubmit={handleOpen} className="space-y-3">
+          <CraftSelect
+            id="shift-outlet"
+            label="Outlet"
+            value={outletId}
+            onChange={setOutletId}
+            placeholder="Pilih outlet..."
+            options={outlets.map((o) => ({ value: o.id, label: o.name }))}
+          />
+          <label htmlFor="shift-cash" className="block space-y-1.5">
+            <span className="text-xs font-semibold text-[var(--text)]">Modal Kas Awal (Rp) *</span>
+            <input
+              id="shift-cash"
+              type="number"
+              min="0"
+              step="1000"
+              required
+              value={openingCash}
+              onChange={(e) => setOpeningCash(e.target.value)}
+              placeholder="Contoh: 200000"
+              className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums"
+            />
+          </label>
+          <div className="flex justify-end gap-2 pt-1">
+            <ActionButton type="button" variant="secondary" onClick={() => setOpenModalVisible(false)}>
+              Batal
+            </ActionButton>
+            <ActionButton type="submit" disabled={busy || !outletId || openingCash.trim() === ""}>
+              {busy ? "Membuka..." : "+ Buka Shift"}
+            </ActionButton>
+          </div>
+        </form>
+      </DetailDrawer>
 
       <DetailDrawer
         open={Boolean(summaryTarget)}

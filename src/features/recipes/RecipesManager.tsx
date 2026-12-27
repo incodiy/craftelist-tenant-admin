@@ -8,7 +8,9 @@ import { CraftTable } from "@craftelist/ui/table";
 import {
   ActionButton,
   ConfirmDialog,
+  ContextualGuideBanner,
   CraftSelect,
+  DetailDrawer,
   EmptyState,
   ErrorState,
   RowActions,
@@ -16,6 +18,8 @@ import {
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
+import { TenantScopeBadge } from "@/components/TenantScopeBadge";
 import {
   cloneRecipe,
   deleteRecipe,
@@ -112,32 +116,53 @@ export function RecipesManager() {
   const recipes = recipesQuery.data?.data ?? [];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">Resep &amp; BOM</h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold text-[var(--text)]">Resep &amp; BOM</h1>
+            <TenantScopeBadge />
+          </div>
+          <p className="text-sm text-[var(--text-muted)]">
             Kelola komposisi resep, sub-resep 1 level, parameter overhead HPP, dan duplikasi varian secara aman.
           </p>
         </div>
         <Link
           href="/recipes/create"
-          className="inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] transition hover:bg-[var(--primary-hover)]"
+          className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] shadow-sm transition hover:bg-[var(--primary-hover)]"
         >
           + Buat Resep
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatCard label="Total Resep Aktif" value={recipes.length} tone="neutral" loading={recipesQuery.isLoading} />
-        <StatCard
-          label="Resep dengan Sub-Resep"
-          value={recipes.filter((r) => r.ingredients.some((i) => i.item_type === "SUB_RECIPE")).length}
-          tone="warning"
-          loading={recipesQuery.isLoading}
-        />
-        <StatCard label="Bahan Tersedia" value={allItems.length} tone="info" loading={itemsQuery.isLoading} />
-      </div>
+      <SplitSidebarLayout
+        sidebar={
+          <>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:grid-cols-1">
+              <StatCard label="Total Resep Aktif" value={recipes.length} tone="neutral" loading={recipesQuery.isLoading} />
+              <StatCard
+                label="Resep dengan Sub-Resep"
+                value={recipes.filter((r) => r.ingredients.some((i) => i.item_type === "SUB_RECIPE")).length}
+                tone="warning"
+                loading={recipesQuery.isLoading}
+              />
+              <StatCard label="Bahan Tersedia" value={allItems.length} tone="info" loading={itemsQuery.isLoading} />
+            </div>
+
+            <ContextualGuideBanner
+              compact
+              storageKey="recipes-manager"
+              defaultOpen
+              title="Panduan Resep & BOM"
+              summary="Setiap resep menghitung komposisi bahan baku, sub-resep 1 level, overhead, dan estimasi durasi batch untuk penjadwalan Pre-Order."
+              items={[
+                { term: "Duplikasi Resep", description: "Gunakan aksi duplikasi di tabel untuk menyalin komposisi ke varian item lain." },
+                { term: "Simulasi HPP", description: "Klik Simulasi HPP pada baris resep untuk menguji margin jual langsung." },
+              ]}
+            />
+          </>
+        }
+      >
 
       {feedback ? (
         <div
@@ -149,18 +174,6 @@ export function RecipesManager() {
         >
           {feedback.text}
         </div>
-      ) : null}
-
-      {cloneSourceId ? (
-        <SurfaceCard className="space-y-3 border-[var(--primary)]/35">
-          <h3 className="text-sm font-bold">Duplikasi Resep</h3>
-          <form onSubmit={(e: FormEvent) => { e.preventDefault(); cloneMut.mutate(); }} className="flex flex-wrap items-end gap-2">
-            <input value={cloneName} onChange={(e) => setCloneName(e.target.value)} placeholder="Nama resep baru" required className="min-h-10 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
-            <CraftSelect value={cloneTarget || allItems[0]?.id || ""} onChange={setCloneTarget} className="w-60" options={itemOptions} />
-            <ActionButton type="submit" disabled={cloneMut.isPending} className="min-h-10">Duplikasi</ActionButton>
-            <ActionButton type="button" variant="secondary" onClick={() => setCloneSourceId(null)} className="min-h-10">Batal</ActionButton>
-          </form>
-        </SurfaceCard>
       ) : null}
 
       {recipesQuery.isError ? <ErrorState message={recipesQuery.error.message} onRetry={() => void recipesQuery.refetch()} /> : null}
@@ -249,6 +262,51 @@ export function RecipesManager() {
           />
         )}
       />
+
+      </SplitSidebarLayout>
+
+      <DetailDrawer
+        open={Boolean(cloneSourceId)}
+        onClose={() => setCloneSourceId(null)}
+        variant="modal"
+        maxWidthClass="max-w-md"
+        title="Duplikasi Resep"
+        subtitle="Salin komposisi bahan, sub-resep, overhead, dan estimasi waktu ke target item baru."
+      >
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            cloneMut.mutate();
+          }}
+          className="space-y-3"
+        >
+          <label className="block space-y-1.5 text-xs font-semibold text-[var(--text)]">
+            <span>Nama Resep Baru *</span>
+            <input
+              value={cloneName}
+              onChange={(e) => setCloneName(e.target.value)}
+              placeholder="Nama resep baru"
+              required
+              className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-normal"
+            />
+          </label>
+          <CraftSelect
+            id="clone-recipe-target"
+            label="Target Item Output"
+            value={cloneTarget || allItems[0]?.id || ""}
+            onChange={setCloneTarget}
+            options={itemOptions}
+          />
+          <div className="flex justify-end gap-2 pt-1">
+            <ActionButton type="button" variant="secondary" onClick={() => setCloneSourceId(null)}>
+              Batal
+            </ActionButton>
+            <ActionButton type="submit" disabled={cloneMut.isPending}>
+              {cloneMut.isPending ? "Menyalin..." : "Duplikasi"}
+            </ActionButton>
+          </div>
+        </form>
+      </DetailDrawer>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

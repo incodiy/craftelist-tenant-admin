@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CraftTable } from "@craftelist/ui/table";
@@ -16,6 +15,7 @@ import {
   StatusBadge,
   type StatusTone,
 } from "@craftelist/ui/primitives";
+import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
 import type { TenantAuthOptions } from "@/lib/api-client";
 import {
   deleteInventoryItem,
@@ -65,63 +65,56 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
   const items = itemsQuery.data?.data ?? [];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-[var(--text-muted)]">
-          Daftar bahan baku, kemasan, sub-resep, dan produk jadi tersinkronisasi dengan database.
-        </p>
-        <Link
-          href="/catalog/items/create"
-          className="inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] transition hover:bg-[var(--primary-hover)]"
-        >
-          + Tambah Item
-        </Link>
-      </div>
+    <SplitSidebarLayout
+      sidebar={
+        <>
+          <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-1">
+            <StatCard
+              label="Total Item"
+              value={items.length}
+              tone="neutral"
+              loading={itemsQuery.isLoading}
+              active={filterType === ""}
+              onClick={() => setFilterType("")}
+            />
+            <StatCard
+              label="Bahan Baku"
+              value={items.filter((i) => i.item_type === "RAW_MATERIAL").length}
+              tone="info"
+              loading={itemsQuery.isLoading}
+              active={filterType === "RAW_MATERIAL"}
+              onClick={() => setFilterType((p) => (p === "RAW_MATERIAL" ? "" : "RAW_MATERIAL"))}
+            />
+            <StatCard
+              label="Sub-Resep"
+              value={items.filter((i) => i.item_type === "SUB_RECIPE").length}
+              tone="warning"
+              loading={itemsQuery.isLoading}
+              active={filterType === "SUB_RECIPE"}
+              onClick={() => setFilterType((p) => (p === "SUB_RECIPE" ? "" : "SUB_RECIPE"))}
+            />
+            <StatCard
+              label="Kemasan & Produk Jadi"
+              value={items.filter((i) => i.item_type === "PACKAGING" || i.item_type === "FINISHED_GOOD").length}
+              tone="success"
+              loading={itemsQuery.isLoading}
+            />
+          </div>
 
-      <ContextualGuideBanner
-        compact
-        storageKey="catalog-items"
-        defaultOpen={false}
-        title="Panduan Bahan, Kemasan & Biaya Acuan"
-        summary="Item persediaan menjadi fondasi resep, pembelian, dan kalkulasi HPP. Item yang masih dipakai varian, resep, modifier, atau lot bersisa > 0 dilindungi agar tidak dapat dihapus (409)."
-        items={[
-          { term: "Bahan Baku & Kemasan", description: "Dibeli dari pemasok dan masuk sebagai Lot FEFO." },
-          { term: "Sub-Resep & Produk Jadi", description: "Hasil produksi dapur yang tertaut ke resep dan varian jual." },
-        ]}
-      />
-
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatCard
-          label="Total Item"
-          value={items.length}
-          tone="neutral"
-          loading={itemsQuery.isLoading}
-          active={filterType === ""}
-          onClick={() => setFilterType("")}
-        />
-        <StatCard
-          label="Bahan Baku"
-          value={items.filter((i) => i.item_type === "RAW_MATERIAL").length}
-          tone="info"
-          loading={itemsQuery.isLoading}
-          active={filterType === "RAW_MATERIAL"}
-          onClick={() => setFilterType((p) => (p === "RAW_MATERIAL" ? "" : "RAW_MATERIAL"))}
-        />
-        <StatCard
-          label="Sub-Resep"
-          value={items.filter((i) => i.item_type === "SUB_RECIPE").length}
-          tone="warning"
-          loading={itemsQuery.isLoading}
-          active={filterType === "SUB_RECIPE"}
-          onClick={() => setFilterType((p) => (p === "SUB_RECIPE" ? "" : "SUB_RECIPE"))}
-        />
-        <StatCard
-          label="Kemasan & Produk Jadi"
-          value={items.filter((i) => i.item_type === "PACKAGING" || i.item_type === "FINISHED_GOOD").length}
-          tone="success"
-          loading={itemsQuery.isLoading}
-        />
-      </div>
+          <ContextualGuideBanner
+            compact
+            storageKey="catalog-items"
+            defaultOpen
+            title="Panduan Bahan, Kemasan & Biaya Acuan"
+            summary="Item persediaan menjadi fondasi resep, pembelian, dan kalkulasi HPP. Item yang masih dipakai varian, resep, modifier, atau lot bersisa > 0 dilindungi (409)."
+            items={[
+              { term: "Bahan Baku & Kemasan", description: "Dibeli dari pemasok dan masuk sebagai Lot FEFO." },
+              { term: "Sub-Resep & Produk Jadi", description: "Hasil produksi dapur yang tertaut ke resep dan varian jual." },
+            ]}
+          />
+        </>
+      }
+    >
 
       {feedback ? (
         <div
@@ -216,6 +209,6 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => deleteTarget && delMut.mutate(deleteTarget.id)}
       />
-    </div>
+    </SplitSidebarLayout>
   );
 }

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CraftSelect, formatIdr, StatusBadge } from "@craftelist/ui/primitives";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import { useState, type FormEvent } from "react";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import {
   createCashLedgerEntry,
   listCashLedger,
@@ -128,13 +129,15 @@ export function CashLedgerTab() {
   const [notes, setNotes] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
+  const { activeOutletId, outletIdParam } = useActiveOutlet();
   const ledgerQuery = useQuery({
-    queryKey: ["finance", "cash-ledger", activeTenantId, page, allocFilter],
+    queryKey: ["finance", "cash-ledger", activeTenantId, activeOutletId ?? "all", page, allocFilter],
     queryFn: () =>
       listCashLedger({
         page,
         per_page: 20,
         allocation: allocFilter === "" ? undefined : allocFilter,
+        outlet_id: outletIdParam,
       }),
     enabled: Boolean(activeTenantId),
   });

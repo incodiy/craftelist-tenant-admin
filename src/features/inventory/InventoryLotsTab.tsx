@@ -19,6 +19,7 @@ import {
   SurfaceCard,
   type StatusTone,
 } from "@craftelist/ui/primitives";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { tenantRequest, type TenantAuthOptions } from "@/lib/api-client";
 import { formatIndoDateShort, getLocalTodayIso } from "@/lib/date-utils";
 import type { MasterRefItem } from "@/lib/f3-api";
@@ -44,7 +45,7 @@ type LotRow = InventoryLotDto & Record<string, unknown>;
 
 export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
   const qc = useQueryClient();
-  const [outletFilter, setOutletFilter] = useState("");
+  const { activeOutletId, outletIdParam, errorMessage: outletRefErr, refetch: refetchOutlets } = useActiveOutlet();
   const [expDays, setExpDays] = useState("");
   const [detailLotId, setDetailLotId] = useState<string | null>(null);
   const [woTarget, setWoTarget] = useState<InventoryLotDto | null>(null);
@@ -56,17 +57,12 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
   const [feedback, setFeedback] = useState<FeedbackState>(null);
 
   const lotsQ = useQuery({
-    queryKey: ["tenant", "inventory-lots", auth.tenantId, outletFilter, expDays],
+    queryKey: ["tenant", "inventory-lots", auth.tenantId, activeOutletId ?? "all", expDays],
     queryFn: () =>
       listInventoryLots(auth, {
-        outletId: outletFilter || undefined,
+        outletId: outletIdParam,
         expiringWithinDays: expDays ? Number(expDays) : undefined,
       }),
-    enabled: Boolean(auth.token && auth.tenantId),
-  });
-  const outletsQ = useQuery({
-    queryKey: ["tenant", "outlets", auth.tenantId],
-    queryFn: () => tenantRequest<MasterRefItem[]>("/outlets?page=1&per_page=50", { method: "GET" }, auth),
     enabled: Boolean(auth.token && auth.tenantId),
   });
   const reasonsQ = useQuery({
@@ -134,7 +130,7 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
   );
   const conflictOrExpiredCount = conflictOrExpiredLots.length;
   const conflictOrExpiredValueStr = sumDecimalStrings(conflictOrExpiredLots.map((l) => l.remaining_value));
-  const refError = outletsQ.error ?? reasonsQ.error;
+  const refError = reasonsQ.error ?? (outletRefErr ? new Error(outletRefErr) : null);
 
   const filterChips = useMemo(() => {
     const purCnt = lots.filter((l) => l.source_type === "PURCHASE").length;
@@ -176,16 +172,6 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
           </div>
 
           <SurfaceCard className="space-y-3 p-3.5">
-            <CraftSelect
-              id="lot-outlet-filter"
-              label="Filter Outlet"
-              value={outletFilter}
-              onChange={setOutletFilter}
-              options={[
-                { value: "", label: "Semua Outlet" },
-                ...(outletsQ.data?.data ?? []).map((o) => ({ value: o.id, label: o.name })),
-              ]}
-            />
             <div className="space-y-1.5">
               <label htmlFor="lot-exp-days" className="block text-xs font-semibold text-[var(--text)]">
                 Kedaluwarsa ≤ N Hari
@@ -221,7 +207,7 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
         <ErrorState
           message={refError instanceof Error ? refError.message : "Gagal memuat filter outlet atau alasan waste."}
           onRetry={() => {
-            void outletsQ.refetch();
+            refetchOutlets();
             void reasonsQ.refetch();
           }}
         />

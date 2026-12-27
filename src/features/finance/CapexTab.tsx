@@ -15,6 +15,7 @@ import {
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { getLocalTodayIso } from "@/lib/date-utils";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import {
   createCapexAsset,
   deleteCapexAsset,
@@ -38,9 +39,10 @@ export function CapexTab() {
   const [notes, setNotes] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
 
+  const { activeOutletId, outletIdParam } = useActiveOutlet();
   const query = useQuery({
-    queryKey: ["finance", "capex", activeTenantId],
-    queryFn: () => listCapexAssets(auth),
+    queryKey: ["finance", "capex", activeTenantId, activeOutletId ?? "all"],
+    queryFn: () => listCapexAssets(auth, outletIdParam),
     enabled: Boolean(accessToken && activeTenantId),
   });
 

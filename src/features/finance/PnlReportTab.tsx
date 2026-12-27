@@ -15,6 +15,7 @@ import {
   Wallet,
 } from "@craftelist/ui/primitives";
 import { useState } from "react";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { getLocalMonthStartIso, getLocalTodayIso } from "@/lib/date-utils";
 import { getProfitAndLoss } from "../../lib/f7-api";
 import { useTenantContextStore } from "../../stores/tenant-context";
@@ -69,14 +70,20 @@ function PnlRow({ label, value, hint, emphasis = "normal" }: PnlRowProps) {
 export function PnlReportTab() {
   const activeTenantId = useTenantContextStore((s) => s.activeTenantId);
   const activeRole = useTenantContextStore((s) => s.activeRole);
+  const { activeOutletId, outletIdParam } = useActiveOutlet();
   const [dateFrom, setDateFrom] = useState(firstDayOfCurrentMonth);
   const [dateTo, setDateTo] = useState(todayIso);
 
   const isOwner = activeRole === "OWNER";
 
   const pnlQuery = useQuery({
-    queryKey: ["finance", "pnl", activeTenantId, dateFrom, dateTo],
-    queryFn: () => getProfitAndLoss({ date_from: dateFrom, date_to: dateTo }),
+    queryKey: ["finance", "pnl", activeTenantId, activeOutletId ?? "all", dateFrom, dateTo],
+    queryFn: () =>
+      getProfitAndLoss({
+        date_from: dateFrom,
+        date_to: dateTo,
+        outlet_id: outletIdParam,
+      }),
     enabled: Boolean(activeTenantId && isOwner && dateFrom && dateTo),
   });
 

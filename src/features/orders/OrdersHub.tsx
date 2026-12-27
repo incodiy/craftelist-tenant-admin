@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CraftTable } from "@craftelist/ui/table";
 import {
-  CraftSelect,
+  DetailDrawer,
   EmptyState,
   ErrorState,
+  HelpCircle,
   RotateCcw,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { tenantRequest } from "@/lib/api-client";
 import { getLocalTodayIso } from "@/lib/date-utils";
 import {
@@ -40,11 +42,6 @@ import {
 import { OrderSummaryStrip, type KpiFilter } from "./OrderSummaryStrip";
 import { PaymentProofModal } from "./PaymentProofModal";
 
-interface OutletOption {
-  id: string;
-  name: string;
-}
-
 const PAGE_SIZE = 100;
 
 export function OrdersHub() {
@@ -54,11 +51,12 @@ export function OrdersHub() {
   const tenantId = useTenantContextStore((s) => s.activeTenantId);
   const activeRole = useTenantContextStore((s) => s.activeRole);
 
-  const [outletFilter, setOutletFilter] = useState("");
+  const { activeOutletId, outletIdParam, setActiveOutlet } = useActiveOutlet();
   const [kpiFilter, setKpiFilter] = useState<KpiFilter>("all");
   const [settleOrder, setSettleOrder] = useState<OrderRecord | null>(null);
   const [voidOrder, setVoidOrder] = useState<OrderRecord | null>(null);
   const [proofTarget, setProofTarget] = useState<{ assetId: string; orderNo: string } | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -66,21 +64,14 @@ export function OrdersHub() {
   const enabled = Boolean(token && tenantId);
 
   const ordersQuery = useQuery({
-    queryKey: ["orders", tenantId, outletFilter],
+    queryKey: ["orders", tenantId, activeOutletId ?? "all"],
     queryFn: () =>
       listOrders(auth, {
         page: 1,
         perPage: PAGE_SIZE,
-        outletId: outletFilter || undefined,
+        outletId: outletIdParam,
       }),
     enabled,
-  });
-
-  const outletsQuery = useQuery({
-    queryKey: ["outlets", tenantId],
-    queryFn: () => tenantRequest<OutletOption[]>("/outlets?per_page=50", { method: "GET" }, auth),
-    enabled,
-    staleTime: 5 * 60_000,
   });
 
   const pmQuery = useQuery({
@@ -93,10 +84,10 @@ export function OrdersHub() {
 
   const today = getLocalTodayIso();
   const quotasQuery = useQuery({
-    queryKey: ["po-quotas", tenantId, today, outletFilter],
+    queryKey: ["po-quotas", tenantId, today, activeOutletId ?? "all"],
     queryFn: () =>
       listPoQuotas(auth, {
-        outletId: outletFilter || undefined,
+        outletId: outletIdParam,
         dateFrom: today,
         perPage: 3,
       }),
@@ -104,7 +95,6 @@ export function OrdersHub() {
   });
 
   const orders = ordersQuery.data?.data ?? [];
-  const outlets = outletsQuery.data?.data ?? [];
   const paymentMethods = pmQuery.data?.data ?? [];
   const upcomingQuotas = quotasQuery.data?.data ?? [];
 
@@ -190,36 +180,24 @@ export function OrdersHub() {
       : null);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold text-[var(--text)]">
             Pesanan &amp; Pre-Order
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
+          <p className="text-sm text-[var(--text-muted)]">
             Verifikasi bukti transfer manual, kelola antrean produksi PO, dan pantau sisa piutang
             pelanggan.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {outlets.length > 1 ? (
-            <CraftSelect
-              id="orders-filter-outlet"
-              value={outletFilter}
-              onChange={(v) => setOutletFilter(v)}
-              className="w-44"
-              options={[
-                { value: "", label: "Semua Outlet" },
-                ...outlets.map((o) => ({ value: o.id, label: o.name })),
-              ]}
-            />
-          ) : null}
-          {kpiFilter !== "all" || outletFilter ? (
+          {kpiFilter !== "all" || activeOutletId ? (
             <button
               type="button"
               onClick={() => {
                 setKpiFilter("all");
-                setOutletFilter("");
+                setActiveOutlet(null);
               }}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50"
             >
@@ -227,6 +205,16 @@ export function OrdersHub() {
               Reset
             </button>
           ) : null}
+          <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            aria-label="Buka panduan pesanan"
+            title="Panduan Pesanan & Verifikasi"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--surface-elevated)] hover:text-[var(--text)]"
+          >
+            <HelpCircle className="h-4 w-4" aria-hidden="true" />
+            Panduan
+          </button>
           <Link
             href="/orders/po-quotas"
             className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--text)] shadow-sm transition hover:bg-[var(--surface-elevated)]"
@@ -242,32 +230,33 @@ export function OrdersHub() {
         </div>
       </div>
 
-      {upcomingQuotas.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-semibold text-[var(--text-muted)]">Kuota PO Terdekat:</span>
-          {upcomingQuotas.map((q) => {
-            const used = q.quota_reserved + q.quota_confirmed;
-            return (
-              <Link
-                key={q.id}
-                href="/orders/po-quotas"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 font-mono text-[11px] tabular-nums transition hover:border-[var(--primary)]/50"
-              >
-                <span className="font-semibold text-[var(--text)]">{q.target_date}</span>
-                <span className="text-[var(--primary)]">
-                  {used}/{q.quota_limit}
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-      ) : null}
-
       <OrderSummaryStrip
         orders={orders}
         loading={ordersQuery.isLoading}
         activeFilter={kpiFilter}
         onSelectFilter={setKpiFilter}
+        pulseTrailing={
+          upcomingQuotas.length > 0 ? (
+            <>
+              <span className="font-semibold text-[var(--text-muted)]">Kuota PO:</span>
+              {upcomingQuotas.map((q) => {
+                const used = q.quota_reserved + q.quota_confirmed;
+                return (
+                  <Link
+                    key={q.id}
+                    href="/orders/po-quotas"
+                    className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/60 px-2 py-0.5 font-mono text-[10px] tabular-nums transition hover:border-[var(--primary)]/50"
+                  >
+                    <span className="font-semibold text-[var(--text)]">{q.target_date.slice(5)}</span>
+                    <span className="text-[var(--primary)]">
+                      {used}/{q.quota_limit}
+                    </span>
+                  </Link>
+                );
+              })}
+            </>
+          ) : undefined
+        }
       />
 
       {displayError ? <ErrorState message={displayError} onRetry={() => void refreshAll()} /> : null}
@@ -336,6 +325,36 @@ export function OrdersHub() {
           />
         )}
       />
+
+      <DetailDrawer
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        variant="modal"
+        maxWidthClass="max-w-lg"
+        title="Panduan Pesanan & Verifikasi"
+        subtitle="Ringkasan alur pemrosesan pesanan Walk-In, Pre-Order, dan koreksi transaksi."
+      >
+        <div className="space-y-2.5 text-xs">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-3">
+            <p className="font-bold text-[var(--text)]">Filter Cepat dari KPI &amp; Pulse Bar</p>
+            <p className="mt-1 text-[var(--text-muted)]">
+              Klik salah satu dari 4 kartu ringkasan atau pil status pada bar distribusi untuk memfilter tabel secara instan. Tekan Reset di header untuk kembali melihat semua data.
+            </p>
+          </div>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-3">
+            <p className="font-bold text-[var(--text)]">Menunggu Verifikasi</p>
+            <p className="mt-1 text-[var(--text-muted)]">
+              Periksa lampiran bukti transfer manual sebelum menyetujui pembayaran agar pesanan masuk ke antrean produksi dapur.
+            </p>
+          </div>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-3">
+            <p className="font-bold text-[var(--text)]">Void vs Refund</p>
+            <p className="mt-1 text-[var(--text-muted)]">
+              Transaksi selesai bersifat append-only. Koreksi dilakukan lewat alur Void/Refund agar buku besar kas dan stok FEFO tetap konsisten.
+            </p>
+          </div>
+        </div>
+      </DetailDrawer>
 
       {settleOrder ? (
         <SettleBalanceModal

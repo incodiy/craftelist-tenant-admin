@@ -8,7 +8,6 @@ import {
   AlertTriangle,
   ContextualGuideBanner,
   CraftDateInput,
-  CraftSelect,
   DetailDrawer,
   ErrorState,
   ExternalLink,
@@ -24,8 +23,7 @@ import {
   formatIndoDateShort,
   getLocalTodayIso,
 } from "@/lib/date-utils";
-import type { MasterRefItem } from "@/lib/f3-api";
-import { tenantRequest } from "@/lib/api-client";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { getMaterialShortages, type MaterialShortageDto } from "@/lib/f4-api";
 import { InventoryTabLayout } from "@/features/inventory/InventoryTabLayout";
 import {
@@ -39,23 +37,15 @@ type ShortageRow = ShortageItem & Record<string, unknown>;
 export function ShortageBoardTab({ auth }: { auth: TenantAuthOptions }) {
   const today = useMemo(() => getLocalTodayIso(), []);
   const nextWeek = useMemo(() => addDaysToIsoDate(today, 7), [today]);
-  const [outletId, setOutletId] = useState("");
+  const { activeOutletId, activeOutlet, isError: outletErr, errorMessage: outletErrMsg, refetch: refetchOutlets } = useActiveOutlet();
   const [dateFrom, setDateFrom] = useState(today);
   const [dateTo, setDateTo] = useState(nextWeek);
   const [selectedItem, setSelectedItem] = useState<ShortageItem | null>(null);
 
-  const outletsQ = useQuery({
-    queryKey: ["tenant", "outlets", auth.tenantId],
-    queryFn: () =>
-      tenantRequest<MasterRefItem[]>("/outlets?page=1&per_page=100", { method: "GET" }, auth),
-    enabled: Boolean(auth.token && auth.tenantId),
-  });
-
-  const activeOutlet = outletId || outletsQ.data?.data[0]?.id || "";
   const shortageQ = useQuery({
-    queryKey: ["tenant", "material-shortages", auth.tenantId, activeOutlet, dateFrom, dateTo],
-    queryFn: () => getMaterialShortages(auth, activeOutlet, dateFrom, dateTo),
-    enabled: Boolean(auth.token && auth.tenantId && activeOutlet && dateFrom && dateTo),
+    queryKey: ["tenant", "material-shortages", auth.tenantId, activeOutletId, dateFrom, dateTo],
+    queryFn: () => getMaterialShortages(auth, activeOutletId, dateFrom, dateTo),
+    enabled: Boolean(auth.token && auth.tenantId && dateFrom && dateTo),
   });
 
   const data = shortageQ.data?.data;
@@ -152,17 +142,15 @@ export function ShortageBoardTab({ auth }: { auth: TenantAuthOptions }) {
           </div>
 
           <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
-            {outletsQ.isError ? (
-              <ErrorState message={outletsQ.error.message} onRetry={() => void outletsQ.refetch()} />
+            {outletErr ? (
+              <ErrorState message={outletErrMsg ?? "Gagal memuat daftar outlet."} onRetry={() => void refetchOutlets()} />
             ) : (
-              <CraftSelect
-                id="shortage-outlet"
-                label="Filter Outlet"
-                value={activeOutlet}
-                onChange={setOutletId}
-                loading={outletsQ.isLoading}
-                options={(outletsQ.data?.data ?? []).map((o) => ({ value: o.id, label: o.name }))}
-              />
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 px-3 py-2 text-xs">
+                <span className="text-[var(--text-muted)]">Cakupan</span>
+                <span className="font-semibold text-[var(--text)]">
+                  {activeOutlet ? activeOutlet.name : `Semua Outlet (${data?.outlet_count ?? "—"})`}
+                </span>
+              </div>
             )}
             <div className="space-y-1.5">
               <label htmlFor="shortage-from" className="block text-xs font-semibold text-[var(--text)]">
@@ -226,7 +214,7 @@ export function ShortageBoardTab({ auth }: { auth: TenantAuthOptions }) {
         tier="enterprise"
         language="id"
         data={items as ShortageRow[]}
-        isLoading={shortageQ.isLoading || outletsQ.isLoading}
+        isLoading={shortageQ.isLoading}
         searchPlaceholder="Cari nama bahan atau SKU..."
         emptyMessage="Tidak ada kebutuhan bahan PO pada rentang tanggal ini."
         enableExport

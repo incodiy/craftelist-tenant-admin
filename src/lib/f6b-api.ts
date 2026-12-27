@@ -37,6 +37,8 @@ export type PromoType = "PERCENT" | "FIXED_AMOUNT" | "BUNDLE";
 
 export interface PromotionRecord {
   id: string;
+  outlet_id?: string | null;
+  outlet_name?: string | null;
   code: string;
   promo_type: PromoType;
   discount_value: string;
@@ -49,6 +51,7 @@ export interface PromotionRecord {
 }
 
 export interface CreatePromotionPayload {
+  outlet_id?: string | null;
   code: string;
   promo_type: PromoType;
   discount_value: string;
@@ -57,6 +60,15 @@ export interface CreatePromotionPayload {
   valid_from: string;
   valid_until: string;
   is_active?: boolean;
+}
+
+export interface UpdatePromotionPayload {
+  outlet_id?: string | null;
+  apply_all_outlets?: boolean;
+  is_active?: boolean;
+  quota_total?: number | null;
+  discount_value?: string;
+  min_order_amount?: string;
 }
 
 export function listCapexAssets(auth: TenantAuthOptions, outletId?: string) {
@@ -89,9 +101,10 @@ export function deleteCapexAsset(auth: TenantAuthOptions, capexId: string) {
   );
 }
 
-export function listPromotions(auth: TenantAuthOptions, isActive?: boolean) {
+export function listPromotions(auth: TenantAuthOptions, isActive?: boolean, outletId?: string | null) {
   const qs = new URLSearchParams({ per_page: "100" });
   if (typeof isActive === "boolean") qs.set("is_active", String(isActive));
+  if (outletId) qs.set("outlet_id", outletId);
   return tenantRequest<PromotionRecord[]>(`/promotions?${qs.toString()}`, { method: "GET" }, auth);
 }
 
@@ -103,16 +116,24 @@ export function createPromotion(auth: TenantAuthOptions, payload: CreatePromotio
   );
 }
 
+export function updatePromotion(
+  auth: TenantAuthOptions,
+  promotionId: string,
+  payload: UpdatePromotionPayload,
+) {
+  return tenantRequest<PromotionRecord>(
+    `/promotions/${promotionId}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
 export function togglePromotionActive(
   auth: TenantAuthOptions,
   promotionId: string,
   isActive: boolean,
 ) {
-  return tenantRequest<PromotionRecord>(
-    `/promotions/${promotionId}`,
-    { method: "PATCH", body: JSON.stringify({ is_active: isActive }) },
-    auth,
-  );
+  return updatePromotion(auth, promotionId, { is_active: isActive });
 }
 
 export function deletePromotion(auth: TenantAuthOptions, promotionId: string) {

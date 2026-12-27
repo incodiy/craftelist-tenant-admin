@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CraftTable } from "@craftelist/ui/table";
@@ -15,6 +14,7 @@ import {
   StatCard,
   StatusBadge,
 } from "@craftelist/ui/primitives";
+import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
 import type { TenantAuthOptions } from "@/lib/api-client";
 import { deleteProduct, listProducts, type ProductDto } from "@/lib/f3-api";
 import { getMinVariantPrice } from "./catalog-utils";
@@ -64,43 +64,36 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-[var(--text-muted)]">
-          Daftar produk, varian SKU, harga jual minimum, dan deteksi dini margin erosi.
-        </p>
-        <Link
-          href="/catalog/products/create"
-          className="inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] transition hover:bg-[var(--primary-hover)]"
-        >
-          + Tambah Produk + Resep
-        </Link>
-      </div>
+    <SplitSidebarLayout
+      sidebar={
+        <>
+          <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-1">
+            <StatCard label="Total Produk" value={products.length} tone="neutral" loading={prodsQuery.isLoading} />
+            <StatCard label="Tayang Etalase" value={publishedCount} tone="success" loading={prodsQuery.isLoading} />
+            <StatCard label="Total Varian SKU" value={totalVariants} tone="info" loading={prodsQuery.isLoading} />
+            <StatCard
+              label="Margin Erosi"
+              value={marginErodedCount}
+              tone={marginErodedCount > 0 ? "danger" : "success"}
+              pulse={marginErodedCount > 0}
+              loading={prodsQuery.isLoading}
+            />
+          </div>
 
-      <ContextualGuideBanner
-        compact
-        storageKey="catalog-products"
-        defaultOpen={false}
-        title="Panduan Produk, Varian & Storefront"
-        summary="Klik ikon pensil untuk mengedit foto, deskripsi rich-text, status publikasi etalase, menambah/mengubah varian SKU, serta menautkan grup modifier ke toko online."
-        items={[
-          { term: "Margin Erosi", description: "Ditandai otomatis saat harga jual lebih rendah dari HPP simulasi aktif." },
-          { term: "Storefront Publik", description: "Hanya produk berstatus Tayang yang muncul di etalase pelanggan." },
-        ]}
-      />
-
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatCard label="Total Produk" value={products.length} tone="neutral" loading={prodsQuery.isLoading} />
-        <StatCard label="Tayang Etalase" value={publishedCount} tone="success" loading={prodsQuery.isLoading} />
-        <StatCard label="Total Varian SKU" value={totalVariants} tone="info" loading={prodsQuery.isLoading} />
-        <StatCard
-          label="Margin Erosi"
-          value={marginErodedCount}
-          tone={marginErodedCount > 0 ? "danger" : "success"}
-          pulse={marginErodedCount > 0}
-          loading={prodsQuery.isLoading}
-        />
-      </div>
+          <ContextualGuideBanner
+            compact
+            storageKey="catalog-products"
+            defaultOpen
+            title="Panduan Produk, Varian & Storefront"
+            summary="Klik baris atau ikon pensil untuk mengedit foto, deskripsi, status etalase, varian SKU, serta tautan grup modifier."
+            items={[
+              { term: "Margin Erosi", description: "Ditandai otomatis saat harga jual lebih rendah dari HPP simulasi aktif." },
+              { term: "Storefront Publik", description: "Hanya produk berstatus Tayang yang muncul di etalase pelanggan." },
+            ]}
+          />
+        </>
+      }
+    >
 
       {feedback ? (
         <div
@@ -207,6 +200,6 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => deleteTarget && delMut.mutate(deleteTarget.id)}
       />
-    </div>
+    </SplitSidebarLayout>
   );
 }

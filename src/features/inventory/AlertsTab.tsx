@@ -16,6 +16,7 @@ import {
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import type { TenantAuthOptions } from "@/lib/api-client";
 import { getInventoryAlerts, type InventoryAlertItemDto } from "@/lib/f4-api";
 import { listNotificationLogs, type NotificationLogRecord } from "@/lib/f6c-api";
@@ -63,6 +64,7 @@ export function AlertsTab({
   auth: TenantAuthOptions;
   onNavigateTab?: (tab: InventoryTabId) => void;
 }) {
+  const { activeOutletId, outletIdParam } = useActiveOutlet();
   const [channelFilter, setChannelFilter] = useState("");
   const [alertFilter, setAlertFilter] = useState<string>("ALL");
   const [section, setSection] = useState<"alerts" | "logs">("alerts");
@@ -70,8 +72,8 @@ export function AlertsTab({
   const [selectedLog, setSelectedLog] = useState<NotificationLogRecord | null>(null);
 
   const alertsQ = useQuery({
-    queryKey: ["tenant", "inventory-alerts", auth.tenantId],
-    queryFn: () => getInventoryAlerts(auth),
+    queryKey: ["tenant", "inventory-alerts", auth.tenantId, activeOutletId ?? "all"],
+    queryFn: () => getInventoryAlerts(auth, outletIdParam),
     enabled: Boolean(auth.token && auth.tenantId),
   });
 

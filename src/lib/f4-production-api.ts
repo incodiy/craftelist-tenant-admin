@@ -75,8 +75,10 @@ export interface BatchStockCheckDto {
 }
 
 export interface MaterialShortageDto {
-  source_warehouse_id: string;
+  source_warehouse_id: string | null;
   source_warehouse_name: string;
+  is_all_outlets?: boolean;
+  outlet_count?: number;
   expiry_cutoff_date: string;
   in_production_order_count: number;
   items: {
@@ -185,15 +187,15 @@ export function completeProductionBatch(
 
 export function getMaterialShortages(
   auth: TenantAuthOptions,
-  outletId: string,
+  outletId: string | null | undefined,
   dateFrom: string,
   dateTo: string,
 ) {
   const qs = new URLSearchParams({
-    outlet_id: outletId,
     date_from: dateFrom,
     date_to: dateTo,
   });
+  if (outletId) qs.set("outlet_id", outletId);
   return tenantRequest<MaterialShortageDto>(
     `/production/material-shortages?${qs.toString()}`,
     { method: "GET" },

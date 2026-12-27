@@ -23,6 +23,7 @@ import { readApiBaseUrl } from "../lib/env";
 import { useTenantContextStore } from "../stores/tenant-context";
 import { getRoleMeta } from "@/features/settings/staff-config";
 import { findBreadcrumb, FOOTER_LINKS } from "./tenant-nav";
+import { GlobalOutletSwitcher } from "./GlobalOutletSwitcher";
 import { NavIcon, TenantNavMenu } from "./TenantNavMenu";
 
 export interface TenantOption {
@@ -365,6 +366,7 @@ export function TenantShell({
                   {businessName}
                 </span>
               ) : null}
+              {accessToken && activeTenantId ? <GlobalOutletSwitcher /> : null}
             </div>
           </div>
 

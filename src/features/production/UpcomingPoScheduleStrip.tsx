@@ -3,13 +3,15 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Calendar, StatusBadge, SurfaceCard, Truck } from "@craftelist/ui/primitives";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import type { TenantAuthOptions } from "@/lib/api-client";
 import { listOrders } from "@/lib/f5-api";
 
 export function UpcomingPoScheduleStrip({ auth }: { auth: TenantAuthOptions }) {
+  const { activeOutletId, outletIdParam } = useActiveOutlet();
   const poQuery = useQuery({
-    queryKey: ["tenant", "production-po-schedule", auth.tenantId],
-    queryFn: () => listOrders(auth, { orderType: "PRE_ORDER", perPage: 20 }),
+    queryKey: ["tenant", "production-po-schedule", auth.tenantId, activeOutletId ?? "all"],
+    queryFn: () => listOrders(auth, { orderType: "PRE_ORDER", outletId: outletIdParam, perPage: 20 }),
     enabled: Boolean(auth.token && auth.tenantId),
   });
 

@@ -247,8 +247,10 @@ export interface InventoryAlertsDto {
   alerts: InventoryAlertItemDto[];
 }
 
-export function listPurchases(auth: TenantAuthOptions) {
-  return tenantRequest<PurchaseOrderDto[]>("/purchases?page=1&per_page=50", { method: "GET" }, auth);
+export function listPurchases(auth: TenantAuthOptions, outletId?: string) {
+  const qs = new URLSearchParams({ page: "1", per_page: "50" });
+  if (outletId) qs.set("outlet_id", outletId);
+  return tenantRequest<PurchaseOrderDto[]>(`/purchases?${qs.toString()}`, { method: "GET" }, auth);
 }
 
 export function getPurchaseDetail(auth: TenantAuthOptions, purchaseId: string) {

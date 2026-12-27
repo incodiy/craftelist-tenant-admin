@@ -18,6 +18,7 @@ import {
 } from "@craftelist/ui/primitives";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import { getLocalMonthStartIso, getLocalTodayIso } from "@/lib/date-utils";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import {
   getWasteAnalytics,
   listStockOpnames,
@@ -39,6 +40,7 @@ export function StockOpnamesTab() {
   const qc = useQueryClient();
   const activeTenantId = useTenantContextStore((s) => s.activeTenantId);
   const activeRole = useTenantContextStore((s) => s.activeRole);
+  const { activeOutletId, outletIdParam } = useActiveOutlet();
   const canPost = activeRole === "OWNER" || activeRole === "ADMIN_OUTLET";
 
   const [dateFrom, setDateFrom] = useState(() => getLocalMonthStartIso());
@@ -48,14 +50,14 @@ export function StockOpnamesTab() {
   const [feedback, setFeedback] = useState<FeedbackState>(null);
 
   const opnamesQuery = useQuery({
-    queryKey: ["inventory", "opnames", activeTenantId],
-    queryFn: () => listStockOpnames({ page: 1, per_page: 100 }),
+    queryKey: ["inventory", "opnames", activeTenantId, activeOutletId ?? "all"],
+    queryFn: () => listStockOpnames({ page: 1, per_page: 100, outlet_id: outletIdParam }),
     enabled: Boolean(activeTenantId),
   });
 
   const wasteQuery = useQuery({
-    queryKey: ["inventory", "waste-analytics", activeTenantId, dateFrom, dateTo],
-    queryFn: () => getWasteAnalytics({ date_from: dateFrom, date_to: dateTo }),
+    queryKey: ["inventory", "waste-analytics", activeTenantId, activeOutletId ?? "all", dateFrom, dateTo],
+    queryFn: () => getWasteAnalytics({ date_from: dateFrom, date_to: dateTo, outlet_id: outletIdParam }),
     enabled: Boolean(activeTenantId && canPost),
   });
 

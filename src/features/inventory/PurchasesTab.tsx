@@ -15,6 +15,7 @@ import {
   StatusBadge,
   type StatusTone,
 } from "@craftelist/ui/primitives";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import type { TenantAuthOptions } from "@/lib/api-client";
 import { formatIndoDateShort, getLocalTodayIso } from "@/lib/date-utils";
 import { listPurchases, type PurchaseOrderDto } from "@/lib/f4-api";
@@ -36,12 +37,13 @@ export function PurchasesTab({
   auth: TenantAuthOptions;
   onNavigateTab?: (tab: "lots" | "payables") => void;
 }) {
+  const { activeOutletId, outletIdParam } = useActiveOutlet();
   const [detailId, setDetailId] = useState<string | null>(null);
   const [focusSection, setFocusSection] = useState<"detail" | "history">("detail");
 
   const posQuery = useQuery({
-    queryKey: ["tenant", "purchases", auth.tenantId],
-    queryFn: () => listPurchases(auth),
+    queryKey: ["tenant", "purchases", auth.tenantId, activeOutletId ?? "all"],
+    queryFn: () => listPurchases(auth, outletIdParam),
     enabled: Boolean(auth.token && auth.tenantId),
   });
 

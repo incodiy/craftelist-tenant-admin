@@ -24,6 +24,7 @@ import {
   simulateRecipeHpp,
   type HppSimulatePayload,
 } from "@/lib/f3-api";
+import { TenantScopeBadge } from "@/components/TenantScopeBadge";
 import { useTenantContextStore } from "@/stores/tenant-context";
 
 function formatDecimalPct(raw: string): string {
@@ -179,7 +180,10 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
       <div className="space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold">Kalkulator HPP Interaktif 1-Layar</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold">Kalkulator HPP Interaktif 1-Layar</h1>
+              <TenantScopeBadge />
+            </div>
             <p className="text-sm text-[var(--text-muted)]">
               Seluruh kalkulasi dihitung otomatis secara presisi oleh server. Arahkan kursor pada input untuk menyorot metrik terdampak.
             </p>

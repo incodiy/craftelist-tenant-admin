@@ -16,6 +16,7 @@ import {
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import {
   fetchInventoryRefs,
   listSupplierPayables,
@@ -39,6 +40,7 @@ export function SupplierPayablesTab() {
   const accessToken = useTenantContextStore((s) => s.accessToken);
   const activeTenantId = useTenantContextStore((s) => s.activeTenantId);
   const activeRole = useTenantContextStore((s) => s.activeRole);
+  const { activeOutletId, outletIdParam } = useActiveOutlet();
   const canManage = activeRole === "OWNER" || activeRole === "ADMIN_OUTLET";
 
   const [includeSettled, setIncludeSettled] = useState(false);
@@ -57,8 +59,14 @@ export function SupplierPayablesTab() {
   });
 
   const payablesQuery = useQuery({
-    queryKey: ["inventory", "payables", activeTenantId, includeSettled],
-    queryFn: () => listSupplierPayables({ page: 1, per_page: 100, include_settled: includeSettled }),
+    queryKey: ["inventory", "payables", activeTenantId, activeOutletId ?? "all", includeSettled],
+    queryFn: () =>
+      listSupplierPayables({
+        page: 1,
+        per_page: 100,
+        outlet_id: outletIdParam,
+        include_settled: includeSettled,
+      }),
     enabled: Boolean(activeTenantId && canManage),
   });
 

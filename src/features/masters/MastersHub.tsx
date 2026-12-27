@@ -18,6 +18,8 @@ import {
   StatCard,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { TenantScopeBadge } from "@/components/TenantScopeBadge";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { InventoryTabLayout } from "@/features/inventory/InventoryTabLayout";
 import {
   deleteMasterRecord,
@@ -66,10 +68,21 @@ export function MastersHub() {
   const auth = { token: accessToken, tenantId: activeTenantId };
   const canManage = !activeRole || canManageMasters(activeRole);
   const meta = getMasterTabMeta(tab);
+  const { activeOutletId, outletIdParam } = useActiveOutlet();
+  const isOutletScopedTab =
+    tab === "warehouses" ||
+    tab === "storage-locations" ||
+    tab === "delivery-zones" ||
+    tab === "couriers";
 
   const listQuery = useQuery({
-    queryKey: ["tenant", "masters", activeTenantId, tab],
-    queryFn: () => listMasterRecords(auth, tab, { page: 1, perPage: 100 }),
+    queryKey: ["tenant", "masters", activeTenantId, tab, isOutletScopedTab ? (activeOutletId ?? "all") : "global"],
+    queryFn: () =>
+      listMasterRecords(auth, tab, {
+        page: 1,
+        perPage: 100,
+        ...(isOutletScopedTab && outletIdParam ? { outletId: outletIdParam } : {}),
+      }),
     enabled: Boolean(accessToken && activeTenantId),
   });
 
@@ -153,7 +166,10 @@ export function MastersHub() {
     <div className="space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--text)]">Master Data</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold text-[var(--text)]">Master Data</h1>
+            {!isOutletScopedTab ? <TenantScopeBadge /> : null}
+          </div>
           <p className="text-sm text-[var(--text-muted)]">
             Kelola seluruh entitas referensi bisnis dinamis yang terhubung ke katalog, persediaan, POS, dan keuangan.
           </p>

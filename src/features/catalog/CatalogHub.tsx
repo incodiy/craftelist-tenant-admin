@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CraftSlidingTabs, EmptyState, SurfaceCard } from "@craftelist/ui/primitives";
+import { TenantScopeBadge } from "@/components/TenantScopeBadge";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { InventoryItemsTab } from "./InventoryItemsTab";
 import { ModifiersTab } from "./ModifiersTab";
@@ -63,14 +64,37 @@ export function CatalogHub() {
   }
 
   const auth = { token: accessToken, tenantId: activeTenantId };
+  const primaryLinkClass =
+    "inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] shadow-sm transition hover:bg-[var(--primary-hover)]";
+
+  const headerAction =
+    tab === "items" ? (
+      <Link href="/catalog/items/create" className={primaryLinkClass}>
+        + Tambah Item
+      </Link>
+    ) : tab === "products" ? (
+      <Link href="/catalog/products/create" className={primaryLinkClass}>
+        + Tambah Produk + Resep
+      </Link>
+    ) : (
+      <Link href="/catalog/modifiers/create" className={primaryLinkClass}>
+        + Tambah Opsi Modifier
+      </Link>
+    );
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold">Bahan, Katalog &amp; Modifier</h1>
-        <p className="text-sm text-[var(--text-muted)]">
-          Kelola bahan baku, kemasan, produk + resep atomik, varian SKU, serta grup modifier terhubung stok.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold text-[var(--text)]">Bahan, Katalog &amp; Modifier</h1>
+            <TenantScopeBadge />
+          </div>
+          <p className="text-sm text-[var(--text-muted)]">
+            Kelola bahan baku, kemasan, produk + resep atomik, varian SKU, serta grup modifier terhubung stok.
+          </p>
+        </div>
+        {headerAction}
       </div>
       <CraftSlidingTabs tabs={TABS} activeId={tab} ariaLabel="Navigasi katalog" onChange={selectTab} />
       <div key={tab} className="craft-tab-panel" role="tabpanel">

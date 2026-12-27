@@ -20,6 +20,7 @@ import {
   XCircle,
   type RowOverflowItem,
 } from "@craftelist/ui/primitives";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import type { TenantAuthOptions } from "@/lib/api-client";
 import { formatIndoDateShort } from "@/lib/date-utils";
 import {
@@ -41,14 +42,15 @@ type FeedbackState = { kind: "success" | "error"; text: string } | null;
 
 export function ProductionBatchesTab({ auth }: { auth: TenantAuthOptions }) {
   const qc = useQueryClient();
+  const { activeOutletId, outletIdParam } = useActiveOutlet();
   const [detailId, setDetailId] = useState<string | null>(null);
   const [completeTarget, setCompleteTarget] = useState<ProductionBatchDto | null>(null);
   const [cancelTarget, setCancelTarget] = useState<ProductionBatchDto | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
 
   const batchesQ = useQuery({
-    queryKey: ["tenant", "production-batches", auth.tenantId],
-    queryFn: () => listProductionBatches(auth),
+    queryKey: ["tenant", "production-batches", auth.tenantId, activeOutletId ?? "all"],
+    queryFn: () => listProductionBatches(auth, { outletId: outletIdParam }),
     enabled: Boolean(auth.token && auth.tenantId),
   });
 

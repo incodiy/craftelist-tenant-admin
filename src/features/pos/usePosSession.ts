@@ -32,6 +32,7 @@ const EMPTY_PROFILE: PosTenantProfile = {
 export function usePosSession() {
   const token = useTenantContextStore((s) => s.accessToken);
   const tenantId = useTenantContextStore((s) => s.activeTenantId);
+  const globalOutletId = useTenantContextStore((s) => s.activeOutletId);
   const hydrate = useTenantContextStore((s) => s.hydrate);
 
   const [hydrated, setHydrated] = useState(false);
@@ -87,6 +88,13 @@ export function usePosSession() {
 
   useEffect(() => { hydrate(); setDisplayOpenMode(loadDisplayOpenMode()); setHydrated(true); }, [hydrate]);
   useEffect(() => {
+    if (!globalOutletId || outlets.length === 0) return;
+    if (outlets.some((o) => o.id === globalOutletId) && outletId !== globalOutletId) {
+      setOutletId(globalOutletId);
+      setPage(1);
+    }
+  }, [globalOutletId, outlets, outletId]);
+  useEffect(() => {
     const t = setTimeout(() => { setDebouncedSearch(search); setPage(1); }, 250);
     return () => clearTimeout(t);
   }, [search]);
@@ -115,7 +123,14 @@ export function usePosSession() {
       setPaymentMethods(pmRes.data ?? []);
       const oList = oRes.data ?? [];
       setOutlets(oList);
-      setOutletId((prev) => (prev && oList.some((o) => o.id === prev) ? prev : oList[0]?.id ?? ""));
+      const preferredOutlet = useTenantContextStore.getState().activeOutletId;
+      setOutletId((prev) =>
+        preferredOutlet && oList.some((o) => o.id === preferredOutlet)
+          ? preferredOutlet
+          : prev && oList.some((o) => o.id === prev)
+            ? prev
+            : oList.find((o) => o.is_open)?.id ?? oList[0]?.id ?? "",
+      );
       setOpenShifts(sRes.data ?? []);
       if (profRes.data) setTenantProfile(profRes.data);
       setActivePromos(promoRes.data ?? []);
@@ -166,6 +181,7 @@ export function usePosSession() {
     setHeldCarts(loadHeldCarts(auth.tenantId, outletId));
     listPosDeliveryZones(auth, outletId).then((res) => setDeliveryZones(res.data ?? [])).catch(() => setDeliveryZones([]));
     listPosCouriers(auth, outletId).then((res) => setCouriers(res.data ?? [])).catch(() => setCouriers([]));
+    listPromotions(auth, true, outletId).then((res) => setActivePromos(res.data ?? [])).catch(() => undefined);
   }, [auth, outletId]);
 
   const activeOutlet = outlets.find((o) => o.id === outletId) ?? null;

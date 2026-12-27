@@ -17,6 +17,7 @@ type SessionSyncMessage =
   | { type: "REQUEST_SESSION" }
   | { type: "SESSION_STATE"; payload: PersistedTenantSession }
   | { type: "TOKENS_UPDATED"; payload: { accessToken: string; refreshToken: string | null } }
+  | { type: "OUTLET_UPDATED"; payload: { activeOutletId: string | null } }
   | { type: "LOGOUT" };
 
 export interface TenantContextState extends PersistedTenantSession {
@@ -31,7 +32,7 @@ export interface TenantContextState extends PersistedTenantSession {
   }) => void;
   updateTokens: (payload: { accessToken: string; refreshToken?: string | null }) => void;
   switchTenant: (tenantId: string, onResetCache?: () => void) => void;
-  setActiveOutlet: (outletId: string | null) => void;
+  setActiveOutlet: (outletId: string | null, options?: { broadcast?: boolean }) => void;
   setActiveRole: (role: string | null) => void;
   hydrate: () => void;
   reset: (onResetCache?: () => void, options?: { broadcast?: boolean }) => void;
@@ -149,6 +150,16 @@ function ensureSessionChannel(): BroadcastChannel | null {
         return;
       }
 
+      if (msg.type === "OUTLET_UPDATED") {
+        if (!cur.accessToken || !cur.activeTenantId) return;
+        const incomingOutlet = msg.payload?.activeOutletId ?? null;
+        if (cur.activeOutletId === incomingOutlet) return;
+        const next: PersistedTenantSession = { ...pickPersisted(cur), activeOutletId: incomingOutlet };
+        persistSession(next);
+        useTenantContextStore.setState({ activeOutletId: incomingOutlet });
+        return;
+      }
+
       if (msg.type === "LOGOUT") {
         clearSyncTimer();
         useTenantContextStore.getState().reset(undefined, { broadcast: false });
@@ -215,10 +226,13 @@ export const useTenantContextStore = create<TenantContextState>((set, get) => ({
     set(next);
     onResetCache?.();
   },
-  setActiveOutlet: (outletId) => {
+  setActiveOutlet: (outletId, options) => {
     const next: PersistedTenantSession = { ...pickPersisted(get()), activeOutletId: outletId };
     persistSession(next);
     set({ activeOutletId: outletId });
+    if (options?.broadcast !== false) {
+      postSessionMessage({ type: "OUTLET_UPDATED", payload: { activeOutletId: outletId } });
+    }
   },
   setActiveRole: (role) => {
     const next: PersistedTenantSession = { ...pickPersisted(get()), activeRole: role };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import {
   ActionButton,
@@ -32,6 +32,7 @@ import {
   toneForExportStatus,
   validateReportDateRange,
 } from "./exports-config";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { formatImportDateTime } from "./import-config";
 
 type ExportHistoryRow = ReportExportJobDto & Record<string, unknown>;
@@ -58,7 +59,11 @@ export function ReportExportsSection({
   );
   const [dateFrom, setDateFrom] = useState(initialRange.dateFrom);
   const [dateTo, setDateTo] = useState(initialRange.dateTo);
-  const [outletId, setOutletId] = useState("");
+  const { activeOutletId } = useActiveOutlet();
+  const [outletId, setOutletId] = useState(() => activeOutletId ?? "");
+  useEffect(() => {
+    setOutletId(activeOutletId ?? "");
+  }, [activeOutletId]);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ReportExportJobDto | null>(null);
 

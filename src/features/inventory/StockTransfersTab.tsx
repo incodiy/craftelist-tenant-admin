@@ -17,6 +17,7 @@ import {
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import {
   fetchInventoryRefs,
   listStockTransfers,
@@ -40,6 +41,7 @@ export function StockTransfersTab() {
   const qc = useQueryClient();
   const activeTenantId = useTenantContextStore((s) => s.activeTenantId);
   const activeRole = useTenantContextStore((s) => s.activeRole);
+  const { activeOutletId, outletIdParam } = useActiveOutlet();
   void activeRole;
 
   const [detailTarget, setDetailTarget] = useState<StockTransferDto | null>(null);
@@ -58,8 +60,8 @@ export function StockTransfersTab() {
   });
 
   const transfersQuery = useQuery({
-    queryKey: ["inventory", "transfers", activeTenantId],
-    queryFn: () => listStockTransfers({ page: 1, per_page: 100 }),
+    queryKey: ["inventory", "transfers", activeTenantId, activeOutletId ?? "all"],
+    queryFn: () => listStockTransfers({ page: 1, per_page: 100, outlet_id: outletIdParam }),
     enabled: Boolean(activeTenantId),
   });
 

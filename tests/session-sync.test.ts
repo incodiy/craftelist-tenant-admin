@@ -209,4 +209,53 @@ describe("cross-tab session sync (BroadcastChannel)", () => {
     expect(useTenantContextStore.getState().sessionReady).toBe(true);
     expect(useTenantContextStore.getState().accessToken).toBe("tok-local");
   });
+
+  it("syncs activeOutletId across authenticated sibling tabs without echo loops", () => {
+    const sibling = new FakeBroadcastChannel("craftelist:tenant:session");
+    const received: unknown[] = [];
+    sibling.onmessage = (ev) => received.push(ev.data);
+
+    useTenantContextStore.getState().setSession({
+      accessToken: "tok-out",
+      refreshToken: "ref-out",
+      userEmail: "owner@ovenibu.id",
+      tenantId: "tnt-out",
+      role: "OWNER",
+    });
+    received.length = 0;
+
+    // Outgoing change broadcasts OUTLET_UPDATED
+    useTenantContextStore.getState().setActiveOutlet("out-bdg-02");
+    expect(received).toEqual([
+      { type: "OUTLET_UPDATED", payload: { activeOutletId: "out-bdg-02" } },
+    ]);
+    received.length = 0;
+
+    // Incoming change updates state + sessionStorage without re-broadcasting
+    sibling.postMessage({
+      type: "OUTLET_UPDATED",
+      payload: { activeOutletId: "out-bdg-01" },
+    });
+    expect(useTenantContextStore.getState().activeOutletId).toBe("out-bdg-01");
+    expect(storage.getItem("craftelist_tenant_session")).toContain("out-bdg-01");
+    expect(received).toHaveLength(0);
+
+    // Null ("Semua Outlet") syncs cleanly
+    sibling.postMessage({
+      type: "OUTLET_UPDATED",
+      payload: { activeOutletId: null },
+    });
+    expect(useTenantContextStore.getState().activeOutletId).toBeNull();
+    expect(received).toHaveLength(0);
+  });
+
+  it("ignores OUTLET_UPDATED when tab is logged out", () => {
+    const sibling = new FakeBroadcastChannel("craftelist:tenant:session");
+    useTenantContextStore.getState().hydrate();
+    sibling.postMessage({
+      type: "OUTLET_UPDATED",
+      payload: { activeOutletId: "out-ghost" },
+    });
+    expect(useTenantContextStore.getState().activeOutletId).toBeNull();
+  });
 });

@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import { CraftTable } from "@craftelist/ui/table";
@@ -10,12 +9,14 @@ import {
   ConfirmDialog,
   ContextualGuideBanner,
   CraftSelect,
+  DetailDrawer,
   ErrorState,
   MoneyText,
   RowActions,
+  StatCard,
   StatusBadge,
-  SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
 import type { TenantAuthOptions } from "@/lib/api-client";
 import { deleteModifierGroup, updateModifierGroup } from "@/lib/catalog-api";
 import {
@@ -40,6 +41,7 @@ const MODE_OPTIONS = [
 export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
   const router = useRouter();
   const qc = useQueryClient();
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [gName, setGName] = useState("");
   const [mode, setMode] = useState<SelectionMode>("MULTI");
   const [editingGroup, setEditingGroup] = useState<ModifierGroupDto | null>(null);
@@ -76,6 +78,7 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
     onSuccess: () => {
       const wasEdit = Boolean(editingGroup);
       setEditingGroup(null);
+      setGroupModalOpen(false);
       setGName("");
       setFeedback({
         kind: "success",
@@ -118,51 +121,47 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
   const modifiers = modsQuery.data?.data ?? [];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-[var(--text-muted)]">
-          Kelola grup modifier (Single/Multi) dan opsi add-on yang dapat memotong stok otomatis.
-        </p>
-        <Link
-          href="/catalog/modifiers/create"
-          className="inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] transition hover:bg-[var(--primary-hover)]"
-        >
-          + Tambah Opsi Modifier
-        </Link>
-      </div>
+    <SplitSidebarLayout
+      sidebar={
+        <>
+          <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-1">
+            <StatCard label="Grup Modifier" value={groups.length} tone="neutral" loading={groupsQuery.isLoading} />
+            <StatCard label="Total Opsi Add-On" value={modifiers.length} tone="info" loading={modsQuery.isLoading} />
+            <StatCard
+              label="Potong Stok Otomatis"
+              value={modifiers.filter((m) => Boolean(m.deduction_trigger)).length}
+              tone="success"
+              loading={modsQuery.isLoading}
+            />
+          </div>
 
-      <ContextualGuideBanner
-        compact
-        storageKey="catalog-modifiers"
-        defaultOpen={false}
-        title="Panduan Grup & Opsi Modifier"
-        summary="Tautkan grup modifier ke produk melalui halaman Edit Produk. Grup yang masih memiliki opsi atau tertaut ke produk aktif dilindungi (409)."
-      />
-
-      <SurfaceCard className="space-y-3">
-        <h2 className="text-sm font-bold text-[var(--text)]">
-          {editingGroup ? `Edit Grup: ${editingGroup.name}` : "Tambah Cepat Grup Modifier"}
-        </h2>
-        <form
-          onSubmit={(e: FormEvent) => {
-            e.preventDefault();
-            setFeedback(null);
-            saveGroupMut.mutate();
-          }}
-          className="flex flex-wrap items-end gap-2"
-        >
-          <input value={gName} onChange={(e) => setGName(e.target.value)} placeholder="Nama grup (mis. Topping Ekstra)" required className="min-h-10 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
-          <CraftSelect value={mode} onChange={(v) => setMode(v as SelectionMode)} className="w-40" options={MODE_OPTIONS} />
-          <ActionButton type="submit" disabled={saveGroupMut.isPending} className="min-h-10">
-            {editingGroup ? "Simpan Grup" : "+ Tambah Grup"}
+          <ActionButton
+            variant="secondary"
+            className="min-h-10 w-full"
+            onClick={() => {
+              setEditingGroup(null);
+              setGName("");
+              setMode("MULTI");
+              setGroupModalOpen(true);
+            }}
+          >
+            + Tambah Grup Modifier
           </ActionButton>
-          {editingGroup ? (
-            <ActionButton type="button" variant="secondary" onClick={() => { setEditingGroup(null); setGName(""); setMode("MULTI"); }} className="min-h-10">
-              Batal
-            </ActionButton>
-          ) : null}
-        </form>
-      </SurfaceCard>
+
+          <ContextualGuideBanner
+            compact
+            storageKey="catalog-modifiers"
+            defaultOpen
+            title="Panduan Grup & Opsi Modifier"
+            summary="Tautkan grup modifier ke produk melalui halaman Edit Produk. Grup yang masih memiliki opsi atau tertaut ke produk aktif dilindungi (409)."
+            items={[
+              { term: "Pilih Satu / Banyak", description: "Mengatur batas pilihan pelanggan pada POS & storefront." },
+              { term: "Potong Stok", description: "Opsi add-on dapat memotong bahan baku secara otomatis saat transaksi." },
+            ]}
+          />
+        </>
+      }
+    >
 
       {feedback ? (
         <div
@@ -195,7 +194,12 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
         ]}
         actions={(row) => (
           <RowActions
-            onEdit={() => { setEditingGroup(row); setGName(row.name); setMode(row.selection_mode); }}
+            onEdit={() => {
+              setEditingGroup(row);
+              setGName(row.name);
+              setMode(row.selection_mode);
+              setGroupModalOpen(true);
+            }}
             editLabel="Edit grup modifier"
             onDelete={() => setDeleteGroup(row)}
             deleteLabel="Hapus grup modifier"
@@ -241,6 +245,60 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
         )}
       />
 
+      <DetailDrawer
+        open={groupModalOpen}
+        onClose={() => {
+          setGroupModalOpen(false);
+          setEditingGroup(null);
+        }}
+        variant="modal"
+        maxWidthClass="max-w-md"
+        title={editingGroup ? `Edit Grup: ${editingGroup.name}` : "Tambah Grup Modifier"}
+        subtitle="Kelompokkan opsi add-on (mis. Topping, Ukuran, Level Manis)."
+      >
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            setFeedback(null);
+            saveGroupMut.mutate();
+          }}
+          className="space-y-3"
+        >
+          <label className="block space-y-1.5 text-xs font-semibold text-[var(--text)]">
+            <span>Nama Grup *</span>
+            <input
+              value={gName}
+              onChange={(e) => setGName(e.target.value)}
+              placeholder="mis. Topping Ekstra"
+              required
+              className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-normal"
+            />
+          </label>
+          <CraftSelect
+            id="modifier-group-mode"
+            label="Mode Pilihan"
+            value={mode}
+            onChange={(v) => setMode(v as SelectionMode)}
+            options={MODE_OPTIONS}
+          />
+          <div className="flex justify-end gap-2 pt-1">
+            <ActionButton
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setGroupModalOpen(false);
+                setEditingGroup(null);
+              }}
+            >
+              Batal
+            </ActionButton>
+            <ActionButton type="submit" disabled={saveGroupMut.isPending}>
+              {saveGroupMut.isPending ? "Menyimpan..." : editingGroup ? "Simpan Grup" : "Tambah Grup"}
+            </ActionButton>
+          </div>
+        </form>
+      </DetailDrawer>
+
       <ConfirmDialog
         open={Boolean(deleteGroup)}
         title={`Hapus Grup "${deleteGroup?.name ?? ""}"?`}
@@ -261,6 +319,6 @@ export function ModifiersTab({ auth }: { auth: TenantAuthOptions }) {
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => deleteTarget && delModMut.mutate(deleteTarget.id)}
       />
-    </div>
+    </SplitSidebarLayout>
   );
 }
