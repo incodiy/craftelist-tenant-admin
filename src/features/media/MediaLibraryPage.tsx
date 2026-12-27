@@ -315,8 +315,8 @@ export function MediaLibraryPage() {
         </div>
 
         {tab === "active" ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative flex min-w-[220px] flex-1 items-center">
+          <div className="space-y-2.5">
+            <div className="relative flex w-full items-center">
               <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[var(--text-muted)]" />
               <input
                 type="search"
@@ -326,20 +326,22 @@ export function MediaLibraryPage() {
                 className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 text-sm outline-none focus:border-[var(--primary)]"
               />
             </div>
-            {KIND_FILTERS.map((k) => (
-              <button
-                key={k || "ALL"}
-                type="button"
-                onClick={() => setKindFilter(k)}
-                className={`min-h-9 cursor-pointer rounded-full border px-3 text-xs font-semibold transition ${
-                  kindFilter === k
-                    ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-fg)]"
-                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--primary)]"
-                }`}
-              >
-                {k ? PUBLIC_MEDIA_KIND_LABELS[k] : "Semua"}
-              </button>
-            ))}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {KIND_FILTERS.map((k) => (
+                <button
+                  key={k || "ALL"}
+                  type="button"
+                  onClick={() => setKindFilter(k)}
+                  className={`min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition ${
+                    kindFilter === k
+                      ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-fg)]"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--primary)]"
+                  }`}
+                >
+                  {k ? PUBLIC_MEDIA_KIND_LABELS[k] : "Semua"}
+                </button>
+              ))}
+            </div>
           </div>
         ) : null}
 

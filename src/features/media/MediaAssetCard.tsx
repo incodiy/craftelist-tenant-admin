@@ -28,14 +28,33 @@ function formatBytes(n?: number | null): string {
   return `${(n / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function displayAssetTitle(asset: PublicMediaAssetDto): string {
+  if (asset.title?.trim()) return asset.title.trim();
+  const tail = asset.public_url.split("/").pop()?.split("?")[0];
+  if (tail && tail.length > 0) {
+    return tail.length > 22 ? `${tail.slice(0, 8)}…${tail.slice(-10)}` : tail;
+  }
+  return "Tanpa Judul";
+}
+
 function AssetThumbnail({ asset }: { asset: PublicMediaAssetDto }) {
   if (isRasterMediaKind(asset.media_kind) || asset.media_kind === "VECTOR_SVG") {
+    const isContain =
+      asset.media_kind === "VECTOR_SVG" ||
+      asset.media_kind === "TENANT_LOGO" ||
+      asset.media_kind === "STATIC_QRIS";
     return (
-      <img
-        src={asset.public_url}
-        alt={asset.alt_text || asset.title || "Media"}
-        className={`h-full w-full ${asset.media_kind === "VECTOR_SVG" ? "object-contain p-4" : "object-cover"}`}
-      />
+      <div
+        className={`flex h-full w-full items-center justify-center ${
+          asset.media_kind === "STATIC_QRIS" ? "bg-white p-3" : isContain ? "p-3" : ""
+        }`}
+      >
+        <img
+          src={asset.public_url}
+          alt={asset.alt_text || displayAssetTitle(asset)}
+          className={`h-full w-full ${isContain ? "object-contain" : "object-cover"}`}
+        />
+      </div>
     );
   }
   const Icon =
@@ -92,25 +111,33 @@ export function MediaAssetCard({
       <div className="relative aspect-square w-full overflow-hidden bg-[var(--surface-elevated)]">
         <AssetThumbnail asset={asset} />
         {tab === "active" ? (
-          <input
-            type="checkbox"
-            checked={checked}
-            onChange={onToggleSelect}
-            aria-label={`Pilih ${asset.title || asset.id}`}
-            className="absolute left-2 top-2 h-4 w-4 cursor-pointer accent-[var(--primary)]"
-          />
+          <label
+            className="absolute left-2 top-2 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-white/30 bg-black/55 backdrop-blur-sm transition hover:border-[var(--primary)]"
+            aria-label={`Pilih ${displayAssetTitle(asset)}`}
+          >
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={onToggleSelect}
+              className="h-3.5 w-3.5 cursor-pointer accent-[var(--primary)]"
+            />
+          </label>
         ) : null}
-        <span className="absolute right-2 top-2 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white">
+        <span className="absolute right-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
           {PUBLIC_MEDIA_KIND_LABELS[asset.media_kind]}
         </span>
       </div>
       <div className="flex flex-1 flex-col gap-2 p-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-bold text-[var(--text)]">
-            {asset.title || "Tanpa Judul"}
+          <p
+            title={asset.title || asset.public_url.split("/").pop() || undefined}
+            className="truncate text-xs font-bold text-[var(--text)]"
+          >
+            {displayAssetTitle(asset)}
           </p>
-          <p className="text-[11px] text-[var(--text-muted)]">
-            {asset.category || "Tanpa kategori"} · {formatBytes(asset.size_bytes)}
+          <p className="truncate text-[11px] text-[var(--text-muted)]">
+            {asset.category || "Tanpa kategori"} ·{" "}
+            {asset.size_bytes ? formatBytes(asset.size_bytes) : (asset.mime_type?.split("/").pop()?.toUpperCase() ?? "—")}
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--border)]/60 pt-2">
