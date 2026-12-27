@@ -8,9 +8,11 @@ import {
   ConfirmDialog,
   ContextualGuideBanner,
   ErrorState,
+  FeedbackBanner,
   ItemThumbnail,
   MoneyText,
   RowActions,
+  SectionCard,
   StatCard,
   StatusBadge,
 } from "@craftelist/ui/primitives";
@@ -67,7 +69,7 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
     <SplitSidebarLayout
       sidebar={
         <>
-          <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-1">
+          <div className="grid grid-cols-2 gap-2.5">
             <StatCard label="Total Produk" value={products.length} tone="neutral" loading={prodsQuery.isLoading} />
             <StatCard label="Tayang Etalase" value={publishedCount} tone="success" loading={prodsQuery.isLoading} />
             <StatCard label="Total Varian SKU" value={totalVariants} tone="info" loading={prodsQuery.isLoading} />
@@ -95,20 +97,16 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
       }
     >
 
-      {feedback ? (
-        <div
-          className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
-            feedback.kind === "error"
-              ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/60 text-[var(--danger-fg)]"
-              : "border-[var(--success)]/40 bg-[var(--success-bg)]/60 text-[var(--success-fg)]"
-          }`}
-        >
-          {feedback.text}
-        </div>
-      ) : null}
+      <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
       {prodsQuery.isError ? <ErrorState message={prodsQuery.error.message} onRetry={() => void prodsQuery.refetch()} /> : null}
 
+      <SectionCard
+        title="Daftar Produk & Varian SKU"
+        subtitle="Atur status etalase publik, deteksi margin erosi, dan tautan resep/modifier."
+        aside={<StatusBadge label={`${products.length} Produk`} tone="neutral" />}
+        className="space-y-4"
+      >
       <CraftTable<ProductRow>
         tableId="tenant-products-table"
         tier="enterprise"
@@ -189,6 +187,7 @@ export function ProductsTab({ auth }: { auth: TenantAuthOptions }) {
           />
         )}
       />
+      </SectionCard>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

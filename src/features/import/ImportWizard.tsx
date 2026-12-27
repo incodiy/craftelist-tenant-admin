@@ -10,10 +10,13 @@ import {
   CraftSlidingTabs,
   EmptyState,
   FeedbackBanner,
-  StatCard,
+  SectionCard,
+  StatusBadge,
+  SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { BranchDataSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
-import { InventoryTabLayout } from "@/features/inventory/InventoryTabLayout";
+import { StickyFormLayout } from "@/components/StickyFormLayout";
 import {
   commitImportJob,
   createImportPreview,
@@ -243,6 +246,8 @@ export function ImportWizard() {
         subtitle="Unggah file CSV tervalidasi untuk bahan baku, produk, resep BOM, dan saldo awal lot FEFO."
       />
 
+      <BranchDataSubNav />
+
       <CraftSlidingTabs
         tabs={[
           { id: "wizard", label: "Wizard Impor" },
@@ -255,22 +260,32 @@ export function ImportWizard() {
 
       <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
-      <InventoryTabLayout
+      <StickyFormLayout
         sidebar={
           <>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
-              <StatCard
-                label="Total Job Impor"
-                value={historyItems.length}
-                subtitle="Tersimpan di audit log"
-              />
-              <StatCard
-                label="Berhasil Diimpor"
-                value={committedCount}
-                subtitle="Masuk tabel operasional"
-                tone="success"
-              />
-            </div>
+            <SurfaceCard className="space-y-4">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
+                <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+                  Ringkasan Impor Data
+                </h2>
+                <StatusBadge label={meta.label} tone="info" />
+              </div>
+
+              <dl className="space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--text-muted)]">Total Job Impor</dt>
+                  <dd className="font-mono font-bold tabular-nums text-[var(--text)]">
+                    {historyItems.length}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--text-muted)]">Berhasil Diimpor</dt>
+                  <dd className="font-mono font-bold tabular-nums text-[var(--success-fg)]">
+                    {committedCount}
+                  </dd>
+                </div>
+              </dl>
+            </SurfaceCard>
 
             <ContextualGuideBanner
               compact
@@ -347,24 +362,30 @@ export function ImportWizard() {
             ) : null}
           </div>
         ) : tab === "history" ? (
-          <ImportHistoryTab
-            items={historyItems}
-            isLoading={historyQuery.isLoading}
-            isError={historyQuery.isError}
-            errorMessage={
-              historyQuery.error instanceof Error
-                ? historyQuery.error.message
-                : "Gagal memuat riwayat impor."
-            }
-            onRetry={() => void historyQuery.refetch()}
-            onViewJob={(id) => void handleViewJob(id)}
-            onDownloadSource={(assetId) => void handleDownloadSource(assetId)}
-            onRequestDelete={setDeleteTarget}
-          />
+          <SectionCard
+            title="Riwayat Job Impor CSV"
+            subtitle="Seluruh proses validasi & commit massal tercatat pada audit log."
+            aside={<StatusBadge label={`${historyItems.length} Job`} tone="neutral" />}
+          >
+            <ImportHistoryTab
+              items={historyItems}
+              isLoading={historyQuery.isLoading}
+              isError={historyQuery.isError}
+              errorMessage={
+                historyQuery.error instanceof Error
+                  ? historyQuery.error.message
+                  : "Gagal memuat riwayat impor."
+              }
+              onRetry={() => void historyQuery.refetch()}
+              onViewJob={(id) => void handleViewJob(id)}
+              onDownloadSource={(assetId) => void handleDownloadSource(assetId)}
+              onRequestDelete={setDeleteTarget}
+            />
+          </SectionCard>
         ) : (
           <ImportExportTab auth={auth} role={activeRole} onFeedback={setFeedback} />
         )}
-      </InventoryTabLayout>
+      </StickyFormLayout>
 
       <ConfirmDialog
         open={Boolean(commitTarget)}

@@ -13,6 +13,7 @@ import {
   RotateCcw,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { SalesSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { tenantRequest } from "@/lib/api-client";
@@ -225,6 +226,8 @@ export function OrdersHub() {
           </>
         }
       />
+
+      <SalesSubNav />
 
       <OrderSummaryStrip
         orders={orders}

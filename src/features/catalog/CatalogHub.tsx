@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CraftSlidingTabs, EmptyState, SurfaceCard } from "@craftelist/ui/primitives";
+import { ProductSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
 import { TenantScopeBadge } from "@/components/TenantScopeBadge";
 import { useTenantContextStore } from "@/stores/tenant-context";
@@ -91,6 +92,7 @@ export function CatalogHub() {
         scopeBadge={<TenantScopeBadge />}
         actions={headerAction}
       />
+      <ProductSubNav />
       <CraftSlidingTabs tabs={TABS} activeId={tab} ariaLabel="Navigasi katalog" onChange={selectTab} />
       <div key={tab} className="craft-tab-panel" role="tabpanel">
         {tab === "items" ? <InventoryItemsTab auth={auth} /> : null}

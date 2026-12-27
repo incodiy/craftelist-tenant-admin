@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ActionButton, CraftSlidingTabs, EmptyState, SurfaceCard } from "@craftelist/ui/primitives";
+import { StockSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { AlertsTab } from "./AlertsTab";
@@ -133,6 +134,7 @@ export function InventoryHub() {
         subtitle="Kelola pembelian bahan aktual, hutang jatuh tempo supplier, lot FEFO, stock opname & analitik waste, transfer antar-outlet, dan peringatan persediaan."
         actions={headerAction}
       />
+      <StockSubNav />
       <CraftSlidingTabs
         tabs={TABS}
         activeId={tab}

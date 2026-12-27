@@ -16,13 +16,15 @@ import {
   Plus,
   RotateCcw,
   RowActions,
-  StatCard,
+  SectionCard,
+  StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { BranchDataSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
+import { StickyFormLayout } from "@/components/StickyFormLayout";
 import { TenantScopeBadge } from "@/components/TenantScopeBadge";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
-import { InventoryTabLayout } from "@/features/inventory/InventoryTabLayout";
 import {
   deleteMasterRecord,
   listMasterRecords,
@@ -191,6 +193,8 @@ export function MastersHub() {
         }
       />
 
+      <BranchDataSubNav />
+
       <CraftSlidingTabs
         tabs={MASTER_TAB_LIST.map((t) => ({ id: t.slug, label: t.label }))}
         activeId={tab}
@@ -199,36 +203,56 @@ export function MastersHub() {
 
       <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
-      <InventoryTabLayout
+      <StickyFormLayout
         sidebar={
           <>
-            <div className="grid grid-cols-2 gap-2.5">
-              <StatCard
-                label={`Total ${meta.label}`}
-                value={rows.length}
-                subtitle="Terdaftar aktif"
-                tone="neutral"
-                loading={listQuery.isLoading}
-              />
-              {hasActiveFlag ? (
-                <StatCard
-                  label="Status Aktif"
-                  value={activeCount}
-                  subtitle={`${rows.length - activeCount} nonaktif`}
-                  tone="success"
-                  loading={listQuery.isLoading}
-                  progress={rows.length ? (activeCount / rows.length) * 100 : 0}
-                />
-              ) : (
-                <StatCard
-                  label="Total Entitas"
-                  value={MASTER_TAB_LIST.length}
-                  subtitle="Tabel dinamis RLS"
-                  tone="info"
-                  loading={false}
-                />
-              )}
-            </div>
+            <SurfaceCard className="space-y-4">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
+                <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+                  Ringkasan {meta.label}
+                </h2>
+                <StatusBadge label={`${MASTER_TAB_LIST.length} Entitas`} tone="info" />
+              </div>
+
+              <dl className="space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--text-muted)]">Total {meta.label}</dt>
+                  <dd className="font-mono font-bold tabular-nums text-[var(--text)]">
+                    {listQuery.isLoading ? "—" : rows.length}
+                  </dd>
+                </div>
+                {hasActiveFlag ? (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-[var(--text-muted)]">Status Aktif</dt>
+                      <dd className="font-mono font-bold tabular-nums text-[var(--success-fg)]">
+                        {listQuery.isLoading ? "—" : `${activeCount} / ${rows.length}`}
+                      </dd>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-elevated)]">
+                      <div
+                        className="h-full rounded-full bg-[var(--success)] transition-all"
+                        style={{ width: `${rows.length ? Math.round((activeCount / rows.length) * 100) : 0}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[var(--text-muted)]">Cakupan Data</dt>
+                    <dd className="font-semibold text-[var(--text)]">
+                      {isOutletScopedTab ? "Per Cabang" : "Global Tenant"}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+
+              {canManage ? (
+                <ActionButton onClick={handleCreate} className="min-h-10 w-full justify-center gap-1.5">
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Tambah {meta.singular}
+                </ActionButton>
+              ) : null}
+            </SurfaceCard>
 
             <ContextualGuideBanner
               compact
@@ -244,35 +268,42 @@ export function MastersHub() {
           <ErrorState message={listQuery.error.message} onRetry={() => void listQuery.refetch()} />
         ) : null}
 
-        <div key={tab} className="craft-tab-panel">
-          <CraftTable<MasterTableRow>
-            tableId={`tenant-masters-${tab}`}
-            tier="enterprise"
-            language="id"
-            data={rows}
-            isLoading={listQuery.isLoading}
-            searchPlaceholder={`Cari ${meta.label.toLowerCase()}...`}
-            emptyMessage={`Belum ada data ${meta.label.toLowerCase()}. Klik 'Tambah ${meta.singular}' untuk menambahkan.`}
-            enableExport
-            exportFilename={`craftelist-master-${tab}`}
-            enableColumnToggle
-            onRefresh={() => void listQuery.refetch()}
-            columns={columns}
-            actions={
-              canManage
-                ? (row) => (
-                    <RowActions
-                      onEdit={() => handleEdit(row)}
-                      editLabel={`Edit ${meta.singular.toLowerCase()}`}
-                      onDelete={() => setDeleteTarget(row)}
-                      deleteLabel={`Hapus ${meta.singular.toLowerCase()}`}
-                    />
-                  )
-                : undefined
-            }
-          />
-        </div>
-      </InventoryTabLayout>
+        <SectionCard
+          title={`Daftar ${meta.label}`}
+          subtitle={meta.description}
+          aside={<StatusBadge label={`${rows.length} Baris`} tone="neutral" />}
+          className="space-y-4"
+        >
+          <div key={tab} className="craft-tab-panel">
+            <CraftTable<MasterTableRow>
+              tableId={`tenant-masters-${tab}`}
+              tier="enterprise"
+              language="id"
+              data={rows}
+              isLoading={listQuery.isLoading}
+              searchPlaceholder={`Cari ${meta.label.toLowerCase()}...`}
+              emptyMessage={`Belum ada data ${meta.label.toLowerCase()}. Klik 'Tambah ${meta.singular}' untuk menambahkan.`}
+              enableExport
+              exportFilename={`craftelist-master-${tab}`}
+              enableColumnToggle
+              onRefresh={() => void listQuery.refetch()}
+              columns={columns}
+              actions={
+                canManage
+                  ? (row) => (
+                      <RowActions
+                        onEdit={() => handleEdit(row)}
+                        editLabel={`Edit ${meta.singular.toLowerCase()}`}
+                        onDelete={() => setDeleteTarget(row)}
+                        deleteLabel={`Hapus ${meta.singular.toLowerCase()}`}
+                      />
+                    )
+                  : undefined
+              }
+            />
+          </div>
+        </SectionCard>
+      </StickyFormLayout>
 
       <MasterFormModal
         open={modalOpen}

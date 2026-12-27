@@ -4,15 +4,17 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { CraftTable } from "@craftelist/ui/table";
 import {
   ActionButton,
-  AlertTriangle,
   ContextualGuideBanner,
   CraftSelect,
   DetailDrawer,
+  FeedbackBanner,
+  SectionCard,
   ErrorState,
   RowActions,
   StatCard,
   StatusBadge,
 } from "@craftelist/ui/primitives";
+import { SalesSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
 import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
@@ -176,6 +178,8 @@ export function ShiftsConsole() {
         }
       />
 
+      <SalesSubNav />
+
       <SplitSidebarLayout
         sidebar={
           <>
@@ -212,19 +216,14 @@ export function ShiftsConsole() {
       >
 
       {loadError ? <ErrorState message={loadError} onRetry={() => void loadData()} /> : null}
-      {feedback ? (
-        <div
-          className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
-            feedback.kind === "success"
-              ? "border-[var(--success)]/40 bg-[var(--success-bg)] text-[var(--success-fg)]"
-              : "border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-          }`}
-        >
-          {feedback.kind === "error" ? <AlertTriangle className="h-4 w-4 shrink-0" /> : null}
-          {feedback.text}
-        </div>
-      ) : null}
+      <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
+      <SectionCard
+        title="Riwayat & Rekonsiliasi Shift Kasir"
+        subtitle="Pantau kas awal, kas fisik hitungan akhir, serta selisih kas per shift."
+        aside={<StatusBadge label={`${shifts.length} Shift`} tone="neutral" />}
+        className="space-y-4"
+      >
       <CraftTable<ShiftRow>
         tableId="tenant-shifts-table"
         tier="enterprise"
@@ -330,6 +329,7 @@ export function ShiftsConsole() {
           />
         )}
       />
+      </SectionCard>
       </SplitSidebarLayout>
 
       <DetailDrawer

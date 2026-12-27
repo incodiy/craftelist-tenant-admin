@@ -17,12 +17,14 @@ import {
   Power,
   RotateCcw,
   RowActions,
+  SectionCard,
   StatusBadge,
   SurfaceCard,
   type RowOverflowItem,
 } from "@craftelist/ui/primitives";
+import { BranchDataSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
-import { InventoryTabLayout } from "@/features/inventory/InventoryTabLayout";
+import { StickyFormLayout } from "@/components/StickyFormLayout";
 import { formatIndoDateShort } from "@/lib/date-utils";
 import {
   deleteOutlet,
@@ -221,9 +223,11 @@ export function OutletsManager() {
         }
       />
 
+      <BranchDataSubNav />
+
       <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
-      <InventoryTabLayout
+      <StickyFormLayout
         sidebar={
           <OutletsSidebar
             total={outlets.length}
@@ -234,6 +238,8 @@ export function OutletsManager() {
             quota={quota}
             quotaError={quotaQuery.isError ? quotaQuery.error.message : null}
             onRetryQuota={() => void quotaQuery.refetch()}
+            canManage={canManage}
+            onCreateOutlet={() => router.push("/outlets/create")}
           />
         }
       >
@@ -241,6 +247,12 @@ export function OutletsManager() {
           <ErrorState message={listQuery.error.message} onRetry={() => void listQuery.refetch()} />
         ) : null}
 
+        <SectionCard
+          title="Daftar Outlet & Cabang"
+          subtitle="Kelola lokasi fisik, titik koordinat GPS, status buka/tutup, serta kuota pre-order harian."
+          aside={<StatusBadge label={`${outlets.length} Cabang`} tone="neutral" />}
+          className="space-y-4"
+        >
         <CraftTable<OutletRow>
           tableId="tenant-outlets-table-v2"
           tier="enterprise"
@@ -397,7 +409,8 @@ export function OutletsManager() {
             );
           }}
         />
-      </InventoryTabLayout>
+        </SectionCard>
+      </StickyFormLayout>
 
       <OutletDetailDrawer
         outletId={detailId}

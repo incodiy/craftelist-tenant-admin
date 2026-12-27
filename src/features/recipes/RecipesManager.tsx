@@ -19,6 +19,7 @@ import {
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { ProductSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
 import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
 import { TenantScopeBadge } from "@/components/TenantScopeBadge";
@@ -132,6 +133,7 @@ export function RecipesManager() {
           </Link>
         }
       />
+      <ProductSubNav />
 
       <SplitSidebarLayout
         sidebar={

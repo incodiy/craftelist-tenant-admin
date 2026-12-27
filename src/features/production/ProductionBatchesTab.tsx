@@ -9,12 +9,14 @@ import {
   ConfirmDialog,
   ContextualGuideBanner,
   ErrorState,
+  FeedbackBanner,
   formatIdr,
   InfoTooltip,
   ItemThumbnail,
   MoneyText,
   Play,
   RowActions,
+  SectionCard,
   StatCard,
   StatusBadge,
   XCircle,
@@ -217,29 +219,18 @@ export function ProductionBatchesTab({ auth }: { auth: TenantAuthOptions }) {
         </>
       }
     >
-      {feedback ? (
-        <div
-          className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
-            feedback.kind === "success"
-              ? "border-[var(--success)]/35 bg-[var(--success-bg)]/60 text-[var(--success-fg)]"
-              : "border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-          }`}
-        >
-          <span>{feedback.text}</span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="text-[11px] font-semibold underline opacity-80 hover:opacity-100"
-          >
-            Tutup
-          </button>
-        </div>
-      ) : null}
+      <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
       {batchesQ.isError ? (
         <ErrorState message={batchesQ.error.message} onRetry={() => void batchesQ.refetch()} />
       ) : null}
 
+      <SectionCard
+        title="Daftar Batch Produksi Dapur"
+        subtitle="Kelola status batch terjadwal, pemotongan FEFO, serta pencatatan hasil & waste produksi."
+        aside={<StatusBadge label={`${allBatches.length} Batch`} tone="neutral" />}
+        className="space-y-4"
+      >
       <CraftTable<BatchRow>
         tableId="tenant-production-batches"
         tier="enterprise"
@@ -403,6 +394,7 @@ export function ProductionBatchesTab({ auth }: { auth: TenantAuthOptions }) {
           );
         }}
       />
+      </SectionCard>
 
       <ProductionBatchDetailDrawer
         auth={auth}

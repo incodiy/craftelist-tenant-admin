@@ -16,6 +16,7 @@ import {
   StatCard,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { SalesSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
 import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
@@ -142,6 +143,8 @@ export function PoQuotasManager() {
           ) : null
         }
       />
+
+      <SalesSubNav />
 
       <SplitSidebarLayout
         sidebar={

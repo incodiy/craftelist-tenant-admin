@@ -8,9 +8,11 @@ import {
   ConfirmDialog,
   ContextualGuideBanner,
   ErrorState,
+  FeedbackBanner,
   ItemThumbnail,
   MoneyText,
   RowActions,
+  SectionCard,
   StatCard,
   StatusBadge,
   type StatusTone,
@@ -68,7 +70,7 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
     <SplitSidebarLayout
       sidebar={
         <>
-          <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-1">
+          <div className="grid grid-cols-2 gap-2.5">
             <StatCard
               label="Total Item"
               value={items.length}
@@ -116,20 +118,16 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
       }
     >
 
-      {feedback ? (
-        <div
-          className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
-            feedback.kind === "error"
-              ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/60 text-[var(--danger-fg)]"
-              : "border-[var(--success)]/40 bg-[var(--success-bg)]/60 text-[var(--success-fg)]"
-          }`}
-        >
-          {feedback.text}
-        </div>
-      ) : null}
+      <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
       {itemsQuery.isError ? <ErrorState message={itemsQuery.error.message} onRetry={() => void itemsQuery.refetch()} /> : null}
 
+      <SectionCard
+        title="Daftar Bahan, Kemasan & Item Persediaan"
+        subtitle="Kelola SKU, jenis item, grup substitusi, dan biaya acuan HPP."
+        aside={<StatusBadge label={`${items.length} Item`} tone="neutral" />}
+        className="space-y-4"
+      >
       <CraftTable<ItemRow>
         tableId="tenant-inventory-items"
         tier="enterprise"
@@ -198,6 +196,7 @@ export function InventoryItemsTab({ auth }: { auth: TenantAuthOptions }) {
           />
         )}
       />
+      </SectionCard>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

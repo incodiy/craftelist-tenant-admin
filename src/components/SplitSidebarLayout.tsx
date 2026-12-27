@@ -82,16 +82,16 @@ export function SplitSidebarLayout({
 
   return (
     <GuideAutoCollapseContext.Provider value={canExpandGuide}>
-      <div className="grid gap-5 xl:grid-cols-[304px_minmax(0,1fr)]">
-        <aside
-          ref={sidebarRef}
-          className="space-y-3 xl:sticky xl:top-[76px] xl:max-h-[calc(100vh-96px)] xl:self-start xl:overflow-y-auto xl:pr-1"
-        >
-          {sidebar}
-        </aside>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section ref={contentRef} className="min-w-0 space-y-4">
           {children}
         </section>
+        <aside
+          ref={sidebarRef}
+          className="space-y-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-96px)] lg:self-start lg:overflow-y-auto lg:pl-1"
+        >
+          {sidebar}
+        </aside>
       </div>
     </GuideAutoCollapseContext.Provider>
   );

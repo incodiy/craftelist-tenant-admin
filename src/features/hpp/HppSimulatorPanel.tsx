@@ -24,6 +24,7 @@ import {
   simulateRecipeHpp,
   type HppSimulatePayload,
 } from "@/lib/f3-api";
+import { ProductSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
 import { TenantScopeBadge } from "@/components/TenantScopeBadge";
 import { useTenantContextStore } from "@/stores/tenant-context";
@@ -205,6 +206,7 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
             </>
           }
         />
+        <ProductSubNav />
 
         <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
           <SurfaceCard className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">

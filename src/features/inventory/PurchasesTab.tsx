@@ -11,6 +11,7 @@ import {
   ItemThumbnail,
   MoneyText,
   RowActions,
+  SectionCard,
   StatCard,
   StatusBadge,
   type StatusTone,
@@ -137,6 +138,13 @@ export function PurchasesTab({
         <ErrorState message={posQuery.error.message} onRetry={() => void posQuery.refetch()} />
       ) : null}
 
+      <SectionCard
+        title="Daftar Pembelian Bahan (PO)"
+        subtitle="Pantau nota pembelian aktual, status lunas/tempo, serta akses cepat ke lot FEFO."
+        aside={<StatusBadge label={`${purchases.length} Nota`} tone="neutral" />}
+        className="space-y-4"
+      >
+      <div className="overflow-x-auto">
       <CraftTable<PurchaseRow>
         tableId="tenant-purchases-table"
         tier="enterprise"
@@ -299,6 +307,8 @@ export function PurchasesTab({
           />
         )}
       />
+      </div>
+      </SectionCard>
 
       <PurchaseDetailDrawer
         auth={auth}

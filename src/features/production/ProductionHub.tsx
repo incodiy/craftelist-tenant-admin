@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ActionButton, CraftSlidingTabs, EmptyState, SurfaceCard } from "@craftelist/ui/primitives";
+import { StockSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { ProductionBatchesTab } from "./ProductionBatchesTab";
@@ -95,6 +96,8 @@ export function ProductionHub() {
           </>
         }
       />
+
+      <StockSubNav />
 
       <UpcomingPoScheduleStrip auth={auth} />
 
