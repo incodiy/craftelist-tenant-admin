@@ -277,6 +277,93 @@ export interface paths {
         patch: operations["adminOverrideTenantSubscription"];
         trace?: never;
     };
+    "/tenant/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve effective feature module entitlements for active tenant (ADR-022) */
+        get: operations["getTenantEntitlements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/feature-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List global configurable feature modules catalog (SUPERADMIN) */
+        get: operations["listFeatureModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/plans/{plan_id}/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get plan entitlement matrix (SUPERADMIN) */
+        get: operations["getPlanEntitlements"];
+        /** Upsert plan entitlement matrix and bump Redis plan_ver (SUPERADMIN) */
+        put: operations["updatePlanEntitlements"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/tenants/{tenant_id}/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get tenant resolved entitlements and dependency flags (SUPERADMIN) */
+        get: operations["getTenantEntitlementsAdmin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/tenants/{tenant_id}/entitlements/{module_code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or update per-tenant module entitlement override (SUPERADMIN) */
+        put: operations["upsertTenantEntitlementOverride"];
+        post?: never;
+        /** Remove per-tenant entitlement override and revert to plan default (SUPERADMIN) */
+        delete: operations["deleteTenantEntitlementOverride"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/subscription": {
         parameters: {
             query?: never;
@@ -1053,7 +1140,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Toggle status metode Transfer Manual pada tabel payment_methods */
+        /** Toggle status metode Transfer Manual & QRIS Statis pada tabel payment_methods */
         patch: operations["toggleManualTransferMethods"];
         trace?: never;
     };
@@ -6055,6 +6142,102 @@ export interface components {
             message: string;
             data: components["schemas"]["OrderNotificationResultDto"];
         };
+        /** @enum {string} */
+        ModuleTier: "OFF" | "LITE" | "FULL";
+        FeatureModuleDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            description: string;
+            allowed_tiers: components["schemas"]["ModuleTier"][];
+            is_active: boolean;
+            sort_order: number;
+        };
+        PlanEntitlementDto: {
+            module_code: string;
+            module_name: string;
+            description: string;
+            allowed_tiers: components["schemas"]["ModuleTier"][];
+            tier: components["schemas"]["ModuleTier"];
+            config_json: {
+                [key: string]: unknown;
+            };
+        };
+        UpsertPlanEntitlementItem: {
+            module_code: string;
+            tier: components["schemas"]["ModuleTier"];
+            config_json?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        UpdatePlanEntitlementsRequest: {
+            items: components["schemas"]["UpsertPlanEntitlementItem"][];
+        };
+        ResolvedTenantEntitlementDto: {
+            module_code: string;
+            module_name: string;
+            description: string;
+            allowed_tiers: components["schemas"]["ModuleTier"][];
+            plan_tier: components["schemas"]["ModuleTier"];
+            active_tier: components["schemas"]["ModuleTier"];
+            archived_tiers: ("LITE" | "FULL")[];
+            config: {
+                [key: string]: unknown;
+            };
+            override_active: boolean;
+            override_reason?: string | null;
+            /** Format: date-time */
+            override_expires_at?: string | null;
+        };
+        TenantDependencyFlagsDto: {
+            /** Format: int64 */
+            active_tempo_po_count: number;
+            has_supplier_payment_history: boolean;
+        };
+        TenantEntitlementsOverviewDto: {
+            /** Format: uuid */
+            tenant_id: string;
+            /** Format: uuid */
+            plan_id: string;
+            plan_code: string;
+            plan_name: string;
+            entitlements: components["schemas"]["ResolvedTenantEntitlementDto"][];
+            dependency_flags: components["schemas"]["TenantDependencyFlagsDto"];
+        };
+        UpsertTenantOverrideRequest: {
+            tier: components["schemas"]["ModuleTier"];
+            config_json?: {
+                [key: string]: unknown;
+            } | null;
+            reason: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+        };
+        FeatureModuleListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["FeatureModuleDto"][];
+        };
+        PlanEntitlementListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PlanEntitlementDto"][];
+        };
+        ResolvedTenantEntitlementListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ResolvedTenantEntitlementDto"][];
+        };
+        TenantEntitlementsOverviewEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["TenantEntitlementsOverviewDto"];
+        };
     };
     responses: {
         /** @description Sesi aktif */
@@ -6506,6 +6689,175 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantSubscriptionEnvelope"];
+                };
+            };
+        };
+    };
+    getTenantEntitlements: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Tenant-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resolved tenant entitlements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedTenantEntitlementListEnvelope"];
+                };
+            };
+        };
+    };
+    listFeatureModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feature modules catalog */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureModuleListEnvelope"];
+                };
+            };
+        };
+    };
+    getPlanEntitlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Plan entitlement matrix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanEntitlementListEnvelope"];
+                };
+            };
+        };
+    };
+    updatePlanEntitlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlanEntitlementsRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated plan entitlement matrix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanEntitlementListEnvelope"];
+                };
+            };
+        };
+    };
+    getTenantEntitlementsAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: components["parameters"]["TenantIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tenant entitlements overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantEntitlementsOverviewEnvelope"];
+                };
+            };
+        };
+    };
+    upsertTenantEntitlementOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: components["parameters"]["TenantIdPath"];
+                module_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertTenantOverrideRequest"];
+            };
+        };
+        responses: {
+            /** @description Override applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantEntitlementsOverviewEnvelope"];
+                };
+            };
+            /** @description Dependency guard blocked disabling finance while TEMPO POs exist */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteTenantEntitlementOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: components["parameters"]["TenantIdPath"];
+                module_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Override removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantEntitlementsOverviewEnvelope"];
                 };
             };
         };
