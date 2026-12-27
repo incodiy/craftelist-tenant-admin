@@ -44,11 +44,13 @@ export function FinancePageShell({
   title,
   subtitle,
   requiredTier = "LITE",
+  action,
   children,
 }: {
   title: string;
   subtitle: string;
   requiredTier?: "LITE" | "FULL";
+  action?: ReactNode;
   children: ReactNode;
 }) {
   const { getModule, isLoading, isArchivedReadOnly, hasTier } = useEntitlements();
@@ -64,6 +66,7 @@ export function FinancePageShell({
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">{title}</h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">{subtitle}</p>
         </div>
+        {action ? <div className="shrink-0">{action}</div> : null}
       </div>
 
       <ModuleSubNav items={FINANCE_TABS} ariaLabel="Navigasi Keuangan" />

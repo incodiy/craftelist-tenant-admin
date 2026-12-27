@@ -209,6 +209,99 @@ export const payReceivable = (auth: TenantAuthOptions, id: string, amount: strin
 export const listGatewaySettlements = (auth: TenantAuthOptions) =>
   tenantRequest<GatewaySettlementDto[]>("/finance/reconciliation/settlements", { method: "GET" }, auth);
 
+export interface AccountLedgerLineDto {
+  line_id: string;
+  journal_entry_id: string;
+  entry_no: string;
+  entry_date: string;
+  entry_source: string;
+  status: string;
+  description: string;
+  debit: string;
+  credit: string;
+  memo: string | null;
+}
+
+export interface GatewaySettlementItemDto {
+  id: string;
+  order_payment_id: string | null;
+  item_kind: string;
+  gross_amount: string;
+  fee_amount: string;
+  ppn_fee_amount: string;
+  memo: string | null;
+}
+
+export interface GatewaySettlementDetailDto {
+  id: string;
+  provider: string;
+  payout_date: string;
+  bank_reference: string;
+  gross_amount: string;
+  total_mdr_fee: string;
+  total_ppn_fee: string;
+  variance_amount: string;
+  net_received: string;
+  journal_entry_id: string | null;
+  created_at: string;
+  items: GatewaySettlementItemDto[];
+}
+
+export const createCoaAccount = (
+  auth: TenantAuthOptions,
+  body: { code: string; name: string; account_type: string; parent_id?: string | null; normal_balance: string },
+) => tenantRequest<ChartOfAccountDto>("/finance/gl/coa", { method: "POST", body: JSON.stringify(body) }, auth);
+
+export const updateCoaAccount = (
+  auth: TenantAuthOptions,
+  id: string,
+  body: { name?: string; parent_id?: string | null; clear_parent?: boolean; is_active?: boolean },
+) => tenantRequest<null>(`/finance/gl/coa/${id}`, { method: "PATCH", body: JSON.stringify(body) }, auth);
+
+export const getAccountLedger = (auth: TenantAuthOptions, accountId: string, page = 1, perPage = 20) =>
+  tenantRequest<AccountLedgerLineDto[]>(
+    `/finance/gl/accounts/${accountId}/ledger?page=${page}&per_page=${perPage}`,
+    { method: "GET" },
+    auth,
+  );
+
+export const upsertMappingRule = (
+  auth: TenantAuthOptions,
+  body: { event_type: string; outlet_id?: string | null; debit_account_id: string; credit_account_id: string },
+) => tenantRequest<null>("/finance/gl/mappings", { method: "POST", body: JSON.stringify(body) }, auth);
+
+export const createRecurringExpense = (
+  auth: TenantAuthOptions,
+  body: { outlet_id?: string | null; expense_category_id: string; name: string; amount: string; cadence: string; next_run_date: string },
+) => tenantRequest<{ id: string }>("/finance/gl/recurring-expenses", { method: "POST", body: JSON.stringify(body) }, auth);
+
+export const updateRecurringExpense = (
+  auth: TenantAuthOptions,
+  id: string,
+  body: {
+    outlet_id?: string | null;
+    clear_outlet?: boolean;
+    expense_category_id?: string;
+    name?: string;
+    amount?: string;
+    cadence?: string;
+    next_run_date?: string;
+    is_active?: boolean;
+  },
+) => tenantRequest<null>(`/finance/gl/recurring-expenses/${id}`, { method: "PATCH", body: JSON.stringify(body) }, auth);
+
+export const deleteRecurringExpense = (auth: TenantAuthOptions, id: string) =>
+  tenantRequest<null>(`/finance/gl/recurring-expenses/${id}`, { method: "DELETE" }, auth);
+
+export const updateReceivable = (
+  auth: TenantAuthOptions,
+  id: string,
+  body: { due_date?: string; notes?: string; clear_notes?: boolean },
+) => tenantRequest<null>(`/finance/gl/receivables/${id}`, { method: "PATCH", body: JSON.stringify(body) }, auth);
+
+export const getGatewaySettlementDetail = (auth: TenantAuthOptions, id: string) =>
+  tenantRequest<GatewaySettlementDetailDto>(`/finance/reconciliation/settlements/${id}`, { method: "GET" }, auth);
+
 export const createGatewaySettlement = (auth: TenantAuthOptions, body: Record<string, unknown>) =>
   tenantRequest<{ id: string }>(
     "/finance/reconciliation/settlements",

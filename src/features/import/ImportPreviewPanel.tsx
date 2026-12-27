@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import {
   ActionButton,
   AlertTriangle,
   CheckCircle2,
+  DetailDrawer,
+  DetailKeyValueGrid,
   Download,
+  RowActions,
   StatusBadge,
 } from "@craftelist/ui/primitives";
 import type { ImportJobDto } from "@/lib/imports-api";
@@ -36,6 +39,9 @@ export function ImportPreviewPanel({
   onReset,
 }: ImportPreviewPanelProps) {
   const meta = getImportTypeMeta(job.import_type);
+  const [viewRow, setViewRow] = useState<PreviewRow | null>(null);
+  const allHeaders = job.report.headers ?? [];
+  const hasOverflowColumns = allHeaders.length > 7;
   const rows: PreviewRow[] = useMemo(
     () =>
       (job.report.preview_rows ?? []).map((r, idx) => ({
@@ -152,9 +158,45 @@ export function ImportPreviewPanel({
             columns={columns}
             searchPlaceholder="Cari isi baris pratinjau..."
             emptyMessage="Tidak ada baris valid untuk ditampilkan."
+            enableAuditDrawer={false}
+            actions={
+              hasOverflowColumns
+                ? (row) => (
+                    <RowActions
+                      onView={() => setViewRow(row)}
+                      viewLabel={`Lihat semua ${allHeaders.length} kolom`}
+                    />
+                  )
+                : undefined
+            }
           />
+          {hasOverflowColumns ? (
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Tabel menampilkan 7 dari {allHeaders.length} kolom CSV. Klik ikon mata pada baris untuk melihat seluruh kolom.
+            </p>
+          ) : null}
         </div>
       ) : null}
+
+      <DetailDrawer
+        open={Boolean(viewRow)}
+        onClose={() => setViewRow(null)}
+        variant="modal"
+        maxWidthClass="max-w-2xl"
+        title={viewRow ? `Rincian Baris Pratinjau (${viewRow.id})` : "Rincian Baris"}
+        subtitle={`Menampilkan seluruh ${allHeaders.length} kolom CSV sebelum commit.`}
+        footer={<ActionButton variant="secondary" onClick={() => setViewRow(null)}>Tutup</ActionButton>}
+      >
+        {viewRow ? (
+          <DetailKeyValueGrid
+            items={allHeaders.map((h) => ({
+              label: h.replace(/_/g, " ").toUpperCase(),
+              value: viewRow[h] == null || String(viewRow[h]) === "" ? null : String(viewRow[h]),
+              mono: true,
+            }))}
+          />
+        ) : null}
+      </DetailDrawer>
 
       {job.status === "PREVIEW_READY" ? (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)]/70 pt-3">

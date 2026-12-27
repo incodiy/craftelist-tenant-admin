@@ -7,11 +7,13 @@ import {
   CraftDateInput,
   EmptyState,
   ErrorState,
+  RowActions,
   SkeletonBlock,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { ReportsPageShell } from "./ReportsSubNav";
+import { HrReportDetailDrawer } from "./ReportDetailDrawers";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { fetchHrReport, type HrReportRowDto } from "@/lib/reports-hub-api";
@@ -31,6 +33,7 @@ export function HrReportHub() {
   const init = useMemo(() => defaultMonthRange(), []);
   const [dateFrom, setDateFrom] = useState(init.dateFrom);
   const [dateTo, setDateTo] = useState(init.dateTo);
+  const [viewRow, setViewRow] = useState<HrReportRowDto | null>(null);
 
   const q = useQuery({
     queryKey: ["report-hr", activeTenantId, activeOutletId, dateFrom, dateTo],
@@ -113,10 +116,15 @@ export function HrReportHub() {
                   columns={columns}
                   searchPlaceholder="Cari kode atau nama karyawan..."
                   emptyMessage="Belum ada karyawan."
+                  enableAuditDrawer={false}
+                  actions={(row) => (
+                    <RowActions onView={() => setViewRow(row)} viewLabel={`Detail ${row.full_name}`} />
+                  )}
                   onRefresh={() => void q.refetch()}
                 />
               )}
             </SurfaceCard>
+            <HrReportDetailDrawer row={viewRow} onClose={() => setViewRow(null)} />
           </>
         ) : null}
       </div>

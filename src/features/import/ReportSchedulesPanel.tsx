@@ -1,12 +1,15 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import {
   ActionButton,
   ConfirmDialog,
-  CraftSelect,
+  DetailDrawer,
+  DetailKeyValueGrid,
   ErrorState,
   RowActions,
   SkeletonBlock,
@@ -14,14 +17,12 @@ import {
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import type { TenantAuthOptions } from "@/lib/api-client";
-import type { ReportExportType } from "@/lib/exports-api";
 import {
-  createReportSchedule,
   deleteReportSchedule,
   listReportSchedules,
   type ReportScheduleDto,
 } from "@/lib/reports-hub-api";
-import { availableReportTypesForRole, labelReportType } from "./exports-config";
+import { labelReportType } from "./exports-config";
 
 type ScheduleRow = ReportScheduleDto & Record<string, unknown>;
 
@@ -34,33 +35,16 @@ export function ReportSchedulesPanel({
   role: string | null;
   onFeedback: (fb: { kind: "success" | "error"; text: string }) => void;
 }) {
+  void role;
+  const router = useRouter();
   const qc = useQueryClient();
-  const reportOpts = useMemo(() => availableReportTypesForRole(role, true), [role]);
-  const [reportType, setReportType] = useState(reportOpts[0]?.value ?? "SALES_SUMMARY");
-  const [exportFormat, setExportFormat] = useState("CSV");
-  const [cadence, setCadence] = useState("WEEKLY");
-  const [channel, setChannel] = useState("EMAIL");
-  const [target, setTarget] = useState("");
+  const [detailTarget, setDetailTarget] = useState<ReportScheduleDto | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ReportScheduleDto | null>(null);
 
   const q = useQuery({
     queryKey: ["report-schedules", auth.tenantId],
     queryFn: () => listReportSchedules(auth),
     enabled: Boolean(auth.token && auth.tenantId),
-  });
-
-  const createMut = useMutation({
-    mutationFn: () =>
-      createReportSchedule(
-        { report_type: reportType, export_format: exportFormat, cadence, channel, recipient_target: target.trim() },
-        auth,
-      ),
-    onSuccess: () => {
-      setTarget("");
-      void qc.invalidateQueries({ queryKey: ["report-schedules", auth.tenantId] });
-      onFeedback({ kind: "success", text: "Jadwal laporan tautan aman berhasil ditambahkan." });
-    },
-    onError: (err) => onFeedback({ kind: "error", text: err instanceof Error ? err.message : "Gagal membuat jadwal." }),
   });
 
   const delMut = useMutation({
@@ -84,15 +68,7 @@ export function ReportSchedulesPanel({
       { key: "cadence", label_id: "Frekuensi", label_en: "Cadence", sortable: true },
       { key: "channel", label_id: "Kanal", label_en: "Channel", sortable: true },
       { key: "recipient_target", label_id: "Tujuan", label_en: "Recipient", sortable: false, render: (v: unknown) => <span className="font-mono text-xs">{String(v ?? "")}</span> },
-      {
-        key: "id",
-        label_id: "Aksi",
-        label_en: "Actions",
-        sortable: false,
-        render: (_v: unknown, r: ScheduleRow) => (
-          <RowActions onDelete={() => setDeleteTarget(r)} deleteLabel="Hapus jadwal laporan" />
-        ),
-      },
+      { key: "is_active", label_id: "Status", label_en: "Status", sortable: true, render: (v: unknown) => <StatusBadge label={v ? "Aktif" : "Dijeda"} tone={v ? "success" : "warning"} dot /> },
     ],
     [],
   );
@@ -106,37 +82,12 @@ export function ReportSchedulesPanel({
             Worker hanya mengirim tautan terautentikasi berbatas waktu — nol lampiran PDF/XLSX sensitif di email atau WhatsApp.
           </p>
         </div>
-        <StatusBadge label="Reporting FULL" tone="info" dot />
-      </div>
-
-      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
-        <CraftSelect
-          id="sched-report"
-          label="Jenis Laporan"
-          value={reportType}
-          onChange={(v) => setReportType(v as ReportExportType)}
-          options={reportOpts.map((o) => ({ value: o.value, label: o.label }))}
-        />
-        <CraftSelect id="sched-format" label="Format" value={exportFormat} onChange={setExportFormat} options={[{ value: "CSV", label: "CSV" }, { value: "XLSX", label: "XLSX" }, { value: "PDF", label: "PDF Async" }]} />
-        <CraftSelect id="sched-cadence" label="Frekuensi" value={cadence} onChange={setCadence} options={[{ value: "DAILY", label: "Harian" }, { value: "WEEKLY", label: "Mingguan" }, { value: "MONTHLY", label: "Bulanan" }]} />
-        <CraftSelect id="sched-channel" label="Kanal" value={channel} onChange={setChannel} options={[{ value: "EMAIL", label: "Email" }, { value: "WHATSAPP", label: "WhatsApp" }]} />
-        <div className="space-y-1.5">
-          <label htmlFor="sched-target" className="block text-xs font-semibold text-[var(--text)]">Tujuan Penerima</label>
-          <input
-            id="sched-target"
-            type="text"
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            placeholder="owner@domain.id / 628..."
-            className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-sm text-[var(--text)] outline-none focus:border-[var(--primary)]"
-          />
-        </div>
-      </div>
-
-      <div className="flex justify-end">
-        <ActionButton type="button" disabled={createMut.isPending || target.trim().length < 4} onClick={() => createMut.mutate()}>
-          {createMut.isPending ? "Menyimpan..." : "Tambah Jadwal Aman"}
-        </ActionButton>
+        <Link
+          href="/reports/schedules/create"
+          className="inline-flex min-h-9 items-center rounded-xl bg-[var(--primary)] px-3.5 text-xs font-semibold text-[var(--primary-fg)] hover:opacity-90"
+        >
+          + Tambah Jadwal Aman
+        </Link>
       </div>
 
       {q.isLoading ? (
@@ -152,9 +103,65 @@ export function ReportSchedulesPanel({
           columns={columns}
           searchPlaceholder="Cari jadwal laporan..."
           emptyMessage="Belum ada jadwal laporan otomatis."
+          enableColumnToggle
+          enableRowDuplicate={false}
+          enableAuditDrawer={false}
+          onRowClick={(r) => setDetailTarget(r)}
           onRefresh={() => void q.refetch()}
+          actions={(r) => (
+            <RowActions
+              onView={() => setDetailTarget(r)}
+              viewLabel="Lihat detail jadwal"
+              onEdit={() => router.push(`/reports/schedules/${r.id}/edit`)}
+              editLabel="Edit jadwal laporan"
+              onDelete={() => setDeleteTarget(r)}
+              deleteLabel="Hapus jadwal laporan"
+            />
+          )}
         />
       )}
+
+      <DetailDrawer
+        open={Boolean(detailTarget)}
+        onClose={() => setDetailTarget(null)}
+        maxWidthClass="max-w-md"
+        title={detailTarget ? `Jadwal: ${labelReportType(detailTarget.report_type)}` : "Detail Jadwal"}
+        badge={
+          detailTarget ? (
+            <StatusBadge
+              label={detailTarget.is_active ? "Aktif" : "Dijeda"}
+              tone={detailTarget.is_active ? "success" : "warning"}
+              dot
+            />
+          ) : null
+        }
+        footer={
+          <>
+            {detailTarget ? (
+              <Link
+                href={`/reports/schedules/${detailTarget.id}/edit`}
+                className="inline-flex min-h-9 items-center rounded-xl bg-[var(--primary)] px-3.5 text-xs font-semibold text-[var(--primary-fg)]"
+              >
+                Edit Jadwal
+              </Link>
+            ) : null}
+            <ActionButton variant="secondary" onClick={() => setDetailTarget(null)}>Tutup</ActionButton>
+          </>
+        }
+      >
+        {detailTarget ? (
+          <DetailKeyValueGrid
+            items={[
+              { label: "Format", value: detailTarget.export_format, mono: true },
+              { label: "Frekuensi", value: detailTarget.cadence, mono: true },
+              { label: "Kanal", value: detailTarget.channel },
+              { label: "Tujuan", value: detailTarget.recipient_target, mono: true },
+              { label: "Terakhir Jalan", value: detailTarget.last_run_at ? new Date(detailTarget.last_run_at).toLocaleString("id-ID") : null, mono: true },
+              { label: "Jadwal Berikutnya", value: detailTarget.next_run_at ? new Date(detailTarget.next_run_at).toLocaleString("id-ID") : null, mono: true },
+            ]}
+          />
+        ) : null}
+      </DetailDrawer>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

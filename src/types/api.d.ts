@@ -243,6 +243,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Memperbarui paket langganan SaaS (anti-silent-reset) */
+        patch: operations["adminUpdatePlan"];
+        trace?: never;
+    };
     "/admin/tenants": {
         parameters: {
             query?: never;
@@ -326,7 +343,8 @@ export interface paths {
         delete: operations["deleteHrDepartment"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update department */
+        patch: operations["updateHrDepartment"];
         trace?: never;
     };
     "/hr/positions": {
@@ -347,6 +365,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hr/positions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-delete job position (409 if used by active employee) */
+        delete: operations["deleteHrPosition"];
+        options?: never;
+        head?: never;
+        /** Update job position */
+        patch: operations["updateHrPosition"];
+        trace?: never;
+    };
     "/hr/shifts": {
         parameters: {
             query?: never;
@@ -365,6 +401,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hr/shifts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-delete work shift template (409 if used in future schedule) */
+        delete: operations["deleteHrShift"];
+        options?: never;
+        head?: never;
+        /** Update work shift template */
+        patch: operations["updateHrShift"];
+        trace?: never;
+    };
     "/hr/holidays": {
         parameters: {
             query?: never;
@@ -381,6 +435,24 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/hr/holidays/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete tenant custom holiday (403 for national holiday) */
+        delete: operations["deleteHrHoliday"];
+        options?: never;
+        head?: never;
+        /** Update tenant custom holiday (403 for national holiday) */
+        patch: operations["updateHrHoliday"];
         trace?: never;
     };
     "/hr/employees": {
@@ -489,6 +561,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hr/schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete schedule entry (409 if attendance log exists) */
+        delete: operations["deleteHrSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hr/attendance": {
         parameters: {
             query?: never;
@@ -501,6 +590,23 @@ export interface paths {
         put?: never;
         /** Record supervisor manual attendance adjustment */
         post: operations["recordHrManualAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/attendance/{id}/selfie-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get signed private URL (<= 5 min) for attendance selfie */
+        get: operations["getHrAttendanceSelfieUrl"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -574,6 +680,24 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/hr/leave-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-delete leave type (409 if used) */
+        delete: operations["deleteHrLeaveType"];
+        options?: never;
+        head?: never;
+        /** Update leave type */
+        patch: operations["updateHrLeaveType"];
         trace?: never;
     };
     "/hr/leave-requests": {
@@ -734,6 +858,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hr/tax-ter-brackets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Close effective_to on tenant custom TER bracket (403 on national rows) */
+        patch: operations["updateHrTaxTerBracket"];
+        trace?: never;
+    };
     "/hr/payroll-runs": {
         parameters: {
             query?: never;
@@ -866,6 +1007,40 @@ export interface paths {
         put?: never;
         /** Create account */
         post: operations["createFinanceGlAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/coa/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update CoA account name, parent, or active flag */
+        patch: operations["updateFinanceGlAccount"];
+        trace?: never;
+    };
+    "/finance/gl/accounts/{id}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Drill-down posted journal lines for a single CoA account */
+        get: operations["getFinanceGlAccountLedger"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1047,6 +1222,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance/gl/recurring-expenses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-delete recurring expense */
+        delete: operations["deleteFinanceGlRecurringExpense"];
+        options?: never;
+        head?: never;
+        /** Update recurring expense */
+        patch: operations["updateFinanceGlRecurringExpense"];
+        trace?: never;
+    };
     "/finance/gl/receivables": {
         parameters: {
             query?: never;
@@ -1063,6 +1256,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/receivables/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update receivable due date or notes (409 when PAID/WRITTEN_OFF) */
+        patch: operations["updateFinanceGlReceivable"];
         trace?: never;
     };
     "/finance/gl/receivables/{id}/pay": {
@@ -1094,6 +1304,23 @@ export interface paths {
         put?: never;
         /** Record gateway settlement with payments, refunds, fees, and variance */
         post: operations["createFinanceGatewaySettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/reconciliation/settlements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get gateway settlement detail with clearing line items */
+        get: operations["getFinanceGatewaySettlementDetail"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3768,7 +3995,8 @@ export interface paths {
         delete: operations["deleteReportSchedule"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Perbarui jadwal laporan aman (termasuk pause/resume is_active) */
+        patch: operations["updateReportSchedule"];
         trace?: never;
     };
     "/exports/{job_id}/signed-url": {
@@ -3960,7 +4188,17 @@ export interface components {
         SubscriptionPlanDto: components["schemas"]["CreateSubscriptionPlanRequest"] & {
             /** Format: uuid */
             id: string;
+            max_monthly_transactions: number;
             is_active: boolean;
+        };
+        UpdateSubscriptionPlanRequest: {
+            name?: string;
+            max_outlets?: number;
+            max_users?: number;
+            max_monthly_transactions?: number;
+            monthly_price?: components["schemas"]["DecimalString"];
+            annual_price?: components["schemas"]["DecimalString"];
+            is_active?: boolean;
         };
         SubscriptionPlanEnvelope: {
             /** @constant */
@@ -8231,6 +8469,8 @@ export interface components {
             daily_rollups: components["schemas"]["SalesReportPointDto"][];
         };
         InventoryExpiringLotDto: {
+            /** Format: uuid */
+            lot_id: string;
             lot_code: string;
             item_name: string;
             outlet_code: string;
@@ -8249,6 +8489,8 @@ export interface components {
             lots_attention: components["schemas"]["InventoryExpiringLotDto"][];
         };
         HrReportRowDto: {
+            /** Format: uuid */
+            employee_id: string;
             employee_code: string;
             full_name: string;
             outlet_label: string;
@@ -8294,6 +8536,133 @@ export interface components {
             channel: string;
             recipient_target: string;
             filter_params?: Record<string, never>;
+        };
+        UpdateReportScheduleRequest: {
+            report_type?: string;
+            export_format?: string;
+            cadence?: string;
+            channel?: string;
+            recipient_target?: string;
+            is_active?: boolean;
+        };
+        UpdateAccountRequest: {
+            name?: string;
+            /** Format: uuid */
+            parent_id?: string | null;
+            clear_parent?: boolean;
+            is_active?: boolean;
+        };
+        UpdateRecurringExpenseRequest: {
+            /** Format: uuid */
+            outlet_id?: string | null;
+            clear_outlet?: boolean;
+            /** Format: uuid */
+            expense_category_id?: string;
+            name?: string;
+            amount?: components["schemas"]["DecimalString"];
+            /** @enum {string} */
+            cadence?: "MONTHLY" | "QUARTERLY" | "YEARLY";
+            /** Format: date */
+            next_run_date?: string;
+            is_active?: boolean;
+        };
+        UpdateReceivableRequest: {
+            /** Format: date */
+            due_date?: string;
+            notes?: string | null;
+            clear_notes?: boolean;
+        };
+        AccountLedgerLineDto: {
+            /** Format: uuid */
+            line_id: string;
+            /** Format: uuid */
+            journal_entry_id: string;
+            entry_no: string;
+            /** Format: date */
+            entry_date: string;
+            entry_source: string;
+            status: string;
+            description: string;
+            debit: components["schemas"]["DecimalString"];
+            credit: components["schemas"]["DecimalString"];
+            memo?: string | null;
+        };
+        AccountLedgerListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["AccountLedgerLineDto"][];
+            meta: components["schemas"]["PaginatedMeta"];
+        };
+        GatewaySettlementItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            order_payment_id?: string | null;
+            item_kind: string;
+            gross_amount: components["schemas"]["DecimalString"];
+            fee_amount: components["schemas"]["DecimalString"];
+            ppn_fee_amount: components["schemas"]["DecimalString"];
+            memo?: string | null;
+        };
+        GatewaySettlementDetailDto: {
+            /** Format: uuid */
+            id: string;
+            provider: string;
+            /** Format: date */
+            payout_date: string;
+            bank_reference: string;
+            gross_amount: components["schemas"]["DecimalString"];
+            total_mdr_fee: components["schemas"]["DecimalString"];
+            total_ppn_fee: components["schemas"]["DecimalString"];
+            variance_amount: components["schemas"]["DecimalString"];
+            net_received: components["schemas"]["DecimalString"];
+            /** Format: uuid */
+            journal_entry_id?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            items: components["schemas"]["GatewaySettlementItemDto"][];
+        };
+        GatewaySettlementDetailEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["GatewaySettlementDetailDto"];
+        };
+        UpdateDepartmentRequest: {
+            name?: string;
+            is_active?: boolean;
+        };
+        UpdateJobPositionRequest: {
+            /** Format: uuid */
+            department_id?: string;
+            name?: string;
+            is_active?: boolean;
+        };
+        UpdateWorkShiftTemplateRequest: {
+            name?: string;
+            start_time?: string;
+            end_time?: string;
+            crosses_midnight?: boolean;
+            grace_minutes_late?: number;
+            break_minutes?: number;
+            is_active?: boolean;
+        };
+        UpdatePublicHolidayRequest: {
+            /** Format: date */
+            holiday_date?: string;
+            name?: string;
+        };
+        UpdateLeaveTypeRequest: {
+            name?: string;
+            is_paid?: boolean;
+            annual_quota_days?: number;
+            is_active?: boolean;
+        };
+        UpdateTaxTerBracketRequest: {
+            /** Format: date */
+            effective_to?: string | null;
+            clear_effective_to?: boolean;
         };
     };
     responses: {
@@ -8701,6 +9070,32 @@ export interface operations {
             };
         };
     };
+    adminUpdatePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSubscriptionPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Paket diperbarui */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionPlanEnvelope"];
+                };
+            };
+        };
+    };
     adminListTenants: {
         parameters: {
             query?: {
@@ -8830,6 +9225,24 @@ export interface operations {
             200: components["responses"]["AckOk"];
         };
     };
+    updateHrDepartment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDepartmentRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
     listHrPositions: {
         parameters: {
             query?: never;
@@ -8872,6 +9285,38 @@ export interface operations {
                     "application/json": components["schemas"]["JobPositionEnvelope"];
                 };
             };
+        };
+    };
+    deleteHrPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    updateHrPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateJobPositionRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AckOk"];
         };
     };
     listHrShifts: {
@@ -8918,6 +9363,38 @@ export interface operations {
             };
         };
     };
+    deleteHrShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    updateHrShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWorkShiftTemplateRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
     listHrHolidays: {
         parameters: {
             query?: {
@@ -8962,6 +9439,38 @@ export interface operations {
                     "application/json": components["schemas"]["PublicHolidayEnvelope"];
                 };
             };
+        };
+    };
+    deleteHrHoliday: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    updateHrHoliday: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePublicHolidayRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AckOk"];
         };
     };
     listHrEmployees: {
@@ -9192,6 +9701,20 @@ export interface operations {
             };
         };
     };
+    deleteHrSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
     listHrAttendance: {
         parameters: {
             query: {
@@ -9236,6 +9759,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HrIdEnvelope"];
+                };
+            };
+        };
+    };
+    getHrAttendanceSelfieUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedDownloadUrlEnvelope"];
                 };
             };
         };
@@ -9356,6 +9901,38 @@ export interface operations {
                     "application/json": components["schemas"]["LeaveTypeEnvelope"];
                 };
             };
+        };
+    };
+    deleteHrLeaveType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    updateHrLeaveType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLeaveTypeRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AckOk"];
         };
     };
     listHrLeaveRequests: {
@@ -9652,6 +10229,24 @@ export interface operations {
             };
         };
     };
+    updateHrTaxTerBracket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTaxTerBracketRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
     listHrPayrollRuns: {
         parameters: {
             query?: never;
@@ -9868,6 +10463,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChartOfAccountEnvelope"];
+                };
+            };
+        };
+    };
+    updateFinanceGlAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAccountRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    getFinanceGlAccountLedger: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["PageParam"];
+                per_page?: components["parameters"]["PerPageParam"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account ledger lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountLedgerListEnvelope"];
                 };
             };
         };
@@ -10176,6 +10814,38 @@ export interface operations {
             };
         };
     };
+    deleteFinanceGlRecurringExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    updateFinanceGlRecurringExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRecurringExpenseRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
     listFinanceGlReceivables: {
         parameters: {
             query?: never;
@@ -10218,6 +10888,24 @@ export interface operations {
                     "application/json": components["schemas"]["HrIdEnvelope"];
                 };
             };
+        };
+    };
+    updateFinanceGlReceivable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReceivableRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AckOk"];
         };
     };
     payFinanceGlReceivable: {
@@ -10278,6 +10966,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HrIdEnvelope"];
+                };
+            };
+        };
+    };
+    getFinanceGatewaySettlementDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settlement detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewaySettlementDetailEnvelope"];
                 };
             };
         };
@@ -15664,6 +16374,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    updateReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReportScheduleRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

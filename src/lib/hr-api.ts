@@ -136,6 +136,57 @@ export const createDepartment = (auth: TenantAuthOptions, body: { code: string; 
 export const deleteDepartment = (auth: TenantAuthOptions, id: string) =>
   tenantRequest<null>(`/hr/departments/${id}`, { method: "DELETE" }, auth);
 
+export const updateDepartment = (
+  auth: TenantAuthOptions,
+  id: string,
+  body: { name?: string; is_active?: boolean },
+) => tenantRequest<null>(`/hr/departments/${id}`, { method: "PATCH", body: JSON.stringify(body) }, auth);
+
+export const updatePosition = (
+  auth: TenantAuthOptions,
+  id: string,
+  body: { department_id?: string; name?: string; is_active?: boolean },
+) => tenantRequest<null>(`/hr/positions/${id}`, { method: "PATCH", body: JSON.stringify(body) }, auth);
+
+export const deletePosition = (auth: TenantAuthOptions, id: string) =>
+  tenantRequest<null>(`/hr/positions/${id}`, { method: "DELETE" }, auth);
+
+export const updateShiftTemplate = (
+  auth: TenantAuthOptions,
+  id: string,
+  body: {
+    name?: string;
+    start_time?: string;
+    end_time?: string;
+    crosses_midnight?: boolean;
+    grace_minutes_late?: number;
+    break_minutes?: number;
+    is_active?: boolean;
+  },
+) => tenantRequest<null>(`/hr/shifts/${id}`, { method: "PATCH", body: JSON.stringify(body) }, auth);
+
+export const deleteShiftTemplate = (auth: TenantAuthOptions, id: string) =>
+  tenantRequest<null>(`/hr/shifts/${id}`, { method: "DELETE" }, auth);
+
+export const updateHoliday = (
+  auth: TenantAuthOptions,
+  id: string,
+  body: { holiday_date?: string; name?: string },
+) => tenantRequest<null>(`/hr/holidays/${id}`, { method: "PATCH", body: JSON.stringify(body) }, auth);
+
+export const deleteHoliday = (auth: TenantAuthOptions, id: string) =>
+  tenantRequest<null>(`/hr/holidays/${id}`, { method: "DELETE" }, auth);
+
+export const deleteSchedule = (auth: TenantAuthOptions, id: string) =>
+  tenantRequest<null>(`/hr/schedules/${id}`, { method: "DELETE" }, auth);
+
+export const getAttendanceSelfieUrl = (auth: TenantAuthOptions, id: string) =>
+  tenantRequest<{ signed_url: string; expires_in_seconds: number }>(
+    `/hr/attendance/${id}/selfie-url`,
+    { method: "GET" },
+    auth,
+  );
+
 export const listPositions = (auth: TenantAuthOptions) =>
   tenantRequest<JobPositionDto[]>("/hr/positions", { method: "GET" }, auth);
 

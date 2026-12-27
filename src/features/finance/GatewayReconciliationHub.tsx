@@ -1,12 +1,15 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ActionButton,
+  CraftDateInput,
   CraftSlidingTabs,
+  DetailDrawer,
   ErrorState,
   formatIdr,
+  RowActions,
   StatCard,
   StatusBadge,
   SurfaceCard,
@@ -17,10 +20,15 @@ import {
   listGatewaySettlements,
   listReceivables,
   payReceivable,
+  updateReceivable,
   type CustomerReceivableDto,
   type GatewaySettlementDto,
 } from "@/lib/finance-gl-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
+import {
+  GatewaySettlementDetailDrawer,
+  ReceivableDetailDrawer,
+} from "./FinanceDetailDrawers";
 import { FinancePageShell } from "./FinanceSubNav";
 
 type SetRow = GatewaySettlementDto & Record<string, unknown>;
@@ -31,10 +39,15 @@ export function GatewayReconciliationHub() {
   const { accessToken, activeTenantId, activeRole, hydrate } = useTenantContextStore();
   const [tab, setTab] = useState<"settlements" | "ar">("settlements");
   const [feedback, setFeedback] = useState<SettingsFeedbackState>(null);
+  const [detailSet, setDetailSet] = useState<GatewaySettlementDto | null>(null);
+  const [detailAr, setDetailAr] = useState<CustomerReceivableDto | null>(null);
+  const [editAr, setEditAr] = useState<CustomerReceivableDto | null>(null);
+  const [editDueDate, setEditDueDate] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [payArTarget, setPayArTarget] = useState<CustomerReceivableDto | null>(null);
+  const [payAmount, setPayAmount] = useState("");
 
-  useEffect(() => {
-    hydrate();
-  }, [hydrate]);
+  useEffect(() => { hydrate(); }, [hydrate]);
   const auth = { token: accessToken, tenantId: activeTenantId };
   const allowed = activeRole === "OWNER" || activeRole === "FINANCE_ADMIN";
 
@@ -52,10 +65,27 @@ export function GatewayReconciliationHub() {
   const payAr = useMutation({
     mutationFn: ({ id, amount }: { id: string; amount: string }) => payReceivable(auth, id, amount),
     onSuccess: () => {
-      setFeedback({ kind: "success", text: "Pelunasan piutang B2B dicatat." });
+      setPayArTarget(null);
+      setPayAmount("");
+      setFeedback({ kind: "success", text: "Pembayaran piutang B2B dicatat." });
       void qc.invalidateQueries({ queryKey: ["fin-recon", "receivables"] });
     },
     onError: (e) => setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal mencatat pembayaran." }),
+  });
+
+  const patchAr = useMutation({
+    mutationFn: () =>
+      updateReceivable(auth, editAr!.id, {
+        due_date: editDueDate || undefined,
+        notes: editNotes.trim() || undefined,
+        clear_notes: !editNotes.trim(),
+      }),
+    onSuccess: () => {
+      setEditAr(null);
+      setFeedback({ kind: "success", text: "Jatuh tempo & catatan piutang B2B diperbarui." });
+      void qc.invalidateQueries({ queryKey: ["fin-recon", "receivables"] });
+    },
+    onError: (e) => setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal memperbarui piutang." }),
   });
 
   const setRows = (setQ.data?.data ?? []) as SetRow[];
@@ -110,7 +140,27 @@ export function GatewayReconciliationHub() {
                 <StatCard label="Batch dengan Selisih" value={setRows.filter((r) => Number(r.variance_amount) !== 0).length} tone="warning" loading={setQ.isLoading} />
               </div>
               {setQ.isError ? <ErrorState message={setQ.error.message} onRetry={() => void setQ.refetch()} /> : null}
-              <CraftTable<SetRow> tableId="fin-recon-settlements" tier="enterprise" language="id" data={setRows} columns={setCols} isLoading={setQ.isLoading} emptyMessage="Belum ada batch settlement gateway." enableExport exportFilename="craftelist-gateway-settlements" enableRowDuplicate={false} enableAuditDrawer={false} onRefresh={() => void setQ.refetch()} />
+              <CraftTable<SetRow>
+                tableId="fin-recon-settlements"
+                tier="enterprise"
+                language="id"
+                data={setRows}
+                columns={setCols}
+                isLoading={setQ.isLoading}
+                emptyMessage="Belum ada batch settlement gateway."
+                enableExport
+                exportFilename="craftelist-gateway-settlements"
+                enableRowDuplicate={false}
+                enableAuditDrawer={false}
+                onRowClick={(row) => setDetailSet(row)}
+                onRefresh={() => void setQ.refetch()}
+                actions={(row) => (
+                  <RowActions
+                    onView={() => setDetailSet(row)}
+                    viewLabel={`Lihat rincian ${row.bank_reference}`}
+                  />
+                )}
+              />
             </div>
           ) : (
             <div className="space-y-4">
@@ -125,18 +175,94 @@ export function GatewayReconciliationHub() {
                 emptyMessage="Belum ada tagihan piutang B2B."
                 enableRowDuplicate={false}
                 enableAuditDrawer={false}
+                onRowClick={(row) => setDetailAr(row)}
                 onRefresh={() => void arQ.refetch()}
                 actions={(r) => {
-                  const rem = Number(r.total_amount) - Number(r.paid_amount);
-                  return r.status !== "PAID" && rem > 0 ? (
-                    <ActionButton variant="secondary" disabled={payAr.isPending} onClick={() => payAr.mutate({ id: r.id, amount: String(rem) })}>
-                      Tandai Lunas
-                    </ActionButton>
-                  ) : null;
+                  const rem = Math.max(0, Number(r.total_amount) - Number(r.paid_amount));
+                  const locked = r.status === "PAID" || r.status === "WRITTEN_OFF";
+                  return (
+                    <RowActions
+                      onView={() => setDetailAr(r)}
+                      viewLabel={`Detail ${r.invoice_no}`}
+                      onEdit={() => {
+                        setEditAr(r);
+                        setEditDueDate(r.due_date);
+                        setEditNotes(r.notes ?? "");
+                      }}
+                      editLabel={`Edit ${r.invoice_no}`}
+                      editDisabled={locked}
+                      editDisabledReason="Piutang sudah lunas / dihapusbukukan"
+                      primaryAction={
+                        !locked && rem > 0 ? (
+                          <ActionButton
+                            variant="secondary"
+                            onClick={() => {
+                              setPayArTarget(r);
+                              setPayAmount(String(rem));
+                            }}
+                            className="h-8 rounded-lg px-2.5 text-[11px]"
+                          >
+                            Bayar
+                          </ActionButton>
+                        ) : null
+                      }
+                    />
+                  );
                 }}
               />
             </div>
           )}
+
+          <GatewaySettlementDetailDrawer auth={auth} settlement={detailSet} onClose={() => setDetailSet(null)} />
+          <ReceivableDetailDrawer receivable={detailAr} onClose={() => setDetailAr(null)} />
+
+          <DetailDrawer
+            open={Boolean(editAr)}
+            onClose={() => setEditAr(null)}
+            maxWidthClass="max-w-md"
+            title={editAr ? `Edit Piutang ${editAr.invoice_no}` : "Edit Piutang"}
+            subtitle={editAr?.customer_name}
+          >
+            <form onSubmit={(e: FormEvent) => { e.preventDefault(); patchAr.mutate(); }} className="space-y-3">
+              <div className="space-y-1 text-xs font-semibold">
+                <label htmlFor="ar-due" className="block">Jatuh Tempo</label>
+                <CraftDateInput id="ar-due" value={editDueDate} onChange={setEditDueDate} allowClear={false} required />
+              </div>
+              <label className="block space-y-1 text-xs font-semibold">
+                <span>Catatan</span>
+                <textarea rows={3} value={editNotes} onChange={(e) => setEditNotes(e.target.value)} className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm font-normal" />
+              </label>
+              <div className="flex justify-end gap-2">
+                <ActionButton type="button" variant="secondary" onClick={() => setEditAr(null)}>Batal</ActionButton>
+                <ActionButton type="submit" disabled={patchAr.isPending}>{patchAr.isPending ? "Menyimpan..." : "Simpan"}</ActionButton>
+              </div>
+            </form>
+          </DetailDrawer>
+
+          <DetailDrawer
+            open={Boolean(payArTarget)}
+            onClose={() => setPayArTarget(null)}
+            maxWidthClass="max-w-md"
+            title={payArTarget ? `Catat Pembayaran ${payArTarget.invoice_no}` : "Catat Pembayaran"}
+            subtitle={payArTarget ? `Sisa piutang: ${formatIdr(String(Math.max(0, Number(payArTarget.total_amount) - Number(payArTarget.paid_amount))))}` : undefined}
+          >
+            <form
+              onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                if (payArTarget && Number(payAmount) > 0) payAr.mutate({ id: payArTarget.id, amount: payAmount.trim() });
+              }}
+              className="space-y-3"
+            >
+              <label className="block space-y-1 text-xs font-semibold">
+                <span>Nominal Pembayaran (Rp, boleh cicilan parsial)</span>
+                <input required type="number" min="1" step="0.0001" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums" />
+              </label>
+              <div className="flex justify-end gap-2">
+                <ActionButton type="button" variant="secondary" onClick={() => setPayArTarget(null)}>Batal</ActionButton>
+                <ActionButton type="submit" disabled={payAr.isPending}>{payAr.isPending ? "Menyimpan..." : "Simpan Pembayaran"}</ActionButton>
+              </div>
+            </form>
+          </DetailDrawer>
         </div>
       )}
     </FinancePageShell>

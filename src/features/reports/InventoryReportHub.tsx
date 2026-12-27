@@ -1,15 +1,17 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import {
   EmptyState,
   ErrorState,
+  RowActions,
   SkeletonBlock,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { LotDetailDrawer } from "@/features/inventory/LotDetailDrawer";
 import { ReportsPageShell } from "./ReportsSubNav";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { useTenantContextStore } from "@/stores/tenant-context";
@@ -25,6 +27,7 @@ function fmtIdr(raw: string): string {
 export function InventoryReportHub() {
   const { accessToken, activeTenantId } = useTenantContextStore();
   const { activeOutletId } = useActiveOutlet();
+  const [viewLotId, setViewLotId] = useState<string | null>(null);
   const auth = useMemo(() => ({ token: accessToken, tenantId: activeTenantId }), [accessToken, activeTenantId]);
 
   const q = useQuery({
@@ -99,10 +102,15 @@ export function InventoryReportHub() {
                 columns={columns}
                 searchPlaceholder="Cari kode lot atau bahan..."
                 emptyMessage="Belum ada lot aktif."
+                enableAuditDrawer={false}
+                actions={(row) => (
+                  <RowActions onView={() => setViewLotId(row.lot_id)} viewLabel={`Detail lot ${row.lot_code}`} />
+                )}
                 onRefresh={() => void q.refetch()}
               />
             )}
           </SurfaceCard>
+          <LotDetailDrawer auth={auth} lotId={viewLotId} onClose={() => setViewLotId(null)} />
         </div>
       ) : null}
     </ReportsPageShell>

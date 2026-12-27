@@ -36,6 +36,7 @@ export interface SalesReportDto {
 }
 
 export interface InventoryExpiringLotDto {
+  lot_id: string;
   lot_code: string;
   item_name: string;
   outlet_code: string;
@@ -55,6 +56,7 @@ export interface InventoryReportDto {
 }
 
 export interface HrReportRowDto {
+  employee_id: string;
   employee_code: string;
   full_name: string;
   outlet_label: string;
@@ -150,6 +152,25 @@ export function createReportSchedule(
   return tenantRequest<{ id: string }>(
     "/reports/schedules",
     { method: "POST", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
+export function updateReportSchedule(
+  id: string,
+  payload: {
+    report_type?: string;
+    export_format?: string;
+    cadence?: string;
+    channel?: string;
+    recipient_target?: string;
+    is_active?: boolean;
+  },
+  auth: TenantAuthOptions,
+) {
+  return tenantRequest<null>(
+    `/reports/schedules/${id}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
     auth,
   );
 }

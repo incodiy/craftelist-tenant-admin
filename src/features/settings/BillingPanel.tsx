@@ -12,9 +12,9 @@ import {
   CreditCard,
   EmptyState,
   ErrorState,
-  Eye,
   FileText,
   MoneyText,
+  RowActions,
   ShieldAlert,
   StatusBadge,
   SurfaceCard,
@@ -316,6 +316,7 @@ export function BillingPanel() {
                 searchPlaceholder="Cari nomor invoice atau paket..."
                 emptyMessage="Belum ada riwayat invoice langganan."
                 enableColumnToggle
+                enableAuditDrawer={false}
                 onRefresh={() => void invoicesQuery.refetch()}
                 columns={[
                   {
@@ -367,14 +368,10 @@ export function BillingPanel() {
                   },
                 ]}
                 actions={(row) => (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedInvoice(row)}
-                    aria-label={`Detail ${row.invoice_no}`}
-                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)] transition hover:border-[var(--primary)]/50 hover:text-[var(--text)]"
-                  >
-                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
+                  <RowActions
+                    onView={() => setSelectedInvoice(row)}
+                    viewLabel={`Detail ${row.invoice_no}`}
+                  />
                 )}
               />
             </SurfaceCard>

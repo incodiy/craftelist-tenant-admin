@@ -136,6 +136,27 @@ export const createLeaveType = (
   body: { code: string; name: string; is_paid: boolean; annual_quota_days: number },
 ) => tenantRequest<LeaveTypeDto>("/hr/leave-types", { method: "POST", body: JSON.stringify(body) }, auth);
 
+export const updateLeaveType = (
+  auth: TenantAuthOptions,
+  id: string,
+  body: { name?: string; is_paid?: boolean; annual_quota_days?: number; is_active?: boolean },
+) => tenantRequest<null>(`/hr/leave-types/${id}`, { method: "PATCH", body: JSON.stringify(body) }, auth);
+
+export const deleteLeaveType = (auth: TenantAuthOptions, id: string) =>
+  tenantRequest<null>(`/hr/leave-types/${id}`, { method: "DELETE" }, auth);
+
+export const updatePayrollComponent = (
+  auth: TenantAuthOptions,
+  id: string,
+  body: Record<string, unknown>,
+) => tenantRequest<null>(`/hr/payroll-components/${id}`, { method: "PATCH", body: JSON.stringify(body) }, auth);
+
+export const updateTerBracket = (
+  auth: TenantAuthOptions,
+  id: string,
+  body: { effective_to?: string | null; clear_effective_to?: boolean },
+) => tenantRequest<null>(`/hr/tax-ter-brackets/${id}`, { method: "PATCH", body: JSON.stringify(body) }, auth);
+
 export const listLeaveRequests = (auth: TenantAuthOptions, status?: string) =>
   tenantRequest<LeaveRequestDto[]>(`/hr/leave-requests${status ? `?status=${status}` : ""}`, { method: "GET" }, auth);
 

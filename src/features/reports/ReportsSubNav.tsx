@@ -22,6 +22,7 @@ export function ReportsPageShell({
   requiredTier = "LITE",
   sourceModuleCode,
   sourceModuleName,
+  action,
   children,
 }: {
   title: string;
@@ -29,6 +30,7 @@ export function ReportsPageShell({
   requiredTier?: ModuleTier;
   sourceModuleCode?: string;
   sourceModuleName?: string;
+  action?: ReactNode;
   children: ReactNode;
 }) {
   const { getModule, isLoading, isArchivedReadOnly, isVisible, hasTier } = useEntitlements();
@@ -50,6 +52,7 @@ export function ReportsPageShell({
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">{title}</h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">{subtitle}</p>
         </div>
+        {action ? <div className="shrink-0">{action}</div> : null}
       </div>
 
       <ModuleSubNav items={REPORT_TABS} ariaLabel="Navigasi Laporan dan Analitik" />

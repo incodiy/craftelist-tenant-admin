@@ -6,13 +6,7 @@ import { useState } from "react";
 import { CraftReservationCountdown } from "@craftelist/ui/payment";
 import { CraftTable } from "@craftelist/ui/table";
 import {
-  ActionButton,
-  EmptyState,
-  ErrorState,
-  formatIdr,
-  SkeletonBlock,
-  StatusBadge,
-  SurfaceCard,
+  ActionButton, EmptyState, ErrorState, formatIdr, RowActions, SkeletonBlock, StatusBadge, SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { tenantRequest } from "@/lib/api-client";
 import {
@@ -45,6 +39,7 @@ import {
 import { OrderDeliveryCard } from "./OrderDeliveryCard";
 import { OrderNotifyBar } from "./OrderNotifyBar";
 import { PaymentProofModal } from "./PaymentProofModal";
+import { OrderItemDetailDrawer, OrderPaymentDetailDrawer } from "./OrderSubTableDrawers";
 
 type OrderItemRow = OrderItem & Record<string, unknown>;
 type OrderPaymentRow = OrderPayment & Record<string, unknown>;
@@ -57,6 +52,8 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
   const [settleOpen, setSettleOpen] = useState(false);
   const [voidOpen, setVoidOpen] = useState(false);
   const [proofAssetId, setProofAssetId] = useState<string | null>(null);
+  const [viewItem, setViewItem] = useState<OrderItem | null>(null);
+  const [viewPayment, setViewPayment] = useState<OrderPayment | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -308,6 +305,9 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           language="id"
           data={(order.items ?? []) as OrderItemRow[]}
           emptyMessage="Tidak ada item pada pesanan ini."
+          actions={(row) => (
+            <RowActions onView={() => setViewItem(row)} viewLabel={`Detail item ${row.name_snapshot}`} />
+          )}
           columns={[
             {
               key: "name_snapshot",
@@ -370,6 +370,19 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           language="id"
           data={(order.payments ?? []) as OrderPaymentRow[]}
           emptyMessage="Belum ada pembayaran tercatat."
+          actions={(row) => (
+            <RowActions
+              onView={() => setViewPayment(row)}
+              viewLabel="Detail pembayaran"
+              primaryAction={
+                row.proof_asset_id ? (
+                  <button type="button" onClick={() => setProofAssetId(row.proof_asset_id ?? null)} className="rounded-lg border border-[var(--border)] px-2 py-1 text-[11px] font-semibold text-[var(--primary)] hover:border-[var(--primary)]/50">
+                    Bukti
+                  </button>
+                ) : undefined
+              }
+            />
+          )}
           columns={[
             {
               key: "payment_kind",
@@ -399,29 +412,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
               label_id: "Nominal",
               label_en: "Amount",
               align: "right",
-              render: (v) => (
-                <span className="font-mono text-xs font-bold text-[var(--text)] tabular-nums">
-                  {formatIdr(String(v ?? "0"))}
-                </span>
-              ),
-            },
-            {
-              key: "proof_asset_id",
-              label_id: "Bukti",
-              label_en: "Proof",
-              align: "right",
-              render: (_v, row) =>
-                row.proof_asset_id ? (
-                  <button
-                    type="button"
-                    onClick={() => setProofAssetId(row.proof_asset_id ?? null)}
-                    className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-[11px] font-semibold text-[var(--primary)] transition hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/5"
-                  >
-                    Lihat Bukti
-                  </button>
-                ) : (
-                  <span className="text-[11px] text-[var(--text-muted)]">-</span>
-                ),
+              render: (v) => <span className="font-mono text-xs font-bold text-[var(--text)] tabular-nums">{formatIdr(String(v ?? "0"))}</span>,
             },
           ]}
         />
@@ -479,12 +470,10 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
       ) : null}
 
       {proofAssetId ? (
-        <PaymentProofModal
-          assetId={proofAssetId}
-          orderNo={order.order_no}
-          onClose={() => setProofAssetId(null)}
-        />
+        <PaymentProofModal assetId={proofAssetId} orderNo={order.order_no} onClose={() => setProofAssetId(null)} />
       ) : null}
+      <OrderItemDetailDrawer item={viewItem} onClose={() => setViewItem(null)} />
+      <OrderPaymentDetailDrawer payment={viewPayment} onClose={() => setViewPayment(null)} onOpenProof={setProofAssetId} />
     </div>
   );
 }

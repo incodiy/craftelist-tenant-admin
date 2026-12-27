@@ -7,8 +7,8 @@ import {
   DetailDrawer,
   EmptyState,
   ErrorState,
-  Eye,
   MoneyText,
+  RowActions,
   SkeletonBlock,
   StatusBadge,
   SurfaceCard,
@@ -32,6 +32,7 @@ import {
   PAYMENT_KIND_LABELS,
   VERIFICATION_LABELS,
 } from "./cockpit-utils";
+import { CashEntryDetailDrawer, PaymentEntryDetailDrawer } from "./CockpitSubDrawers";
 
 export type DrilldownMode = "orders" | "cash_ledger" | "payments";
 
@@ -66,6 +67,8 @@ export function CockpitDrilldownTable({
 }: CockpitDrilldownTableProps) {
   const [page, setPage] = useState(1);
   const [selectedOrder, setSelectedOrder] = useState<DrilldownOrderRow | null>(null);
+  const [selectedCash, setSelectedCash] = useState<DrilldownCashRow | null>(null);
+  const [selectedPayment, setSelectedPayment] = useState<DrilldownPaymentRow | null>(null);
 
   const query = useQuery({
     queryKey: [
@@ -161,14 +164,7 @@ export function CockpitDrilldownTable({
       label_id: "Aksi",
       label_en: "Actions",
       render: (_v, row) => (
-        <button
-          type="button"
-          onClick={() => setSelectedOrder(row)}
-          aria-label={`Lihat rincian ${row.order_no}`}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
-        >
-          <Eye className="h-3.5 w-3.5" />
-        </button>
+        <RowActions onView={() => setSelectedOrder(row)} viewLabel={`Lihat rincian ${row.order_no}`} />
       ),
     },
   ];
@@ -330,6 +326,7 @@ export function CockpitDrilldownTable({
             language="id"
             data={payload.orders as OrdRec[]}
             columns={orderColumns}
+            enableAuditDrawer={false}
           />
         )
       ) : mode === "cash_ledger" ? (
@@ -345,6 +342,10 @@ export function CockpitDrilldownTable({
             language="id"
             data={payload.cash_entries as CashRec[]}
             columns={cashColumns}
+            enableAuditDrawer={false}
+            actions={(row) => (
+              <RowActions onView={() => setSelectedCash(row)} viewLabel="Lihat rincian kas" />
+            )}
           />
         )
       ) : payload.payments.length === 0 ? (
@@ -359,6 +360,10 @@ export function CockpitDrilldownTable({
           language="id"
           data={payload.payments as PayRec[]}
           columns={payColumns}
+          enableAuditDrawer={false}
+          actions={(row) => (
+            <RowActions onView={() => setSelectedPayment(row)} viewLabel={`Lihat pembayaran ${row.order_no}`} />
+          )}
         />
       )}
 
@@ -445,6 +450,8 @@ export function CockpitDrilldownTable({
           </dl>
         ) : null}
       </DetailDrawer>
+      <CashEntryDetailDrawer entry={selectedCash} onClose={() => setSelectedCash(null)} />
+      <PaymentEntryDetailDrawer payment={selectedPayment} onClose={() => setSelectedPayment(null)} />
     </SurfaceCard>
     </div>
   );

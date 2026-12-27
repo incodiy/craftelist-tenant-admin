@@ -4,10 +4,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ActionButton,
+  ConfirmDialog,
   CraftDateInput,
   CraftSelect,
   CraftSlidingTabs,
   ErrorState,
+  RowActions,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
@@ -21,13 +23,18 @@ import {
   createOvertimeRequest,
   decideLeaveRequest,
   decideOvertimeRequest,
+  deleteLeaveType,
   listLeaveRequests,
   listLeaveTypes,
   listOvertimeRequests,
+  updateLeaveType,
   type LeaveRequestDto,
+  type LeaveTypeDto,
   type OvertimeRequestDto,
 } from "@/lib/hr-full-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
+import { LeaveDetailDrawer, OvertimeDetailDrawer } from "./HrDetailDrawers";
+import { LeaveTypeEditModal } from "./HrMasterEditModals";
 import { HrPageShell } from "./HrSubNav";
 
 type LeaveRow = LeaveRequestDto & Record<string, unknown>;
@@ -63,6 +70,10 @@ export function LeavesOvertimeHub() {
   const [ltName, setLtName] = useState("");
   const [ltQuota, setLtQuota] = useState("12");
   const [ltPaid, setLtPaid] = useState(true);
+  const [viewLeave, setViewLeave] = useState<LeaveRequestDto | null>(null);
+  const [viewOt, setViewOt] = useState<OvertimeRequestDto | null>(null);
+  const [editType, setEditType] = useState<LeaveTypeDto | null>(null);
+  const [delType, setDelType] = useState<LeaveTypeDto | null>(null);
 
   useEffect(() => {
     hydrate();
@@ -163,6 +174,30 @@ export function LeavesOvertimeHub() {
     onError: (e) => setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal menambah jenis cuti." }),
   });
 
+  const updType = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: { name: string; is_paid: boolean; annual_quota_days: number; is_active: boolean } }) =>
+      updateLeaveType(auth, id, body),
+    onSuccess: () => {
+      setEditType(null);
+      setFeedback({ kind: "success", text: "Jenis cuti diperbarui." });
+      void qc.invalidateQueries({ queryKey: ["hr", "leave-types"] });
+    },
+    onError: (e) => setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal memperbarui jenis cuti." }),
+  });
+
+  const rmType = useMutation({
+    mutationFn: (id: string) => deleteLeaveType(auth, id),
+    onSuccess: () => {
+      setDelType(null);
+      setFeedback({ kind: "success", text: "Jenis cuti dihapus." });
+      void qc.invalidateQueries({ queryKey: ["hr", "leave-types"] });
+    },
+    onError: (e) => {
+      setDelType(null);
+      setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal menghapus jenis cuti." });
+    },
+  });
+
   const leaveCols: CraftTableProps<LeaveRow>["columns"] = [
     { key: "employee_name", label_id: "Karyawan", label_en: "Employee", sortable: true, render: (_v, r) => (<div><p className="text-xs font-bold">{r.employee_name}</p><p className="font-mono text-[11px] text-[var(--text-muted)]">{r.employee_code}</p></div>) },
     { key: "leave_type_name", label_id: "Jenis Cuti", label_en: "Type" },
@@ -228,14 +263,20 @@ export function LeavesOvertimeHub() {
             enableRowDuplicate={false}
             enableAuditDrawer={false}
             onRefresh={() => void leaveQ.refetch()}
-            actions={(row) =>
-              canDecide && row.status === "PENDING" ? (
-                <div className="flex gap-1.5">
-                  <ActionButton variant="secondary" onClick={() => decLeave.mutate({ id: row.id, status: "APPROVED" })}>Setuju</ActionButton>
-                  <ActionButton variant="ghost" onClick={() => decLeave.mutate({ id: row.id, status: "REJECTED" })}>Tolak</ActionButton>
-                </div>
-              ) : null
-            }
+            actions={(row) => (
+              <RowActions
+                onView={() => setViewLeave(row)}
+                viewLabel={`Detail cuti ${row.employee_name}`}
+                primaryAction={
+                  canDecide && row.status === "PENDING" ? (
+                    <div className="flex gap-1">
+                      <ActionButton variant="secondary" onClick={() => decLeave.mutate({ id: row.id, status: "APPROVED" })}>Setuju</ActionButton>
+                      <ActionButton variant="ghost" onClick={() => decLeave.mutate({ id: row.id, status: "REJECTED" })}>Tolak</ActionButton>
+                    </div>
+                  ) : undefined
+                }
+              />
+            )}
           />
         </div>
       ) : null}
@@ -267,14 +308,20 @@ export function LeavesOvertimeHub() {
             enableRowDuplicate={false}
             enableAuditDrawer={false}
             onRefresh={() => void otQ.refetch()}
-            actions={(row) =>
-              canDecide && row.status === "PENDING" ? (
-                <div className="flex gap-1.5">
-                  <ActionButton variant="secondary" onClick={() => decOt.mutate({ id: row.id, status: "APPROVED" })}>Setuju</ActionButton>
-                  <ActionButton variant="ghost" onClick={() => decOt.mutate({ id: row.id, status: "REJECTED" })}>Tolak</ActionButton>
-                </div>
-              ) : null
-            }
+            actions={(row) => (
+              <RowActions
+                onView={() => setViewOt(row)}
+                viewLabel={`Detail lembur ${row.employee_name}`}
+                primaryAction={
+                  canDecide && row.status === "PENDING" ? (
+                    <div className="flex gap-1">
+                      <ActionButton variant="secondary" onClick={() => decOt.mutate({ id: row.id, status: "APPROVED" })}>Setuju</ActionButton>
+                      <ActionButton variant="ghost" onClick={() => decOt.mutate({ id: row.id, status: "REJECTED" })}>Tolak</ActionButton>
+                    </div>
+                  ) : undefined
+                }
+              />
+            )}
           />
         </div>
       ) : null}
@@ -295,17 +342,46 @@ export function LeavesOvertimeHub() {
           ) : null}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(typesQ.data?.data ?? []).map((t) => (
-              <SurfaceCard key={t.id} className="flex items-center justify-between text-xs">
-                <div>
-                  <p className="font-bold text-[var(--text)]">{t.name}</p>
-                  <p className="font-mono text-[var(--text-muted)]">{t.code} · Kuota {t.annual_quota_days} hr/thn</p>
+              <SurfaceCard key={t.id} className="flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="font-bold text-[var(--text)]">{t.name}</p>
+                    <StatusBadge label={t.is_paid ? "Paid" : "Unpaid"} tone={t.is_paid ? "success" : "neutral"} />
+                  </div>
+                  <p className="mt-0.5 font-mono text-[var(--text-muted)]">{t.code} · Kuota {t.annual_quota_days} hr/thn</p>
                 </div>
-                <StatusBadge label={t.is_paid ? "Paid" : "Unpaid"} tone={t.is_paid ? "success" : "neutral"} />
+                {canDecide ? (
+                  <RowActions
+                    onEdit={() => setEditType(t)}
+                    editLabel={`Edit ${t.name}`}
+                    onDelete={() => setDelType(t)}
+                    deleteLabel={`Hapus ${t.name}`}
+                  />
+                ) : null}
               </SurfaceCard>
             ))}
           </div>
         </div>
       ) : null}
+
+      <LeaveDetailDrawer item={viewLeave} onClose={() => setViewLeave(null)} />
+      <OvertimeDetailDrawer item={viewOt} onClose={() => setViewOt(null)} />
+      <LeaveTypeEditModal
+        item={editType}
+        saving={updType.isPending}
+        onClose={() => setEditType(null)}
+        onSave={(id, body) => updType.mutate({ id, body })}
+      />
+      <ConfirmDialog
+        open={Boolean(delType)}
+        title="Hapus Jenis Cuti?"
+        description={delType ? `Jenis cuti "${delType.name}" akan dihapus bila belum pernah dipakai pada pengajuan cuti.` : ""}
+        confirmLabel="Ya, Hapus"
+        danger
+        loading={rmType.isPending}
+        onCancel={() => setDelType(null)}
+        onConfirm={() => delType && rmType.mutate(delType.id)}
+      />
     </HrPageShell>
   );
 }

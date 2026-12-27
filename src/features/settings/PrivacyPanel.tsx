@@ -14,6 +14,7 @@ import {
   EmptyState,
   ErrorState,
   FileText,
+  RowActions,
   ShieldCheck,
   StatusBadge,
   SurfaceCard,
@@ -24,6 +25,7 @@ import { buildTenantHeaders, tenantRequest } from "@/lib/api-client";
 import { readApiBaseUrl } from "@/lib/env";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { PrivacyConsentsCard, type PrivacyConsent } from "./PrivacyConsentsCard";
+import { PrivacyTicketDetailDrawer, type PrivacyTicketSummary } from "./SettingsDetailDrawers";
 import {
   SettingsFeedbackBanner,
   SettingsSubNav,
@@ -39,18 +41,7 @@ import {
   getSourceChannelLabel,
 } from "./privacy-config";
 
-interface PrivacyTicket {
-  id: string;
-  request_type: string;
-  source_channel: string;
-  status: string;
-  reason?: string | null;
-  export_asset_id?: string | null;
-  completed_at?: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
+type PrivacyTicket = PrivacyTicketSummary;
 type TicketRow = PrivacyTicket & Record<string, unknown>;
 
 export function PrivacyPanel() {
@@ -66,6 +57,7 @@ export function PrivacyPanel() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteReason, setDeleteReason] = useState("");
   const [confirmCancel, setConfirmCancel] = useState<PrivacyTicket | null>(null);
+  const [viewTicket, setViewTicket] = useState<PrivacyTicket | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<SettingsFeedbackState>(null);
 
@@ -274,6 +266,7 @@ export function PrivacyPanel() {
                 searchPlaceholder="Cari ID tiket, jenis, atau status..."
                 emptyMessage="Belum ada permintaan ekspor atau penghapusan data."
                 enableColumnToggle
+                enableAuditDrawer={false}
                 onRefresh={() => void requestsQuery.refetch()}
                 columns={[
                   {
@@ -322,30 +315,29 @@ export function PrivacyPanel() {
                   },
                 ]}
                 actions={(row) => (
-                  <div className="flex items-center justify-end gap-1.5">
-                    {canDownloadPrivacyExport(row.request_type, row.status) ? (
-                      <button
-                        type="button"
-                        disabled={downloadingId === row.id}
-                        onClick={() => void handleDownload(row)}
-                        aria-label="Unduh snapshot JSON"
-                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50 hover:bg-[var(--surface-elevated)] disabled:opacity-50"
-                      >
-                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                        {downloadingId === row.id ? "..." : "Unduh"}
-                      </button>
-                    ) : null}
-                    {canCancelPrivacyRequest(row.status) ? (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmCancel(row)}
-                        aria-label="Batalkan permintaan"
-                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--danger)]/40 text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]/40"
-                      >
-                        <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    ) : null}
-                  </div>
+                  <RowActions
+                    onView={() => setViewTicket(row)}
+                    viewLabel={`Detail tiket ${formatShortTicketId(row.id)}`}
+                    primaryAction={
+                      canDownloadPrivacyExport(row.request_type, row.status) ? (
+                        <button
+                          type="button"
+                          disabled={downloadingId === row.id}
+                          onClick={() => void handleDownload(row)}
+                          aria-label="Unduh snapshot JSON"
+                          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] px-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]/50 disabled:opacity-50"
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          {downloadingId === row.id ? "..." : "Unduh"}
+                        </button>
+                      ) : undefined
+                    }
+                    overflowItems={
+                      canCancelPrivacyRequest(row.status)
+                        ? [{ id: "cancel", label: "Batalkan", icon: <XCircle className="h-3.5 w-3.5" />, danger: true, onSelect: () => setConfirmCancel(row) }]
+                        : []
+                    }
+                  />
                 )}
               />
             </SurfaceCard>
@@ -479,6 +471,7 @@ export function PrivacyPanel() {
         onConfirm={() => deleteMutation.mutate()}
       />
 
+      <PrivacyTicketDetailDrawer ticket={viewTicket} onClose={() => setViewTicket(null)} />
       <ConfirmDialog
         open={Boolean(confirmCancel)}
         title="Batalkan Permintaan Privasi?"

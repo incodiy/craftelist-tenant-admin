@@ -2,13 +2,18 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ActionButton,
+  CraftDateInput,
   CraftSelect,
   CraftSlidingTabs,
+  DetailDrawer,
+  DetailKeyValueGrid,
   ErrorState,
   formatIdr,
+  RowActions,
   StatCard,
   StatusBadge,
   SurfaceCard,
@@ -18,19 +23,20 @@ import { SettingsFeedbackBanner, type SettingsFeedbackState } from "@/features/s
 import { listEmployees } from "@/lib/hr-api";
 import {
   createCashAdvance,
-  createPayrollComponent,
   createPayrollRun,
   disburseCashAdvance,
   listCashAdvances,
   listPayrollComponents,
   listPayrollRuns,
   listTerBrackets,
+  updateTerBracket,
   type CashAdvanceDto,
   type PayrollComponentDto,
   type PayrollRunDto,
   type TaxTerBracketDto,
 } from "@/lib/hr-full-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
+import { CashAdvanceDetailDrawer, TerBracketDetailDrawer } from "./HrDetailDrawers";
 import { HrPageShell } from "./HrSubNav";
 
 type RunRow = PayrollRunDto & Record<string, unknown>;
@@ -38,13 +44,10 @@ type CaRow = CashAdvanceDto & Record<string, unknown>;
 type CompRow = PayrollComponentDto & Record<string, unknown>;
 type TerRow = TaxTerBracketDto & Record<string, unknown>;
 
-const RUN_TONE: Record<string, "success" | "warning" | "neutral"> = {
-  PAID: "success",
-  APPROVED: "warning",
-  DRAFT: "neutral",
-};
+const RUN_TONE: Record<string, "success" | "warning" | "neutral"> = { PAID: "success", APPROVED: "warning", DRAFT: "neutral" };
 
 export function PayrollHub() {
+  const router = useRouter();
   const qc = useQueryClient();
   const { accessToken, activeTenantId, activeRole, hydrate } = useTenantContextStore();
   const [tab, setTab] = useState<"runs" | "kasbon" | "components" | "ter">("runs");
@@ -54,51 +57,27 @@ export function PayrollHub() {
   const [periodYear, setPeriodYear] = useState(String(now.getFullYear()));
   const [periodMonth, setPeriodMonth] = useState(String(now.getMonth() + 1));
   const [runNotes, setRunNotes] = useState("");
-
   const [caEmpId, setCaEmpId] = useState("");
   const [caAmount, setCaAmount] = useState("");
   const [caInst, setCaInst] = useState("");
   const [caNotes, setCaNotes] = useState("");
-
-  const [cCode, setCCode] = useState("");
-  const [cName, setCName] = useState("");
-  const [cType, setCType] = useState("EARNING");
-  const [cRate, setCRate] = useState("");
-  const [cFixed, setCFixed] = useState("");
-  const [cCap, setCCap] = useState("");
   const [terFilter, setTerFilter] = useState("");
 
-  useEffect(() => {
-    hydrate();
-  }, [hydrate]);
+  const [detailCa, setDetailCa] = useState<CashAdvanceDto | null>(null);
+  const [detailComp, setDetailComp] = useState<PayrollComponentDto | null>(null);
+  const [detailTer, setDetailTer] = useState<TaxTerBracketDto | null>(null);
+  const [editTer, setEditTer] = useState<TaxTerBracketDto | null>(null);
+  const [editTerEnd, setEditTerEnd] = useState("");
+
+  useEffect(() => { hydrate(); }, [hydrate]);
   const auth = { token: accessToken, tenantId: activeTenantId };
   const allowed = activeRole === "OWNER" || activeRole === "HR_ADMIN";
 
-  const empQ = useQuery({
-    queryKey: ["hr", "employees-opts", activeTenantId],
-    queryFn: () => listEmployees(auth, { page: 1, per_page: 100, status: "ACTIVE" }),
-    enabled: Boolean(accessToken && activeTenantId && allowed && tab === "kasbon"),
-  });
-  const runsQ = useQuery({
-    queryKey: ["hr", "payroll-runs", activeTenantId],
-    queryFn: () => listPayrollRuns(auth),
-    enabled: Boolean(accessToken && activeTenantId && allowed && tab === "runs"),
-  });
-  const caQ = useQuery({
-    queryKey: ["hr", "cash-advances", activeTenantId],
-    queryFn: () => listCashAdvances(auth),
-    enabled: Boolean(accessToken && activeTenantId && allowed && tab === "kasbon"),
-  });
-  const compQ = useQuery({
-    queryKey: ["hr", "payroll-components", activeTenantId],
-    queryFn: () => listPayrollComponents(auth),
-    enabled: Boolean(accessToken && activeTenantId && allowed && tab === "components"),
-  });
-  const terQ = useQuery({
-    queryKey: ["hr", "ter-brackets", activeTenantId, terFilter],
-    queryFn: () => listTerBrackets(auth, terFilter || undefined),
-    enabled: Boolean(accessToken && activeTenantId && allowed && tab === "ter"),
-  });
+  const empQ = useQuery({ queryKey: ["hr", "employees-opts", activeTenantId], queryFn: () => listEmployees(auth, { page: 1, per_page: 100, status: "ACTIVE" }), enabled: Boolean(accessToken && activeTenantId && allowed && tab === "kasbon") });
+  const runsQ = useQuery({ queryKey: ["hr", "payroll-runs", activeTenantId], queryFn: () => listPayrollRuns(auth), enabled: Boolean(accessToken && activeTenantId && allowed && tab === "runs") });
+  const caQ = useQuery({ queryKey: ["hr", "cash-advances", activeTenantId], queryFn: () => listCashAdvances(auth), enabled: Boolean(accessToken && activeTenantId && allowed && tab === "kasbon") });
+  const compQ = useQuery({ queryKey: ["hr", "payroll-components", activeTenantId], queryFn: () => listPayrollComponents(auth), enabled: Boolean(accessToken && activeTenantId && allowed && tab === "components") });
+  const terQ = useQuery({ queryKey: ["hr", "ter-brackets", activeTenantId, terFilter], queryFn: () => listTerBrackets(auth, terFilter || undefined), enabled: Boolean(accessToken && activeTenantId && allowed && tab === "ter") });
 
   const genRun = useMutation({
     mutationFn: () =>
@@ -117,14 +96,7 @@ export function PayrollHub() {
   });
 
   const addCa = useMutation({
-    mutationFn: () =>
-      createCashAdvance(auth, {
-        employee_id: caEmpId,
-        amount: caAmount,
-        installment_amount: caInst,
-        notes: caNotes.trim() || undefined,
-        idempotency_key: `ca-${caEmpId}-${Date.now()}`,
-      }),
+    mutationFn: () => createCashAdvance(auth, { employee_id: caEmpId, amount: caAmount, installment_amount: caInst, notes: caNotes.trim() || undefined, idempotency_key: `ca-${caEmpId}-${Date.now()}` }),
     onSuccess: () => {
       setCaAmount("");
       setCaInst("");
@@ -144,29 +116,14 @@ export function PayrollHub() {
     onError: (e) => setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal mencairkan kasbon." }),
   });
 
-  const addComp = useMutation({
-    mutationFn: () =>
-      createPayrollComponent(auth, {
-        code: cCode.trim().toUpperCase(),
-        name: cName.trim(),
-        component_type: cType,
-        is_taxable: cType === "EARNING",
-        is_jht_or_jp_deduction: cCode.toUpperCase().includes("JHT") || cCode.toUpperCase().includes("JP"),
-        rate_percent: cRate.trim() || null,
-        fixed_amount: cFixed.trim() || null,
-        wage_cap_amount: cCap.trim() || null,
-        effective_from: `${now.getFullYear()}-01-01`,
-      }),
+  const patchTer = useMutation({
+    mutationFn: () => updateTerBracket(auth, editTer!.id, { effective_to: editTerEnd || null, clear_effective_to: !editTerEnd }),
     onSuccess: () => {
-      setCCode("");
-      setCName("");
-      setCRate("");
-      setCFixed("");
-      setCCap("");
-      setFeedback({ kind: "success", text: "Komponen gaji/BPJS ditambahkan." });
-      void qc.invalidateQueries({ queryKey: ["hr", "payroll-components"] });
+      setEditTer(null);
+      setFeedback({ kind: "success", text: "Masa berlaku tarif TER kustom diperbarui." });
+      void qc.invalidateQueries({ queryKey: ["hr", "ter-brackets"] });
     },
-    onError: (e) => setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal menambah komponen." }),
+    onError: (e) => setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal memperbarui tarif TER." }),
   });
 
   const runRows = (runsQ.data?.data ?? []) as RunRow[];
@@ -195,6 +152,7 @@ export function PayrollHub() {
     { key: "component_type", label_id: "Jenis", label_en: "Kind", render: (v) => <StatusBadge label={String(v)} tone={v === "EARNING" ? "success" : v === "COMPANY_CONTRIBUTION" ? "info" : "warning"} /> },
     { key: "rate_percent", label_id: "Tarif / Tetap", label_en: "Rate", align: "right", render: (_v, r) => <span className="font-mono text-xs tabular-nums">{r.rate_percent ? `${r.rate_percent}%` : r.fixed_amount ? formatIdr(r.fixed_amount) : "-"}</span> },
     { key: "wage_cap_amount", label_id: "Plafon Upah", label_en: "Cap", align: "right", render: (v) => <span className="font-mono text-xs tabular-nums">{v ? formatIdr(String(v)) : "Tanpa plafon"}</span> },
+    { key: "is_active", label_id: "Status", label_en: "Status", render: (v) => <StatusBadge label={v ? "Aktif" : "Nonaktif"} tone={v ? "success" : "neutral"} dot /> },
   ];
 
   const terCols: CraftTableProps<TerRow>["columns"] = [
@@ -202,6 +160,7 @@ export function PayrollHub() {
     { key: "gross_min", label_id: "Bruto Min", label_en: "Min", align: "right", render: (v) => <span className="font-mono text-xs tabular-nums">{formatIdr(String(v))}</span> },
     { key: "gross_max", label_id: "Bruto Maks", label_en: "Max", align: "right", render: (v) => <span className="font-mono text-xs tabular-nums">{v ? formatIdr(String(v)) : "Ke atas"}</span> },
     { key: "rate_percent", label_id: "Tarif Efektif", label_en: "Rate", align: "right", render: (v) => <span className="font-mono text-xs font-bold tabular-nums">{String(v)}%</span> },
+    { key: "tenant_id", label_id: "Sumber", label_en: "Source", render: (v) => <StatusBadge label={v ? "Kustom" : "Nasional"} tone={v ? "info" : "neutral"} /> },
   ];
 
   return (
@@ -246,7 +205,7 @@ export function PayrollHub() {
                 </form>
               </SurfaceCard>
               {runsQ.isError ? <ErrorState message={runsQ.error.message} onRetry={() => void runsQ.refetch()} /> : null}
-              <CraftTable<RunRow> tableId="hr-payroll-runs" tier="enterprise" language="id" data={runRows} columns={runCols} isLoading={runsQ.isLoading} emptyMessage="Belum ada payroll run." enableRowDuplicate={false} enableAuditDrawer={false} onRefresh={() => void runsQ.refetch()} />
+              <CraftTable<RunRow> tableId="hr-payroll-runs" tier="enterprise" language="id" data={runRows} columns={runCols} isLoading={runsQ.isLoading} emptyMessage="Belum ada payroll run." enableRowDuplicate={false} enableAuditDrawer={false} onRowClick={(r) => router.push(`/hr/payroll/${r.id}`)} onRefresh={() => void runsQ.refetch()} actions={(r) => <RowActions onView={() => router.push(`/hr/payroll/${r.id}`)} viewLabel={`Detail payroll ${r.period_year}-${r.period_month}`} />} />
             </div>
           ) : null}
 
@@ -254,6 +213,7 @@ export function PayrollHub() {
             <div className="space-y-4">
               <SurfaceCard className="space-y-3">
                 <h2 className="text-sm font-bold">Buat Kasbon Baru (Dicatat sebagai Piutang Karyawan)</h2>
+                {empQ.isError ? <ErrorState message={empQ.error.message} onRetry={() => void empQ.refetch()} /> : null}
                 <form onSubmit={(e: FormEvent) => { e.preventDefault(); addCa.mutate(); }} className="grid gap-3 md:grid-cols-5 md:items-end">
                   <CraftSelect id="ca-emp" label="Karyawan" value={caEmpId} onChange={setCaEmpId} placeholder="Pilih Karyawan" options={(empQ.data?.data ?? []).map((e) => ({ value: e.id, label: `${e.employee_code} — ${e.full_name}` }))} />
                   <label className="space-y-1 text-xs"><span className="font-semibold text-[var(--text-muted)]">Nominal (Rp)</span><input required type="number" min="1" value={caAmount} onChange={(e) => setCaAmount(e.target.value)} className={`${inputCls} font-mono tabular-nums`} /></label>
@@ -263,26 +223,19 @@ export function PayrollHub() {
                 </form>
               </SurfaceCard>
               {caQ.isError ? <ErrorState message={caQ.error.message} onRetry={() => void caQ.refetch()} /> : null}
-              <CraftTable<CaRow> tableId="hr-cash-advances" tier="enterprise" language="id" data={caRows} columns={caCols} isLoading={caQ.isLoading} emptyMessage="Belum ada kasbon karyawan." enableRowDuplicate={false} enableAuditDrawer={false} onRefresh={() => void caQ.refetch()} actions={(r) => r.status === "PENDING" ? <ActionButton variant="secondary" onClick={() => disbCa.mutate(r.id)}>Cairkan</ActionButton> : null} />
+              <CraftTable<CaRow> tableId="hr-cash-advances" tier="enterprise" language="id" data={caRows} columns={caCols} isLoading={caQ.isLoading} emptyMessage="Belum ada kasbon karyawan." enableRowDuplicate={false} enableAuditDrawer={false} onRowClick={(r) => setDetailCa(r)} onRefresh={() => void caQ.refetch()} actions={(r) => <RowActions onView={() => setDetailCa(r)} viewLabel={`Detail kasbon ${r.employee_name}`} primaryAction={r.status === "PENDING" ? <ActionButton variant="secondary" onClick={() => disbCa.mutate(r.id)} className="h-8 rounded-lg px-2.5 text-[11px]">Cairkan</ActionButton> : null} />} />
             </div>
           ) : null}
 
           {tab === "components" ? (
             <div className="space-y-4">
-              <SurfaceCard className="space-y-3">
-                <h2 className="text-sm font-bold">Tambah Komponen BPJS / Tunjangan / Potongan</h2>
-                <form onSubmit={(e: FormEvent) => { e.preventDefault(); addComp.mutate(); }} className="grid gap-3 md:grid-cols-7 md:items-end">
-                  <input required placeholder="Kode" value={cCode} onChange={(e) => setCCode(e.target.value)} className={`${inputCls} font-mono uppercase`} />
-                  <input required placeholder="Nama" value={cName} onChange={(e) => setCName(e.target.value)} className={inputCls} />
-                  <CraftSelect id="pc-t" value={cType} onChange={setCType} options={[{ value: "EARNING", label: "Pendapatan" }, { value: "DEDUCTION", label: "Potongan" }, { value: "COMPANY_CONTRIBUTION", label: "BPJS Prshn" }]} />
-                  <input type="number" step="0.01" placeholder="% Tarif" value={cRate} onChange={(e) => setCRate(e.target.value)} className={`${inputCls} font-mono tabular-nums`} />
-                  <input type="number" step="1000" placeholder="Rp Tetap" value={cFixed} onChange={(e) => setCFixed(e.target.value)} className={`${inputCls} font-mono tabular-nums`} />
-                  <input type="number" step="1000" placeholder="Plafon Upah" value={cCap} onChange={(e) => setCCap(e.target.value)} className={`${inputCls} font-mono tabular-nums`} />
-                  <ActionButton type="submit" disabled={addComp.isPending}>Tambah</ActionButton>
-                </form>
-              </SurfaceCard>
+              <div className="flex justify-end">
+                <Link href="/hr/payroll/components/create" className="inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-xs font-semibold text-[var(--primary-fg)] hover:opacity-90">
+                  + Tambah Komponen BPJS / Gaji
+                </Link>
+              </div>
               {compQ.isError ? <ErrorState message={compQ.error.message} onRetry={() => void compQ.refetch()} /> : null}
-              <CraftTable<CompRow> tableId="hr-payroll-components" tier="enterprise" language="id" data={(compQ.data?.data ?? []) as CompRow[]} columns={compCols} isLoading={compQ.isLoading} emptyMessage="Belum ada komponen payroll." enableRowDuplicate={false} enableAuditDrawer={false} onRefresh={() => void compQ.refetch()} />
+              <CraftTable<CompRow> tableId="hr-payroll-components" tier="enterprise" language="id" data={(compQ.data?.data ?? []) as CompRow[]} columns={compCols} isLoading={compQ.isLoading} emptyMessage="Belum ada komponen payroll." enableRowDuplicate={false} enableAuditDrawer={false} onRowClick={(r) => setDetailComp(r)} onRefresh={() => void compQ.refetch()} actions={(r) => <RowActions onView={() => setDetailComp(r)} viewLabel={`Detail ${r.code}`} onEdit={() => router.push(`/hr/payroll/components/${r.id}/edit`)} editLabel={`Edit ${r.code}`} />} />
             </div>
           ) : null}
 
@@ -296,9 +249,46 @@ export function PayrollHub() {
                 ))}
               </div>
               {terQ.isError ? <ErrorState message={terQ.error.message} onRetry={() => void terQ.refetch()} /> : null}
-              <CraftTable<TerRow> tableId="hr-ter-brackets" tier="enterprise" language="id" data={(terQ.data?.data ?? []) as TerRow[]} columns={terCols} isLoading={terQ.isLoading} emptyMessage="Tabel TER kosong." enableRowDuplicate={false} enableAuditDrawer={false} onRefresh={() => void terQ.refetch()} />
+              <CraftTable<TerRow> tableId="hr-ter-brackets" tier="enterprise" language="id" data={(terQ.data?.data ?? []) as TerRow[]} columns={terCols} isLoading={terQ.isLoading} emptyMessage="Tabel TER kosong." enableRowDuplicate={false} enableAuditDrawer={false} onRowClick={(r) => setDetailTer(r)} onRefresh={() => void terQ.refetch()} actions={(r) => <RowActions onView={() => setDetailTer(r)} viewLabel={`Detail TER ${r.ter_category}`} onEdit={() => { setEditTer(r); setEditTerEnd(r.effective_to ?? ""); }} editLabel="Atur masa berlaku" editDisabled={!r.tenant_id} editDisabledReason="Regulasi nasional PP 58/2023 terkunci" />} />
             </div>
           ) : null}
+
+          <CashAdvanceDetailDrawer item={detailCa} onClose={() => setDetailCa(null)} />
+          <TerBracketDetailDrawer item={detailTer} onClose={() => setDetailTer(null)} />
+
+          <DetailDrawer
+            open={Boolean(detailComp)}
+            onClose={() => setDetailComp(null)}
+            maxWidthClass="max-w-md"
+            title={detailComp ? `${detailComp.code} — ${detailComp.name}` : "Detail Komponen"}
+            footer={detailComp ? <Link href={`/hr/payroll/components/${detailComp.id}/edit`} className="inline-flex min-h-9 items-center rounded-xl bg-[var(--primary)] px-3.5 text-xs font-semibold text-[var(--primary-fg)]">Edit Komponen</Link> : null}
+          >
+            {detailComp ? (
+              <DetailKeyValueGrid items={[
+                { label: "Jenis", value: detailComp.component_type },
+                { label: "Kena Pajak", value: detailComp.is_taxable ? "Ya" : "Tidak" },
+                { label: "Tarif (%)", value: detailComp.rate_percent ? `${detailComp.rate_percent}%` : null, mono: true },
+                { label: "Nominal Tetap", value: detailComp.fixed_amount ? formatIdr(detailComp.fixed_amount) : null, mono: true },
+                { label: "Plafon Upah", value: detailComp.wage_cap_amount ? formatIdr(detailComp.wage_cap_amount) : "Tanpa plafon", mono: true },
+                { label: "Status", value: detailComp.is_active ? "Aktif" : "Nonaktif" },
+                { label: "Berlaku Mulai", value: detailComp.effective_from, mono: true },
+                { label: "Berlaku Sampai", value: detailComp.effective_to ?? "Masih berlaku", mono: true },
+              ]} />
+            ) : null}
+          </DetailDrawer>
+
+          <DetailDrawer open={Boolean(editTer)} onClose={() => setEditTer(null)} maxWidthClass="max-w-sm" title="Atur Masa Berlaku TER Kustom">
+            <form onSubmit={(e: FormEvent) => { e.preventDefault(); patchTer.mutate(); }} className="space-y-3">
+              <div className="space-y-1 text-xs font-semibold">
+                <label htmlFor="ter-end" className="block">Berlaku Sampai (kosongkan jika aktif)</label>
+                <CraftDateInput id="ter-end" value={editTerEnd} onChange={setEditTerEnd} />
+              </div>
+              <div className="flex justify-end gap-2">
+                <ActionButton type="button" variant="secondary" onClick={() => setEditTer(null)}>Batal</ActionButton>
+                <ActionButton type="submit" disabled={patchTer.isPending}>Simpan</ActionButton>
+              </div>
+            </form>
+          </DetailDrawer>
         </div>
       )}
     </HrPageShell>

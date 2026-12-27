@@ -37,6 +37,7 @@ import {
   validateReportDateRange,
 } from "./exports-config";
 import { formatImportDateTime } from "./import-config";
+import { ReportExportDetailDrawer } from "@/features/settings/SettingsDetailDrawers";
 import { ReportSchedulesPanel } from "./ReportSchedulesPanel";
 
 type ExportHistoryRow = ReportExportJobDto & Record<string, unknown>;
@@ -75,6 +76,7 @@ export function ReportExportsSection({
     setOutletId(activeOutletId ?? "");
   }, [activeOutletId]);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [viewJob, setViewJob] = useState<ReportExportJobDto | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ReportExportJobDto | null>(null);
 
   const historyQuery = useQuery({
@@ -258,6 +260,8 @@ export function ReportExportsSection({
         sortable: false,
         render: (_v: unknown, r: ExportHistoryRow) => (
           <RowActions
+            onView={() => setViewJob(r)}
+            viewLabel={`Detail ekspor ${labelReportType(r.report_type)}`}
             primaryAction={
               <button
                 type="button"
@@ -387,9 +391,12 @@ export function ReportExportsSection({
             searchPlaceholder="Cari riwayat ekspor laporan..."
             emptyMessage="Belum ada riwayat ekspor laporan operasional."
             enableColumnToggle
+            enableAuditDrawer={false}
             onRefresh={() => void historyQuery.refetch()}
           />
         )}
+
+        <ReportExportDetailDrawer job={viewJob} onClose={() => setViewJob(null)} />
 
         <ConfirmDialog
           open={Boolean(deleteTarget)}

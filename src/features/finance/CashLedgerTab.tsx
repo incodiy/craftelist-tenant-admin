@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CraftSelect, formatIdr, StatusBadge } from "@craftelist/ui/primitives";
+import { CraftSelect, formatIdr, RowActions, StatusBadge } from "@craftelist/ui/primitives";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import { useState, type FormEvent } from "react";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
@@ -12,6 +12,7 @@ import {
   type CreateCashLedgerRequest,
 } from "../../lib/f7-api";
 import { useTenantContextStore } from "../../stores/tenant-context";
+import { CashLedgerDetailDrawer } from "./FinanceDetailDrawers";
 
 const ENTRY_KIND_OPTIONS: CreateCashLedgerRequest["entry_kind"][] = [
   "OPERATIONAL_EXPENSE",
@@ -119,6 +120,7 @@ export function CashLedgerTab() {
     isOwner ? "" : "BISNIS",
   );
   const [showForm, setShowForm] = useState(false);
+  const [detailEntry, setDetailEntry] = useState<CashLedgerEntryDto | null>(null);
 
   // SP-07: allocation starts empty — user MUST explicitly pick BISNIS or PRIBADI.
   const [allocation, setAllocation] = useState<"" | "BISNIS" | "PRIBADI">("");
@@ -318,6 +320,20 @@ export function CashLedgerTab() {
             isLoading={ledgerQuery.isLoading}
             searchPlaceholder="Cari jenis entri atau catatan kas..."
             emptyMessage="Belum ada entri buku kas pada filter ini."
+            enableRowDuplicate={false}
+            enableAuditDrawer={false}
+            onRowClick={(row) => setDetailEntry(row)}
+            onRefresh={() => void ledgerQuery.refetch()}
+            actions={(row) => (
+              <RowActions
+                onView={() => setDetailEntry(row)}
+                viewLabel="Lihat detail entri kas"
+              />
+            )}
+          />
+          <CashLedgerDetailDrawer
+            entry={detailEntry}
+            onClose={() => setDetailEntry(null)}
           />
           <div className="flex items-center justify-between text-xs text-[var(--color-espresso-muted)]">
             <span>Total entri: {total}</span>

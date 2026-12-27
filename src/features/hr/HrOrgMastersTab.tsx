@@ -1,12 +1,12 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import {
   ActionButton,
   ConfirmDialog,
   CraftSelect,
-  CraftTimeInput,
   ErrorState,
   RowActions,
   StatusBadge,
@@ -16,13 +16,20 @@ import { SettingsFeedbackBanner, type SettingsFeedbackState } from "@/features/s
 import {
   createDepartment,
   createPosition,
-  createShiftTemplate,
   deleteDepartment,
+  deletePosition,
+  deleteShiftTemplate,
   listDepartments,
   listPositions,
   listShiftTemplates,
+  updateDepartment,
+  updatePosition,
+  type DepartmentDto,
+  type JobPositionDto,
+  type WorkShiftTemplateDto,
 } from "@/lib/hr-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
+import { DepartmentEditModal, PositionEditModal } from "./HrMasterEditModals";
 
 export function HrOrgMastersTab() {
   const qc = useQueryClient();
@@ -35,13 +42,11 @@ export function HrOrgMastersTab() {
   const [posDeptId, setPosDeptId] = useState("");
   const [posCode, setPosCode] = useState("");
   const [posName, setPosName] = useState("");
-  const [shCode, setShCode] = useState("");
-  const [shName, setShName] = useState("");
-  const [shStart, setShStart] = useState("08:00");
-  const [shEnd, setShEnd] = useState("16:00");
-  const [shCross, setShCross] = useState(false);
-  const [shGrace, setShGrace] = useState("10");
-  const [delDept, setDelDept] = useState<{ id: string; name: string } | null>(null);
+  const [editDept, setEditDept] = useState<DepartmentDto | null>(null);
+  const [delDept, setDelDept] = useState<DepartmentDto | null>(null);
+  const [editPos, setEditPos] = useState<JobPositionDto | null>(null);
+  const [delPos, setDelPos] = useState<JobPositionDto | null>(null);
+  const [delShift, setDelShift] = useState<WorkShiftTemplateDto | null>(null);
   const [feedback, setFeedback] = useState<SettingsFeedbackState>(null);
 
   const deptQ = useQuery({
@@ -95,24 +100,52 @@ export function HrOrgMastersTab() {
     onError: (e) => setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal menambah jabatan." }),
   });
 
-  const addShift = useMutation({
-    mutationFn: () =>
-      createShiftTemplate(auth, {
-        code: shCode.trim(),
-        name: shName.trim(),
-        start_time: `${shStart}:00`,
-        end_time: `${shEnd}:00`,
-        crosses_midnight: shCross,
-        grace_minutes_late: Number(shGrace) || 0,
-        break_minutes: 45,
-      }),
+  const updDept = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: { name: string; is_active: boolean } }) =>
+      updateDepartment(auth, id, body),
     onSuccess: () => {
-      setShCode("");
-      setShName("");
-      setFeedback({ kind: "success", text: "Template shift ditambahkan." });
+      setEditDept(null);
+      setFeedback({ kind: "success", text: "Departemen diperbarui." });
+      void qc.invalidateQueries({ queryKey: ["hr", "departments"] });
+    },
+    onError: (e) => setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal memperbarui departemen." }),
+  });
+
+  const updPos = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: { department_id: string; name: string; is_active: boolean } }) =>
+      updatePosition(auth, id, body),
+    onSuccess: () => {
+      setEditPos(null);
+      setFeedback({ kind: "success", text: "Jabatan diperbarui." });
+      void qc.invalidateQueries({ queryKey: ["hr", "positions"] });
+    },
+    onError: (e) => setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal memperbarui jabatan." }),
+  });
+
+  const rmPos = useMutation({
+    mutationFn: (id: string) => deletePosition(auth, id),
+    onSuccess: () => {
+      setDelPos(null);
+      setFeedback({ kind: "success", text: "Jabatan dihapus." });
+      void qc.invalidateQueries({ queryKey: ["hr", "positions"] });
+    },
+    onError: (e) => {
+      setDelPos(null);
+      setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal menghapus jabatan." });
+    },
+  });
+
+  const rmShift = useMutation({
+    mutationFn: (id: string) => deleteShiftTemplate(auth, id),
+    onSuccess: () => {
+      setDelShift(null);
+      setFeedback({ kind: "success", text: "Template shift dihapus." });
       void qc.invalidateQueries({ queryKey: ["hr", "shifts"] });
     },
-    onError: (e) => setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal menambah shift." }),
+    onError: (e) => {
+      setDelShift(null);
+      setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal menghapus template shift." });
+    },
   });
 
   const inputCls =
@@ -143,8 +176,14 @@ export function HrOrgMastersTab() {
                 <div>
                   <span className="font-mono font-semibold text-[var(--primary)]">{d.code}</span>{" "}
                   <span className="text-[var(--text)]">{d.name}</span>
+                  {!d.is_active ? <span className="ml-2 text-[10px] text-[var(--text-muted)]">(Nonaktif)</span> : null}
                 </div>
-                <RowActions onDelete={() => setDelDept({ id: d.id, name: d.name })} />
+                <RowActions
+                  onEdit={() => setEditDept(d)}
+                  editLabel={`Edit ${d.name}`}
+                  onDelete={() => setDelDept(d)}
+                  deleteLabel={`Hapus ${d.name}`}
+                />
               </div>
             ))}
           </div>
@@ -174,12 +213,18 @@ export function HrOrgMastersTab() {
           </form>
           <div className="divide-y divide-[var(--border)] text-xs">
             {(posQ.data?.data ?? []).map((p) => (
-              <div key={p.id} className="flex items-center justify-between py-2">
-                <div>
+              <div key={p.id} className="flex items-center justify-between gap-2 py-2">
+                <div className="min-w-0">
                   <span className="font-mono font-semibold text-[var(--primary)]">{p.code}</span>{" "}
                   <span className="text-[var(--text)]">{p.name}</span>
+                  <StatusBadge label={p.department_name ?? "-"} tone="neutral" />
                 </div>
-                <StatusBadge label={p.department_name ?? "-"} tone="neutral" />
+                <RowActions
+                  onEdit={() => setEditPos(p)}
+                  editLabel={`Edit ${p.name}`}
+                  onDelete={() => setDelPos(p)}
+                  deleteLabel={`Hapus ${p.name}`}
+                />
               </div>
             ))}
           </div>
@@ -187,51 +232,91 @@ export function HrOrgMastersTab() {
       </div>
 
       <SurfaceCard className="space-y-3">
-        <h2 className="text-sm font-bold text-[var(--text)]">Template Shift (Mendukung Lintas Tengah Malam)</h2>
-        {shiftQ.isError ? <ErrorState message={shiftQ.error.message} onRetry={() => void shiftQ.refetch()} /> : null}
-        <form
-          onSubmit={(e: FormEvent) => {
-            e.preventDefault();
-            addShift.mutate();
-          }}
-          className="grid gap-2 md:grid-cols-6 md:items-end"
-        >
-          <input required placeholder="Kode (MALAM)" value={shCode} onChange={(e) => setShCode(e.target.value)} className={`${inputCls} font-mono uppercase`} />
-          <input required placeholder="Nama Shift" value={shName} onChange={(e) => setShName(e.target.value)} className={inputCls} />
-          <CraftTimeInput id="hr-shift-start" ariaLabel="Jam mulai shift" value={shStart} onChange={setShStart} allowClear={false} />
-          <CraftTimeInput id="hr-shift-end" ariaLabel="Jam selesai shift" value={shEnd} onChange={setShEnd} allowClear={false} />
-          <label className="flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border)] px-3 text-xs">
-            <input type="checkbox" checked={shCross} onChange={(e) => setShCross(e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
-            Lintas Hari
-          </label>
-          <div className="flex gap-2">
-            <input type="number" min={0} value={shGrace} onChange={(e) => setShGrace(e.target.value)} placeholder="Toleransi" className={`${inputCls} font-mono tabular-nums`} />
-            <ActionButton type="submit" disabled={addShift.isPending}>Simpan</ActionButton>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-[var(--text)]">Template Shift (Mendukung Lintas Tengah Malam)</h2>
+            <p className="text-xs text-[var(--text-muted)]">Gunakan halaman 2-kolom untuk menambah atau mengubah jam kerja, toleransi, dan jeda istirahat.</p>
           </div>
-        </form>
+          <Link
+            href="/hr/shifts/create"
+            className="inline-flex min-h-9 items-center rounded-xl bg-[var(--primary)] px-3.5 text-xs font-semibold text-[var(--primary-fg)] hover:opacity-90"
+          >
+            + Tambah Template Shift
+          </Link>
+        </div>
+        {shiftQ.isError ? <ErrorState message={shiftQ.error.message} onRetry={() => void shiftQ.refetch()} /> : null}
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {(shiftQ.data?.data ?? []).map((s) => (
-            <div key={s.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-3 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <strong className="text-[var(--text)]">{s.name}</strong>
-                {s.crosses_midnight ? <StatusBadge label="Lintas Hari" tone="warning" /> : <StatusBadge label="Harian" tone="neutral" />}
+            <div key={s.id} className="flex flex-col justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-3 text-xs">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="text-[var(--text)]">{s.name}</strong>
+                  {s.crosses_midnight ? <StatusBadge label="Lintas Hari" tone="warning" /> : <StatusBadge label="Harian" tone="neutral" />}
+                </div>
+                <p className="mt-1 font-mono tabular-nums text-[var(--text-muted)]">
+                  {s.code} · {s.start_time} – {s.end_time} · Toleransi {s.grace_minutes_late} mnt · Istirahat {s.break_minutes} mnt
+                </p>
               </div>
-              <p className="mt-1 font-mono tabular-nums text-[var(--text-muted)]">
-                {s.start_time} – {s.end_time} · Toleransi {s.grace_minutes_late} mnt
-              </p>
+              <div className="flex items-center justify-between border-t border-[var(--border)]/60 pt-2">
+                <StatusBadge label={s.is_active ? "Aktif" : "Nonaktif"} tone={s.is_active ? "success" : "neutral"} />
+                <div className="flex items-center gap-1.5">
+                  <Link
+                    href={`/hr/shifts/${s.id}/edit`}
+                    className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]/50 hover:text-[var(--primary)]"
+                  >
+                    Edit
+                  </Link>
+                  <RowActions onDelete={() => setDelShift(s)} deleteLabel={`Hapus ${s.name}`} />
+                </div>
+              </div>
             </div>
           ))}
         </div>
       </SurfaceCard>
+
+      <DepartmentEditModal
+        item={editDept}
+        saving={updDept.isPending}
+        onClose={() => setEditDept(null)}
+        onSave={(id, body) => updDept.mutate({ id, body })}
+      />
+      <PositionEditModal
+        item={editPos}
+        departments={deptQ.data?.data ?? []}
+        saving={updPos.isPending}
+        onClose={() => setEditPos(null)}
+        onSave={(id, body) => updPos.mutate({ id, body })}
+      />
 
       <ConfirmDialog
         open={Boolean(delDept)}
         title="Hapus Departemen?"
         description={delDept ? `Departemen "${delDept.name}" akan dinonaktifkan bila tidak memiliki karyawan aktif.` : ""}
         confirmLabel="Ya, Hapus"
+        danger
         loading={rmDept.isPending}
         onCancel={() => setDelDept(null)}
         onConfirm={() => delDept && rmDept.mutate(delDept.id)}
+      />
+      <ConfirmDialog
+        open={Boolean(delPos)}
+        title="Hapus Jabatan?"
+        description={delPos ? `Jabatan "${delPos.name}" akan dinonaktifkan bila tidak memiliki karyawan aktif.` : ""}
+        confirmLabel="Ya, Hapus"
+        danger
+        loading={rmPos.isPending}
+        onCancel={() => setDelPos(null)}
+        onConfirm={() => delPos && rmPos.mutate(delPos.id)}
+      />
+      <ConfirmDialog
+        open={Boolean(delShift)}
+        title="Hapus Template Shift?"
+        description={delShift ? `Template shift "${delShift.name}" akan dinonaktifkan bila tidak dipakai jadwal mendatang.` : ""}
+        confirmLabel="Ya, Hapus"
+        danger
+        loading={rmShift.isPending}
+        onCancel={() => setDelShift(null)}
+        onConfirm={() => delShift && rmShift.mutate(delShift.id)}
       />
     </div>
   );

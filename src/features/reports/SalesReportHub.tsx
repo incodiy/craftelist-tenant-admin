@@ -8,11 +8,13 @@ import {
   CraftDateInput,
   EmptyState,
   ErrorState,
+  RowActions,
   SkeletonBlock,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { ReportsPageShell } from "./ReportsSubNav";
+import { SalesRollupDetailDrawer } from "./ReportDetailDrawers";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import {
@@ -40,6 +42,7 @@ export function SalesReportHub() {
   const init = useMemo(() => defaultMonthRange(), []);
   const [dateFrom, setDateFrom] = useState(init.dateFrom);
   const [dateTo, setDateTo] = useState(init.dateTo);
+  const [viewPoint, setViewPoint] = useState<SalesReportPointDto | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
   const q = useQuery({
@@ -169,10 +172,15 @@ export function SalesReportHub() {
                   columns={columns}
                   searchPlaceholder="Cari tanggal rollup..."
                   emptyMessage="Rollup harian belum terisi."
+                  enableAuditDrawer={false}
+                  actions={(row) => (
+                    <RowActions onView={() => setViewPoint(row)} viewLabel={`Detail penjualan ${row.metric_date}`} />
+                  )}
                   onRefresh={() => void q.refetch()}
                 />
               )}
             </SurfaceCard>
+            <SalesRollupDetailDrawer point={viewPoint} onClose={() => setViewPoint(null)} />
           </>
         ) : null}
       </div>

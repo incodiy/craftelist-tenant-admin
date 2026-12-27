@@ -9,6 +9,7 @@ import {
   ConfirmDialog,
   ErrorState,
   formatIdr,
+  RowActions,
   SkeletonBlock,
   StatCard,
   StatusBadge,
@@ -25,6 +26,7 @@ import {
   type PayrollItemDto,
 } from "@/lib/hr-full-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
+import { PayrollItemDetailDrawer } from "./HrDetailDrawers";
 import { HrPageShell } from "./HrSubNav";
 
 type ItemRow = PayrollItemDto & Record<string, unknown>;
@@ -35,6 +37,7 @@ export function PayrollRunDetailPage({ runId }: { runId: string }) {
   const { accessToken, activeTenantId, hydrate } = useTenantContextStore();
   const [feedback, setFeedback] = useState<SettingsFeedbackState>(null);
   const [confirmPay, setConfirmPay] = useState(false);
+  const [detailItem, setDetailItem] = useState<PayrollItemDto | null>(null);
 
   useEffect(() => {
     hydrate();
@@ -167,12 +170,24 @@ export function PayrollRunDetailPage({ runId }: { runId: string }) {
             exportFilename={`payroll-${run.period_year}-${run.period_month}`}
             enableRowDuplicate={false}
             enableAuditDrawer={false}
+            onRowClick={(row) => setDetailItem(row)}
             onRefresh={() => void q.refetch()}
             actions={(row) => (
-              <ActionButton variant="secondary" onClick={() => void handleSlip(row)}>
-                Slip PDF
-              </ActionButton>
+              <RowActions
+                onView={() => setDetailItem(row)}
+                viewLabel={`Pratinjau slip ${row.employee_name}`}
+                primaryAction={
+                  <ActionButton variant="secondary" onClick={() => void handleSlip(row)} className="h-8 rounded-lg px-2.5 text-[11px]">
+                    Slip PDF
+                  </ActionButton>
+                }
+              />
             )}
+          />
+          <PayrollItemDetailDrawer
+            item={detailItem}
+            onClose={() => setDetailItem(null)}
+            onDownloadPdf={(it) => void handleSlip(it)}
           />
         </div>
       )}

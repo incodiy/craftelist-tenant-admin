@@ -1,14 +1,18 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ActionButton,
+  ConfirmDialog,
   CraftDateInput,
   CraftSelect,
   CraftSlidingTabs,
   ErrorState,
   formatIdr,
+  RowActions,
   StatCard,
   StatusBadge,
   SurfaceCard,
@@ -20,6 +24,7 @@ import {
   activateCutover,
   closePeriod,
   createJournal,
+  deleteRecurringExpense,
   getCutover,
   getInventoryReconciliation,
   getTrialBalance,
@@ -40,6 +45,12 @@ import {
   type TrialBalanceRowDto,
 } from "@/lib/finance-gl-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
+import {
+  AccountLedgerDrawer,
+  DepreciationDetailDrawer,
+  JournalDetailDrawer,
+} from "./FinanceDetailDrawers";
+import { CoaFormModal, MappingRuleModal } from "./FinanceGlModals";
 import { FinancePageShell } from "./FinanceSubNav";
 
 type TbRow = TrialBalanceRowDto & Record<string, unknown>;
@@ -50,6 +61,7 @@ type DepRow = AssetDepreciationRunDto & Record<string, unknown>;
 type RecRow = RecurringExpenseDto & Record<string, unknown>;
 
 export function FinanceGlHub() {
+  const router = useRouter();
   const qc = useQueryClient();
   const { accessToken, activeTenantId, activeRole, hydrate } = useTenantContextStore();
   const [tab, setTab] = useState<"tb" | "journals" | "coa" | "cutover" | "assets">("tb");
@@ -60,14 +72,19 @@ export function FinanceGlHub() {
   const [drAcc, setDrAcc] = useState("");
   const [crAcc, setCrAcc] = useState("");
   const [jAmount, setJAmount] = useState("");
-
   const [cutCash, setCutCash] = useState("0");
   const [cutDate, setCutDate] = useState(() => getLocalTodayIso());
+
+  const [detailJe, setDetailJe] = useState<JournalEntryDto | null>(null);
+  const [detailTb, setDetailTb] = useState<TrialBalanceRowDto | null>(null);
+  const [detailDep, setDetailDep] = useState<AssetDepreciationRunDto | null>(null);
+  const [coaModalOpen, setCoaModalOpen] = useState(false);
+  const [editingCoa, setEditingCoa] = useState<ChartOfAccountDto | null>(null);
+  const [editingMap, setEditingMap] = useState<AccountMappingRuleDto | null>(null);
+  const [delRec, setDelRec] = useState<RecurringExpenseDto | null>(null);
   const now = new Date();
 
-  useEffect(() => {
-    hydrate();
-  }, [hydrate]);
+  useEffect(() => { hydrate(); }, [hydrate]);
   const auth = { token: accessToken, tenantId: activeTenantId };
   const allowed = activeRole === "OWNER" || activeRole === "FINANCE_ADMIN";
 
@@ -115,6 +132,7 @@ export function FinanceGlHub() {
   const revJe = useMutation({
     mutationFn: (id: string) => reverseJournal(auth, id),
     onSuccess: () => {
+      setDetailJe(null);
       setFeedback({ kind: "success", text: "Jurnal pembalik (reversal) dibuat." });
       void qc.invalidateQueries({ queryKey: ["fin-gl"] });
     },
@@ -155,6 +173,19 @@ export function FinanceGlHub() {
     onError: (e) => setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal memproses penyusutan." }),
   });
 
+  const rmRec = useMutation({
+    mutationFn: (id: string) => deleteRecurringExpense(auth, id),
+    onSuccess: () => {
+      setDelRec(null);
+      setFeedback({ kind: "success", text: "Beban rutin berhasil dihapus." });
+      void qc.invalidateQueries({ queryKey: ["fin-gl", "rec"] });
+    },
+    onError: (e) => {
+      setDelRec(null);
+      setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal menghapus beban rutin." });
+    },
+  });
+
   const tbCols: CraftTableProps<TbRow>["columns"] = [
     { key: "code", label_id: "Kode", label_en: "Code", render: (v) => <span className="font-mono text-xs font-bold text-[var(--primary)]">{String(v)}</span> },
     { key: "name", label_id: "Nama Akun", label_en: "Name" },
@@ -177,6 +208,7 @@ export function FinanceGlHub() {
     { key: "name", label_id: "Nama Akun", label_en: "Name" },
     { key: "account_type", label_id: "Tipe", label_en: "Type" },
     { key: "normal_balance", label_id: "Saldo Normal", label_en: "Normal" },
+    { key: "is_system_account", label_id: "Sifat", label_en: "Kind", render: (_v, r) => <StatusBadge label={r.is_system_account ? "Sistem" : r.is_active ? "Kustom" : "Nonaktif"} tone={r.is_system_account ? "neutral" : r.is_active ? "success" : "warning"} /> },
   ];
 
   const mapCols: CraftTableProps<MapRow>["columns"] = [
@@ -197,9 +229,11 @@ export function FinanceGlHub() {
     { key: "cadence", label_id: "Siklus", label_en: "Cadence", render: (v) => <StatusBadge label={String(v)} tone="info" /> },
     { key: "amount", label_id: "Nominal", label_en: "Amount", align: "right", render: (v) => <span className="font-mono text-xs tabular-nums">{formatIdr(String(v))}</span> },
     { key: "next_run_date", label_id: "Jatuh Tempo", label_en: "Next" },
+    { key: "is_active", label_id: "Status", label_en: "Status", render: (v) => <StatusBadge label={v ? "Aktif" : "Nonaktif"} tone={v ? "success" : "neutral"} dot /> },
   ];
 
-  const accOpts = (coaQ.data?.data ?? []).map((a) => ({ value: a.id, label: `${a.code} — ${a.name}` }));
+  const coaList = coaQ.data?.data ?? [];
+  const accOpts = coaList.map((a) => ({ value: a.id, label: `${a.code} — ${a.name}` }));
   const inputCls = "min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm";
 
   return (
@@ -238,7 +272,7 @@ export function FinanceGlHub() {
                 </div>
               ) : null}
               {tbQ.isError ? <ErrorState message={tbQ.error.message} onRetry={() => void tbQ.refetch()} /> : null}
-              <CraftTable<TbRow> tableId="fin-gl-tb" tier="enterprise" language="id" data={(tbQ.data?.data ?? []) as TbRow[]} columns={tbCols} isLoading={tbQ.isLoading} emptyMessage="Belum ada akun CoA. Buka tab CoA & 16 Mapping untuk provisioning." enableExport exportFilename="craftelist-trial-balance" enableRowDuplicate={false} enableAuditDrawer={false} onRefresh={() => void tbQ.refetch()} />
+              <CraftTable<TbRow> tableId="fin-gl-tb" tier="enterprise" language="id" data={(tbQ.data?.data ?? []) as TbRow[]} columns={tbCols} isLoading={tbQ.isLoading} emptyMessage="Belum ada akun CoA. Buka tab CoA & 16 Mapping untuk provisioning." enableExport exportFilename="craftelist-trial-balance" enableRowDuplicate={false} enableAuditDrawer={false} onRowClick={(r) => setDetailTb(r)} onRefresh={() => void tbQ.refetch()} actions={(r) => <RowActions onView={() => setDetailTb(r)} viewLabel={`Buku besar ${r.code}`} />} />
             </div>
           ) : null}
 
@@ -246,6 +280,7 @@ export function FinanceGlHub() {
             <div className="space-y-4">
               <SurfaceCard className="space-y-3">
                 <h2 className="text-sm font-bold">Posting Jurnal Manual Berimbang (Bisnis Saja)</h2>
+                {coaQ.isError ? <ErrorState message={coaQ.error.message} onRetry={() => void coaQ.refetch()} /> : null}
                 <form onSubmit={(e: FormEvent) => { e.preventDefault(); addJe.mutate(); }} className="grid gap-3 md:grid-cols-5 md:items-end">
                   <div className="space-y-1 text-xs"><label htmlFor="je-d" className="block font-semibold text-[var(--text-muted)]">Tanggal</label><CraftDateInput id="je-d" value={jDate} onChange={setJDate} /></div>
                   <CraftSelect id="je-dr" label="Akun Debit" value={drAcc} onChange={setDrAcc} placeholder="Pilih Debit" options={accOpts} />
@@ -256,18 +291,20 @@ export function FinanceGlHub() {
                 </form>
               </SurfaceCard>
               {jeQ.isError ? <ErrorState message={jeQ.error.message} onRetry={() => void jeQ.refetch()} /> : null}
-              <CraftTable<JeRow> tableId="fin-gl-journals" tier="enterprise" language="id" data={(jeQ.data?.data ?? []) as JeRow[]} columns={jeCols} isLoading={jeQ.isLoading} emptyMessage="Belum ada jurnal diposting." enableRowDuplicate={false} enableAuditDrawer={false} onRefresh={() => void jeQ.refetch()} actions={(r) => r.status === "POSTED" ? <ActionButton variant="secondary" onClick={() => revJe.mutate(r.id)}>Reversal</ActionButton> : null} />
+              <CraftTable<JeRow> tableId="fin-gl-journals" tier="enterprise" language="id" data={(jeQ.data?.data ?? []) as JeRow[]} columns={jeCols} isLoading={jeQ.isLoading} emptyMessage="Belum ada jurnal diposting." enableRowDuplicate={false} enableAuditDrawer={false} onRowClick={(r) => setDetailJe(r)} onRefresh={() => void jeQ.refetch()} actions={(r) => <RowActions onView={() => setDetailJe(r)} viewLabel={`Lihat baris Dr/Cr ${r.entry_no}`} primaryAction={r.status === "POSTED" ? <ActionButton variant="secondary" onClick={() => revJe.mutate(r.id)} className="h-8 rounded-lg px-2.5 text-[11px]">Reversal</ActionButton> : null} />} />
             </div>
           ) : null}
 
           {tab === "coa" ? (
             <div className="space-y-4">
-              <div className="flex justify-end">
+              <div className="flex flex-wrap justify-end gap-2">
+                <ActionButton variant="secondary" onClick={() => { setEditingCoa(null); setCoaModalOpen(true); }}>+ Tambah Akun Kustom</ActionButton>
                 <ActionButton disabled={provMut.isPending} onClick={() => provMut.mutate()}>Provision CoA Standar Bakery &amp; 16 Mapping</ActionButton>
               </div>
               {coaQ.isError ? <ErrorState message={coaQ.error.message} onRetry={() => void coaQ.refetch()} /> : null}
-              <CraftTable<CoaRow> tableId="fin-gl-coa" tier="enterprise" language="id" data={(coaQ.data?.data ?? []) as CoaRow[]} columns={coaCols} isLoading={coaQ.isLoading} emptyMessage="Belum ada Bagan Akun." enableRowDuplicate={false} enableAuditDrawer={false} onRefresh={() => void coaQ.refetch()} />
-              <CraftTable<MapRow> tableId="fin-gl-maps" tier="enterprise" language="id" data={(mapQ.data?.data ?? []) as MapRow[]} columns={mapCols} isLoading={mapQ.isLoading} emptyMessage="Belum ada aturan mapping." enableRowDuplicate={false} enableAuditDrawer={false} onRefresh={() => void mapQ.refetch()} />
+              <CraftTable<CoaRow> tableId="fin-gl-coa" tier="enterprise" language="id" data={coaList as CoaRow[]} columns={coaCols} isLoading={coaQ.isLoading} emptyMessage="Belum ada Bagan Akun." enableRowDuplicate={false} enableAuditDrawer={false} onRefresh={() => void coaQ.refetch()} actions={(r) => <RowActions onEdit={() => { setEditingCoa(r); setCoaModalOpen(true); }} editLabel={`Edit akun ${r.code}`} />} />
+              {mapQ.isError ? <ErrorState message={mapQ.error.message} onRetry={() => void mapQ.refetch()} /> : null}
+              <CraftTable<MapRow> tableId="fin-gl-maps" tier="enterprise" language="id" data={(mapQ.data?.data ?? []) as MapRow[]} columns={mapCols} isLoading={mapQ.isLoading} emptyMessage="Belum ada aturan mapping." enableRowDuplicate={false} enableAuditDrawer={false} onRefresh={() => void mapQ.refetch()} actions={(r) => <RowActions onEdit={() => setEditingMap(r)} editLabel={`Ubah mapping ${r.event_type}`} />} />
             </div>
           ) : null}
 
@@ -310,13 +347,23 @@ export function FinanceGlHub() {
 
           {tab === "assets" ? (
             <div className="space-y-4">
-              <div className="flex justify-end">
+              <div className="flex flex-wrap justify-end gap-2">
+                <Link href="/finance/gl/recurring/create" className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold hover:bg-[var(--surface-elevated)]">+ Tambah Beban Rutin</Link>
                 <ActionButton disabled={depMut.isPending} onClick={() => depMut.mutate()}>Jalankan Penyusutan Bulan Ini</ActionButton>
               </div>
-              <CraftTable<DepRow> tableId="fin-gl-dep" tier="enterprise" language="id" data={(depQ.data?.data ?? []) as DepRow[]} columns={depCols} isLoading={depQ.isLoading} emptyMessage="Belum ada riwayat penyusutan aset." enableRowDuplicate={false} enableAuditDrawer={false} onRefresh={() => void depQ.refetch()} />
-              <CraftTable<RecRow> tableId="fin-gl-rec" tier="enterprise" language="id" data={(recQ.data?.data ?? []) as RecRow[]} columns={recCols} isLoading={recQ.isLoading} emptyMessage="Belum ada beban rutin terdaftar." enableRowDuplicate={false} enableAuditDrawer={false} onRefresh={() => void recQ.refetch()} />
+              {depQ.isError ? <ErrorState message={depQ.error.message} onRetry={() => void depQ.refetch()} /> : null}
+              <CraftTable<DepRow> tableId="fin-gl-dep" tier="enterprise" language="id" data={(depQ.data?.data ?? []) as DepRow[]} columns={depCols} isLoading={depQ.isLoading} emptyMessage="Belum ada riwayat penyusutan aset." enableRowDuplicate={false} enableAuditDrawer={false} onRowClick={(r) => setDetailDep(r)} onRefresh={() => void depQ.refetch()} actions={(r) => <RowActions onView={() => setDetailDep(r)} viewLabel="Lihat detail penyusutan" />} />
+              {recQ.isError ? <ErrorState message={recQ.error.message} onRetry={() => void recQ.refetch()} /> : null}
+              <CraftTable<RecRow> tableId="fin-gl-rec" tier="enterprise" language="id" data={(recQ.data?.data ?? []) as RecRow[]} columns={recCols} isLoading={recQ.isLoading} emptyMessage="Belum ada beban rutin terdaftar." enableRowDuplicate={false} enableAuditDrawer={false} onRefresh={() => void recQ.refetch()} actions={(r) => <RowActions onEdit={() => router.push(`/finance/gl/recurring/${r.id}/edit`)} editLabel={`Edit ${r.name}`} onDelete={() => setDelRec(r)} deleteLabel={`Hapus ${r.name}`} />} />
             </div>
           ) : null}
+
+          <JournalDetailDrawer entry={detailJe} onClose={() => setDetailJe(null)} onReverse={(id) => revJe.mutate(id)} reversing={revJe.isPending} />
+          <AccountLedgerDrawer auth={auth} account={detailTb} onClose={() => setDetailTb(null)} />
+          <DepreciationDetailDrawer run={detailDep} onClose={() => setDetailDep(null)} />
+          <CoaFormModal auth={auth} open={coaModalOpen} editing={editingCoa} accounts={coaList} onClose={() => setCoaModalOpen(false)} onFeedback={setFeedback} />
+          <MappingRuleModal auth={auth} mapping={editingMap} accounts={coaList} onClose={() => setEditingMap(null)} onFeedback={setFeedback} />
+          <ConfirmDialog open={Boolean(delRec)} title="Hapus Beban Rutin?" description={delRec ? `Beban rutin "${delRec.name}" akan dinonaktifkan.` : ""} confirmLabel="Ya, Hapus" danger loading={rmRec.isPending} onCancel={() => setDelRec(null)} onConfirm={() => delRec && rmRec.mutate(delRec.id)} />
         </div>
       )}
     </FinancePageShell>

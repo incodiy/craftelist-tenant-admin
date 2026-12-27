@@ -6,7 +6,7 @@ import { CraftTable } from "@craftelist/ui/table";
 import {
   DetailDrawer,
   ErrorState,
-  Eye,
+  RowActions,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
@@ -90,6 +90,7 @@ export function GatewayWebhookLogsTab({
           enableExport
           exportFilename="craftelist-gateway-logs"
           enableColumnToggle
+          enableAuditDrawer={false}
           onRefresh={() => void logsQ.refetch()}
           columns={[
             {
@@ -182,14 +183,7 @@ export function GatewayWebhookLogsTab({
               label_id: "Aksi",
               label_en: "Actions",
               render: (_v, row) => (
-                <button
-                  type="button"
-                  aria-label="Lihat detail payload"
-                  onClick={() => setDetail(row)}
-                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--primary)] hover:text-[var(--primary)]"
-                >
-                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+                <RowActions onView={() => setDetail(row)} viewLabel="Lihat detail payload" />
               ),
             },
           ]}

@@ -93,6 +93,27 @@ export function createCapexAsset(
   );
 }
 
+export interface UpdateCapexPayload {
+  outlet_id?: string | null;
+  name?: string;
+  purchase_date?: string;
+  acquisition_cost?: string;
+  target_payback_months?: number | null;
+  notes?: string;
+}
+
+export function updateCapexAsset(
+  auth: TenantAuthOptions,
+  capexId: string,
+  payload: UpdateCapexPayload,
+) {
+  return tenantRequest<CapexAsset>(
+    `/finance/capex/${capexId}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
 export function deleteCapexAsset(auth: TenantAuthOptions, capexId: string) {
   return tenantRequest<{ deleted: boolean }>(
     `/finance/capex/${capexId}`,
