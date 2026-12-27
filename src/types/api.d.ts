@@ -2501,6 +2501,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products/{product_id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar galeri multi-foto produk (terurut primary lalu sort_order) */
+        get: operations["listProductImages"];
+        /** Simpan urutan & foto utama galeri produk (sync products.image_asset_id) */
+        put: operations["replaceProductImages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/media/{asset_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat versi aset media publik */
+        get: operations["listMediaVersions"];
+        put?: never;
+        /** Tambah versi baru aset media publik (snapshot v1 otomatis bila kosong) */
+        post: operations["createMediaVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/media/{asset_id}/versions/{version_id}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pulihkan aset media publik ke versi historis tertentu */
+        post: operations["rollbackMediaVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/media/{asset_id}/restore": {
         parameters: {
             query?: never;
@@ -5676,6 +5729,73 @@ export interface components {
             success: true;
             message: string;
             data: components["schemas"]["AssetUsageDto"][];
+        };
+        ProductImageDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            product_id: string;
+            /** Format: uuid */
+            media_asset_id: string;
+            public_url: string;
+            title?: string | null;
+            sort_order: number;
+            is_primary: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ReplaceProductImagesRequest: {
+            items: {
+                /** Format: uuid */
+                media_asset_id: string;
+                sort_order?: number;
+                is_primary?: boolean;
+            }[];
+        };
+        ProductImageListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ProductImageDto"][];
+        };
+        MediaVersionDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            media_asset_id: string;
+            version_no: number;
+            object_key: string;
+            public_url: string;
+            mime_type?: string | null;
+            size_bytes?: number | null;
+            sha256_hex?: string | null;
+            changelog?: string | null;
+            /** Format: uuid */
+            created_by_user_id?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        CreateMediaVersionRequest: {
+            /** Format: uuid */
+            source_asset_id?: string;
+            object_key?: string;
+            public_url?: string;
+            mime_type?: string;
+            size_bytes?: number;
+            sha256_hex?: string;
+            changelog?: string;
+        };
+        MediaVersionEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["MediaVersionDto"];
+        };
+        MediaVersionListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["MediaVersionDto"][];
         };
         PrivateAssetUploadRequest: {
             /** @enum {string} */
@@ -10881,6 +11001,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetUsageListEnvelope"];
+                };
+            };
+        };
+    };
+    listProductImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductImageListEnvelope"];
+                };
+            };
+        };
+    };
+    replaceProductImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceProductImagesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductImageListEnvelope"];
+                };
+            };
+        };
+    };
+    listMediaVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaVersionListEnvelope"];
+                };
+            };
+        };
+    };
+    createMediaVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMediaVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaVersionEnvelope"];
+                };
+            };
+        };
+    };
+    rollbackMediaVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaVersionEnvelope"];
                 };
             };
         };

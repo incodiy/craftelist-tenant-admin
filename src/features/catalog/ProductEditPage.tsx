@@ -23,6 +23,7 @@ import { listInventoryItems, type MasterRefItem } from "@/lib/f3-api";
 import { ALLOWED_PUBLIC_IMAGE_MIMES, uploadPublicImage } from "@/lib/media-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { getMinVariantPrice } from "./catalog-utils";
+import { ProductGalleryCard } from "./ProductGalleryCard";
 import { ProductModifierLinksCard } from "./ProductModifierLinksCard";
 import { ProductVariantsCard } from "./ProductVariantsCard";
 
@@ -220,6 +221,12 @@ export function ProductEditPage({ productId }: { productId: string }) {
               />
             </SurfaceCard>
           </form>
+
+          <ProductGalleryCard
+            auth={auth}
+            productId={productId}
+            onFeedback={setFeedback}
+          />
 
           <ProductVariantsCard
             auth={auth}

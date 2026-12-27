@@ -36,6 +36,7 @@ import {
   type PublicMediaKind,
 } from "@/lib/media-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
+import { MediaVersionButton } from "./MediaVersionButton";
 
 type FeedbackState = { kind: "success" | "error"; text: string } | null;
 
@@ -378,6 +379,7 @@ export function MediaLibraryPage() {
                       <div className="flex items-center gap-1">
                         {tab === "active" ? (
                           <>
+                            <MediaVersionButton auth={auth} asset={asset} onFeedback={setFeedback} />
                             <button
                               type="button"
                               aria-label="Edit metadata"
