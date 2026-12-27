@@ -2571,6 +2571,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/media/ingest-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ingest media remote melalui backend SSRF Guard, magic-bytes verification, sanitasi SVG, dan upload MinIO */
+        post: operations["ingestRemoteMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/media/upload-url": {
         parameters: {
             query?: never;
@@ -5660,7 +5677,7 @@ export interface components {
         };
         PublicMediaUploadRequest: {
             /** @enum {string} */
-            media_kind: "PRODUCT_IMAGE" | "TENANT_LOGO" | "STATIC_QRIS";
+            media_kind: "PRODUCT_IMAGE" | "TENANT_LOGO" | "STATIC_QRIS" | "BRAND_VIDEO" | "BRAND_AUDIO" | "BRAND_DOCUMENT" | "VECTOR_SVG";
             ext: string;
             mime_type: string;
             size_bytes?: number;
@@ -5668,11 +5685,39 @@ export interface components {
             title?: string;
             category?: string;
         };
+        IngestRemoteMediaRequest: {
+            /** Format: uri */
+            url: string;
+            /** @enum {string} */
+            media_kind?: "PRODUCT_IMAGE" | "TENANT_LOGO" | "STATIC_QRIS" | "BRAND_VIDEO" | "BRAND_AUDIO" | "BRAND_DOCUMENT" | "VECTOR_SVG";
+            title?: string;
+            category?: string;
+        };
+        IngestRemoteMediaResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            media_kind: "PRODUCT_IMAGE" | "TENANT_LOGO" | "STATIC_QRIS" | "BRAND_VIDEO" | "BRAND_AUDIO" | "BRAND_DOCUMENT" | "VECTOR_SVG";
+            public_url: string;
+            mime_type: string;
+            size_bytes: number;
+            sha256_hex: string;
+            title?: string | null;
+            category?: string | null;
+            /** Format: uuid */
+            duplicate_existing_id?: string | null;
+        };
+        IngestRemoteMediaEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["IngestRemoteMediaResponse"];
+        };
         PublicMediaAssetDto: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            media_kind: "PRODUCT_IMAGE" | "TENANT_LOGO" | "STATIC_QRIS";
+            media_kind: "PRODUCT_IMAGE" | "TENANT_LOGO" | "STATIC_QRIS" | "BRAND_VIDEO" | "BRAND_AUDIO" | "BRAND_DOCUMENT" | "VECTOR_SVG";
             public_url: string;
             mime_type?: string | null;
             size_bytes?: number | null;
@@ -10892,7 +10937,7 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
-                media_kind?: "PRODUCT_IMAGE" | "TENANT_LOGO" | "STATIC_QRIS";
+                media_kind?: "PRODUCT_IMAGE" | "TENANT_LOGO" | "STATIC_QRIS" | "BRAND_VIDEO" | "BRAND_AUDIO" | "BRAND_DOCUMENT" | "VECTOR_SVG";
                 category?: string;
                 search?: string;
                 trashed?: boolean;
@@ -11142,6 +11187,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicMediaEnvelope"];
+                };
+            };
+        };
+    };
+    ingestRemoteMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IngestRemoteMediaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestRemoteMediaEnvelope"];
                 };
             };
         };

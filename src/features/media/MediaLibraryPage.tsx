@@ -1,57 +1,53 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CraftSingleImageUpload } from "@craftelist/ui/media";
 import {
   ActionButton,
   ConfirmDialog,
   ContextualGuideBanner,
-  CraftSelect,
   DetailDrawer,
   Download,
   EmptyState,
   ErrorState,
   ExternalLink,
-  Pencil,
-  RotateCcw,
   Search,
   SkeletonBlock,
   StatCard,
   StatusBadge,
   SurfaceCard,
-  Trash2,
 } from "@craftelist/ui/primitives";
 import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
 import { TenantScopeBadge } from "@/components/TenantScopeBadge";
 import {
+  PUBLIC_MEDIA_KIND_LABELS,
   deletePublicMedia,
   getPublicMediaUsage,
   listPublicMedia,
   restorePublicMedia,
   updatePublicMedia,
-  uploadPublicImage,
+  uploadPublicMediaFile,
   type PublicMediaAssetDto,
   type PublicMediaKind,
 } from "@/lib/media-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
-import { MediaVersionButton } from "./MediaVersionButton";
+import { MediaAssetCard } from "./MediaAssetCard";
+import { MediaExtraPreviewModal } from "./MediaExtraPreviewModal";
+import { MediaUploadModal } from "./MediaUploadModal";
 
 type FeedbackState = { kind: "success" | "error"; text: string } | null;
 
-const KIND_LABELS: Record<PublicMediaKind, string> = {
-  PRODUCT_IMAGE: "Produk & Bahan",
-  TENANT_LOGO: "Logo Brand",
-  STATIC_QRIS: "QRIS Statis",
-};
-
-function formatBytes(n?: number | null): string {
-  if (!n || n <= 0) return "—";
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
-}
+const KIND_FILTERS: Array<PublicMediaKind | ""> = [
+  "",
+  "PRODUCT_IMAGE",
+  "TENANT_LOGO",
+  "STATIC_QRIS",
+  "VECTOR_SVG",
+  "BRAND_VIDEO",
+  "BRAND_AUDIO",
+  "BRAND_DOCUMENT",
+];
 
 export function MediaLibraryPage() {
   const qc = useQueryClient();
@@ -69,8 +65,7 @@ export function MediaLibraryPage() {
   const [kindFilter, setKindFilter] = useState<PublicMediaKind | "">("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [uploadKind, setUploadKind] = useState<PublicMediaKind>("PRODUCT_IMAGE");
-  const [uploadCategory, setUploadCategory] = useState("");
+  const [previewTarget, setPreviewTarget] = useState<PublicMediaAssetDto | null>(null);
   const [editTarget, setEditTarget] = useState<PublicMediaAssetDto | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editAlt, setEditAlt] = useState("");
@@ -106,10 +101,44 @@ export function MediaLibraryPage() {
     enabled: Boolean(enabled && usageTarget),
   });
 
-  const invalidateAll = () => {
+  const invalidateAll = useCallback(() => {
     void qc.invalidateQueries({ queryKey: ["tenant", "media-library"] });
     void qc.invalidateQueries({ queryKey: ["tenant", "media-picker"] });
-  };
+  }, [qc]);
+
+  // Global clipboard paste upload (Ctrl+V) for quick image/SVG/media ingestion on /media.
+  useEffect(() => {
+    if (!enabled) return;
+    const onPaste = async (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+      ) {
+        return;
+      }
+      const files = Array.from(e.clipboardData?.files ?? []);
+      if (files.length === 0) return;
+      e.preventDefault();
+      try {
+        await uploadPublicMediaFile(auth, files[0], undefined, undefined, {
+          title: files[0].name || `Tempelan-${new Date().toISOString().slice(0, 19)}`,
+        });
+        setFeedback({
+          kind: "success",
+          text: `File "${files[0].name || "clipboard"}" berhasil ditempel & diunggah.`,
+        });
+        invalidateAll();
+      } catch (err) {
+        setFeedback({
+          kind: "error",
+          text: err instanceof Error ? err.message : "Gagal mengunggah file clipboard.",
+        });
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [auth, enabled, invalidateAll]);
 
   const updateMut = useMutation({
     mutationFn: () =>
@@ -125,7 +154,10 @@ export function MediaLibraryPage() {
       invalidateAll();
     },
     onError: (e) =>
-      setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal memperbarui media." }),
+      setFeedback({
+        kind: "error",
+        text: e instanceof Error ? e.message : "Gagal memperbarui media.",
+      }),
   });
 
   const deleteMut = useMutation({
@@ -137,7 +169,10 @@ export function MediaLibraryPage() {
     },
     onError: (e) => {
       setDeleteTarget(null);
-      setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal menghapus aset media." });
+      setFeedback({
+        kind: "error",
+        text: e instanceof Error ? e.message : "Gagal menghapus aset media.",
+      });
     },
   });
 
@@ -148,7 +183,10 @@ export function MediaLibraryPage() {
       invalidateAll();
     },
     onError: (e) =>
-      setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal memulihkan aset media." }),
+      setFeedback({
+        kind: "error",
+        text: e instanceof Error ? e.message : "Gagal memulihkan aset media.",
+      }),
   });
 
   if (!enabled) {
@@ -217,7 +255,7 @@ export function MediaLibraryPage() {
             <TenantScopeBadge />
           </div>
           <p className="text-sm text-[var(--text-muted)]">
-            Kelola foto publik produk, bahan, logo brand, &amp; QRIS statis dengan audit pemakaian dan Kotak Sampah aman.
+            Kelola foto publik, SVG vektor, video, audio, &amp; dokumen brand. Tekan Ctrl+V untuk tempel file cepat.
           </p>
         </div>
         <ActionButton type="button" onClick={() => setUploadOpen(true)} className="min-h-10 shrink-0">
@@ -238,10 +276,10 @@ export function MediaLibraryPage() {
               storageKey="media-library"
               defaultOpen
               title="Panduan Galeri Media"
-              summary="Hanya aset publik (produk, bahan, logo, QRIS) yang tampil di sini. Bukti bayar & ekspor privat tetap terisolasi."
+              summary="Hanya aset publik yang tampil di sini. Bukti bayar & ekspor privat tetap terisolasi."
               items={[
-                { term: "Proteksi Hapus (409)", description: "Aset yang masih dipakai produk, bahan, logo, atau QRIS tidak bisa dihapus sebelum dilepas." },
-                { term: "Deduplikasi SHA-256", description: "Upload gambar identik otomatis terdeteksi agar bisa memakai ulang aset lama." },
+                { term: "Paste & Folder Drop", description: "Tekan Ctrl+V di halaman ini atau seret folder ke modal unggah." },
+                { term: "Impor URL Aman", description: "Server memvalidasi DNS publik (SSRF Guard), magic bytes, & sanitasi SVG anti-XSS." },
               ]}
             />
           </>
@@ -288,7 +326,7 @@ export function MediaLibraryPage() {
                 className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 text-sm outline-none focus:border-[var(--primary)]"
               />
             </div>
-            {(["", "PRODUCT_IMAGE", "TENANT_LOGO", "STATIC_QRIS"] as const).map((k) => (
+            {KIND_FILTERS.map((k) => (
               <button
                 key={k || "ALL"}
                 type="button"
@@ -299,7 +337,7 @@ export function MediaLibraryPage() {
                     : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--primary)]"
                 }`}
               >
-                {k ? KIND_LABELS[k] : "Semua"}
+                {k ? PUBLIC_MEDIA_KIND_LABELS[k] : "Semua"}
               </button>
             ))}
           </div>
@@ -331,120 +369,55 @@ export function MediaLibraryPage() {
             title={tab === "active" ? "Belum ada media publik" : "Kotak Sampah kosong"}
             description={
               tab === "active"
-                ? "Klik + Unggah Media atau unggah foto dari halaman Produk/Bahan/Profil."
+                ? "Klik + Unggah Media, tekan Ctrl+V, atau unggah foto dari halaman Produk/Bahan/Profil."
                 : "Aset media yang dihapus sementara akan muncul di sini."
             }
           />
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {visibleItems.map((asset) => {
-              const checked = selectedIds.has(asset.id);
-              return (
-                <div
-                  key={asset.id}
-                  className={`flex flex-col overflow-hidden rounded-2xl border bg-[var(--surface)] transition ${
-                    checked ? "border-[var(--primary)] ring-1 ring-[var(--primary)]" : "border-[var(--border)]"
-                  }`}
-                >
-                  <div className="relative aspect-square w-full overflow-hidden bg-[var(--surface-elevated)]">
-                    <img src={asset.public_url} alt={asset.alt_text || asset.title || "Media"} className="h-full w-full object-cover" />
-                    {tab === "active" ? (
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleSelect(asset.id)}
-                        aria-label={`Pilih ${asset.title || asset.id}`}
-                        className="absolute left-2 top-2 h-4 w-4 cursor-pointer accent-[var(--primary)]"
-                      />
-                    ) : null}
-                    <span className="absolute right-2 top-2 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white">
-                      {KIND_LABELS[asset.media_kind]}
-                    </span>
-                  </div>
-                  <div className="flex flex-1 flex-col gap-2 p-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-bold text-[var(--text)]">{asset.title || "Tanpa Judul"}</p>
-                      <p className="text-[11px] text-[var(--text-muted)]">
-                        {asset.category || "Tanpa kategori"} · {formatBytes(asset.size_bytes)}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--border)]/60 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => setUsageTarget(asset)}
-                        className="cursor-pointer rounded-md bg-[var(--surface-elevated)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-muted)] hover:text-[var(--primary)]"
-                      >
-                        {asset.usage_count > 0 ? `Dipakai ${asset.usage_count}×` : "Belum dipakai"}
-                      </button>
-                      <div className="flex items-center gap-1">
-                        {tab === "active" ? (
-                          <>
-                            <MediaVersionButton auth={auth} asset={asset} onFeedback={setFeedback} />
-                            <button
-                              type="button"
-                              aria-label="Edit metadata"
-                              onClick={() => {
-                                setEditTarget(asset);
-                                setEditTitle(asset.title ?? "");
-                                setEditAlt(asset.alt_text ?? "");
-                                setEditCategory(asset.category ?? "");
-                              }}
-                              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--primary)] hover:text-[var(--primary)]"
-                            >
-                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label="Hapus aset"
-                              onClick={() => setDeleteTarget(asset)}
-                              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] text-[var(--danger-fg)] hover:bg-[var(--danger-bg)]/60"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          </>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={restoreMut.isPending}
-                            onClick={() => restoreMut.mutate(asset.id)}
-                            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] px-2 text-[11px] font-semibold text-[var(--primary)] hover:bg-[var(--surface-elevated)]"
-                          >
-                            <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                            Pulihkan
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+            {visibleItems.map((asset) => (
+              <MediaAssetCard
+                key={asset.id}
+                asset={asset}
+                auth={auth}
+                tab={tab}
+                checked={selectedIds.has(asset.id)}
+                restoring={restoreMut.isPending}
+                onToggleSelect={() => toggleSelect(asset.id)}
+                onOpenUsage={() => setUsageTarget(asset)}
+                onOpenPreview={() => setPreviewTarget(asset)}
+                onOpenEdit={() => {
+                  setEditTarget(asset);
+                  setEditTitle(asset.title ?? "");
+                  setEditAlt(asset.alt_text ?? "");
+                  setEditCategory(asset.category ?? "");
+                }}
+                onOpenDelete={() => setDeleteTarget(asset)}
+                onRestore={() => restoreMut.mutate(asset.id)}
+                onFeedback={setFeedback}
+              />
+            ))}
           </div>
         )}
       </SplitSidebarLayout>
 
-      <DetailDrawer open={uploadOpen} onClose={() => setUploadOpen(false)} variant="modal" maxWidthClass="max-w-lg" title="Unggah Media Publik Baru" subtitle="EXIF/GPS otomatis dibersihkan & WebP opsional aktif.">
-        <div className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <CraftSelect id="upload-media-kind" label="Jenis Media" value={uploadKind} onChange={(v) => setUploadKind(v as PublicMediaKind)} options={[{ value: "PRODUCT_IMAGE", label: "Produk & Bahan" }, { value: "TENANT_LOGO", label: "Logo Brand" }, { value: "STATIC_QRIS", label: "QRIS Statis" }]} />
-            <label className="block space-y-1.5 text-xs font-semibold text-[var(--text)]">
-              <span>Kategori (opsional)</span>
-              <input value={uploadCategory} onChange={(e) => setUploadCategory(e.target.value)} placeholder="mis. Roti, Cake, Promo" className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
-            </label>
-          </div>
-          <CraftSingleImageUpload
-            visibility="public_media_assets"
-            optimizeWebP={uploadKind !== "STATIC_QRIS"}
-            onUpload={(file, onProgress) => uploadPublicImage(auth, file, uploadKind, onProgress, { category: uploadCategory.trim() || undefined })}
-            onUploaded={() => {
-              setUploadOpen(false);
-              setUploadCategory("");
-              setFeedback({ kind: "success", text: "Media berhasil diunggah ke Galeri." });
-              invalidateAll();
-            }}
-          />
-        </div>
-      </DetailDrawer>
+      <MediaUploadModal
+        open={uploadOpen}
+        auth={auth}
+        onClose={() => setUploadOpen(false)}
+        onUploaded={(text, kind = "success") => {
+          setFeedback({ kind, text });
+          invalidateAll();
+        }}
+      />
+
+      <MediaExtraPreviewModal
+        asset={previewTarget}
+        auth={auth}
+        onClose={() => setPreviewTarget(null)}
+        onFeedback={setFeedback}
+        onPosterCreated={invalidateAll}
+      />
 
       <DetailDrawer open={Boolean(editTarget)} onClose={() => setEditTarget(null)} variant="modal" maxWidthClass="max-w-md" title="Edit Metadata Media">
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); updateMut.mutate(); }} className="space-y-3">
