@@ -6,9 +6,9 @@ import {
   Check,
   CraftSelect,
   RotateCcw,
+  SectionCard,
   SlidersHorizontal,
   StatusBadge,
-  SurfaceCard,
 } from "@craftelist/ui/primitives";
 import {
   formatIdrNum,
@@ -93,16 +93,12 @@ export function GatewayChannelFeesSection({
   };
 
   return (
-    <SurfaceCard className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <SlidersHorizontal className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
-          <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--text)]">
-            3. Kanal Pembayaran &amp; Tarif Fee ({PROVIDER_META[provider].name})
-          </h2>
-        </div>
-        <StatusBadge label={`Tersimpan khusus untuk ${PROVIDER_META[provider].name}`} tone="info" />
-      </div>
+    <SectionCard
+      step={3}
+      title={`Kanal Pembayaran & Tarif Fee (${PROVIDER_META[provider].name})`}
+      icon={<SlidersHorizontal className="h-4 w-4" aria-hidden="true" />}
+      aside={<StatusBadge label={`Tersimpan khusus untuk ${PROVIDER_META[provider].name}`} tone="info" />}
+    >
 
       {/* 2-Column Interactive Channel Checkboxes */}
       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -288,7 +284,7 @@ export function GatewayChannelFeesSection({
             </div>
             <div>
               <p className="text-[10px] text-[var(--text-muted)]">Beban MDR Usaha</p>
-              <p className={`font-mono text-xs font-bold tabular-nums ${Number(simResult.merchant_fee_amount) > 0 ? "text-amber-400" : "text-[var(--text-muted)]"}`}>
+              <p className={`font-mono text-xs font-bold tabular-nums ${Number(simResult.merchant_fee_amount) > 0 ? "text-[var(--warning-fg)]" : "text-[var(--text-muted)]"}`}>
                 {formatIdrNum(simResult.merchant_fee_amount)}
               </p>
             </div>
@@ -333,16 +329,17 @@ export function GatewayChannelFeesSection({
                     Contoh {formatIdrNum(ticketNum)} → Fee {formatIdrNum(feePreview)}
                   </p>
                 </div>
-                <select
-                  aria-label={`Mode tarif ${ch.label}`}
+                <CraftSelect
+                  id={`gw-fee-mode-${ch.channel_code}`}
+                  placeholder={`Mode ${ch.label}`}
                   value={ch.fee_mode}
-                  onChange={(e) => updateChannel(ch.channel_code, { fee_mode: e.target.value as GatewayFeeCalcMode })}
-                  className="min-h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs font-medium text-[var(--text)]"
-                >
-                  <option value="FLAT">Flat (Rp)</option>
-                  <option value="PERCENT">Persen (%)</option>
-                  <option value="MIXED">Campuran</option>
-                </select>
+                  onChange={(v) => updateChannel(ch.channel_code, { fee_mode: v as GatewayFeeCalcMode })}
+                  options={[
+                    { value: "FLAT", label: "Flat (Rp)" },
+                    { value: "PERCENT", label: "Persen (%)" },
+                    { value: "MIXED", label: "Campuran" },
+                  ]}
+                />
                 <input
                   type="number"
                   min={0}
@@ -378,6 +375,6 @@ export function GatewayChannelFeesSection({
           })}
         </div>
       </div>
-    </SurfaceCard>
+    </SectionCard>
   );
 }

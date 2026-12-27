@@ -10,8 +10,9 @@ import {
   ExternalLink,
   Globe,
   Info,
+  NoticeCallout,
+  SectionCard,
   StatusBadge,
-  SurfaceCard,
 } from "@craftelist/ui/primitives";
 import {
   PROVIDER_LIST,
@@ -58,20 +59,16 @@ export function GatewayProviderSection({
   const pairCompare = provSlots(selectedProvider);
 
   return (
-    <SurfaceCard className="space-y-5">
-      <div className="space-y-1">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--text)]">
-            1. Penyedia Gateway, Environment &amp; Base URL
-          </h2>
-          <span className="text-[11px] text-[var(--text-muted)]">
-            6 slot terpisah (Midtrans / Xendit / Espay × Sandbox / Production)
-          </span>
-        </div>
-        <p className="text-xs text-[var(--text-muted)]">
-          Kredensial, kanal aktif, dan tarif biaya tersimpan terpisah per provider &amp; environment tanpa saling menimpa.
-        </p>
-      </div>
+    <SectionCard
+      step={1}
+      title="Penyedia Gateway, Environment & Base URL"
+      subtitle="Kredensial, kanal aktif, dan tarif biaya tersimpan terpisah per provider & environment tanpa saling menimpa."
+      aside={
+        <span className="text-[11px] text-[var(--text-muted)]">
+          6 slot terpisah (Midtrans / Xendit / Espay × Sandbox / Production)
+        </span>
+      }
+    >
 
       {/* 3 Provider Cards */}
       <div className="grid gap-3 md:grid-cols-3">
@@ -150,7 +147,7 @@ export function GatewayProviderSection({
                   className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-medium text-[var(--text)]"
                 >
                   <span
-                    className={`h-1.5 w-1.5 rounded-full ${m.is_active ? "bg-emerald-400" : "bg-[var(--text-muted)]/50"}`}
+                    className={`h-1.5 w-1.5 rounded-full ${m.is_active ? "bg-[var(--success)]" : "bg-[var(--text-muted)]/50"}`}
                     aria-hidden="true"
                   />
                   {m.name}
@@ -176,12 +173,12 @@ export function GatewayProviderSection({
           onClick={() => onToggleManualTransfer(!manual.is_enabled)}
           className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 ${
             manual.is_enabled
-              ? "border-emerald-500 bg-emerald-500"
+              ? "border-[var(--success)] bg-[var(--success)]"
               : "border-[var(--border)] bg-[var(--surface)]"
           }`}
         >
           <span
-            className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+            className={`inline-block h-5 w-5 rounded-full bg-[var(--surface)] shadow transition-transform ${
               manual.is_enabled ? "translate-x-6" : "translate-x-1"
             }`}
           />
@@ -205,8 +202,8 @@ export function GatewayProviderSection({
                   className={`min-h-9 cursor-pointer rounded-lg text-xs font-bold transition ${
                     active
                       ? env === "PRODUCTION"
-                        ? "bg-emerald-600 text-white shadow-sm"
-                        : "bg-amber-500 text-black shadow-sm"
+                        ? "bg-[var(--success)] text-[var(--primary-fg)] shadow-sm"
+                        : "bg-[var(--warning)] text-[var(--primary-fg)] shadow-sm"
                       : "text-[var(--text-muted)] hover:text-[var(--text)]"
                   }`}
                 >
@@ -247,24 +244,22 @@ export function GatewayProviderSection({
       </div>
 
       {selectedEnv === "PRODUCTION" ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
-          <div className="space-y-0.5">
-            <p className="font-bold text-amber-300">Mode Production Aktif — Dana Asli</p>
-            <p className="text-[11px] opacity-90">
-              Transaksi memakai endpoint live {PROVIDER_META[selectedProvider].name}. Pastikan kredensial Production terisi benar, lolos Tes Koneksi, dan Callback URL terdaftar.
-            </p>
-          </div>
-        </div>
+        <NoticeCallout
+          tone="warning"
+          icon={<AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />}
+          title="Mode Production Aktif — Dana Asli"
+        >
+          Transaksi memakai endpoint live {PROVIDER_META[selectedProvider].name}. Pastikan kredensial Production terisi benar, lolos Tes Koneksi, dan Callback URL terdaftar.
+        </NoticeCallout>
       ) : null}
 
       {draft.checkout_mode === "HOSTED" && draft.fee_bearer === "CUSTOMER" ? (
-        <div className="flex items-start gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3.5 py-2.5 text-[11px] text-sky-200">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
-          <span>
-            Mode Hosted / Snap dengan biaya dibebankan ke pelanggan memakai aturan tarif <strong className="text-sky-100">Hosted Checkout</strong> sebagai estimasi di muka. Gunakan mode Core API untuk tarif presisi per kanal (QRIS vs VA).
-          </span>
-        </div>
+        <NoticeCallout
+          tone="info"
+          icon={<Info className="h-4 w-4 shrink-0" aria-hidden="true" />}
+        >
+          Mode Hosted / Snap dengan biaya dibebankan ke pelanggan memakai aturan tarif <strong>Hosted Checkout</strong> sebagai estimasi di muka. Gunakan mode Core API untuk tarif presisi per kanal (QRIS vs VA).
+        </NoticeCallout>
       ) : null}
 
       {/* Official Allowlisted Base URLs */}
@@ -336,6 +331,6 @@ export function GatewayProviderSection({
           ))}
         </div>
       </DetailDrawer>
-    </SurfaceCard>
+    </SectionCard>
   );
 }

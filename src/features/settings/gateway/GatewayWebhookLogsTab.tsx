@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CraftTable } from "@craftelist/ui/table";
 import {
+  CraftSelect,
   DetailDrawer,
   ErrorState,
   RowActions,
@@ -52,27 +53,31 @@ export function GatewayWebhookLogsTab({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Filter provider log"
+          <CraftSelect
+            id="gw-logs-provider-filter"
+            placeholder="Semua Provider"
             value={provider}
-            onChange={(e) => setProvider(e.target.value)}
-            className="min-h-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs"
-          >
-            <option value="">Semua Provider</option>
-            <option value="MIDTRANS">Midtrans</option>
-            <option value="XENDIT">Xendit</option>
-            <option value="ESPAY">Espay</option>
-          </select>
-          <select
-            aria-label="Filter arah log"
+            onChange={setProvider}
+            className="w-40"
+            options={[
+              { value: "", label: "Semua Provider" },
+              { value: "MIDTRANS", label: "Midtrans" },
+              { value: "XENDIT", label: "Xendit" },
+              { value: "ESPAY", label: "Espay" },
+            ]}
+          />
+          <CraftSelect
+            id="gw-logs-direction-filter"
+            placeholder="Semua Arah"
             value={direction}
-            onChange={(e) => setDirection(e.target.value)}
-            className="min-h-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs"
-          >
-            <option value="">Semua Arah</option>
-            <option value="INBOUND">Webhook Masuk</option>
-            <option value="TEST_PING">Tes Koneksi</option>
-          </select>
+            onChange={setDirection}
+            className="w-40"
+            options={[
+              { value: "", label: "Semua Arah" },
+              { value: "INBOUND", label: "Webhook Masuk" },
+              { value: "TEST_PING", label: "Tes Koneksi" },
+            ]}
+          />
         </div>
       </div>
 

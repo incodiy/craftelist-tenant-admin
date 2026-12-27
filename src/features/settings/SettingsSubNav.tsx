@@ -2,15 +2,17 @@
 
 import {
   CreditCard,
+  FeedbackBanner,
   Lock,
   ShieldCheck,
   User,
   Users,
-  X,
+  type FeedbackState,
 } from "@craftelist/ui/primitives";
 import { ModuleSubNav, type ModuleSubNavItem } from "@/components/ModuleSubNav";
 
-export type SettingsFeedbackState = { kind: "success" | "error"; text: string } | null;
+export type SettingsFeedbackState = FeedbackState;
+export { FeedbackBanner as SettingsFeedbackBanner };
 
 const SETTINGS_TABS: readonly ModuleSubNavItem[] = [
   {
@@ -47,36 +49,4 @@ const SETTINGS_TABS: readonly ModuleSubNavItem[] = [
 
 export function SettingsSubNav() {
   return <ModuleSubNav items={SETTINGS_TABS} ariaLabel="Navigasi Pengaturan" />;
-}
-
-export function SettingsFeedbackBanner({
-  feedback,
-  onDismiss,
-}: {
-  feedback: SettingsFeedbackState;
-  onDismiss?: () => void;
-}) {
-  if (!feedback) return null;
-  return (
-    <div
-      role={feedback.kind === "error" ? "alert" : "status"}
-      className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-medium ${
-        feedback.kind === "error"
-          ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/50 text-[var(--danger-fg)]"
-          : "border-[var(--success)]/40 bg-[var(--success-bg)]/50 text-[var(--success-fg)]"
-      }`}
-    >
-      <span>{feedback.text}</span>
-      {onDismiss ? (
-        <button
-          type="button"
-          aria-label="Tutup pesan"
-          onClick={onDismiss}
-          className="cursor-pointer opacity-75 transition hover:opacity-100"
-        >
-          <X className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      ) : null}
-    </div>
-  );
 }

@@ -153,19 +153,19 @@ export const PROVIDER_META: Record<
     name: "Midtrans",
     short: "MT",
     description: "Snap Popup & Core API (QRIS, VA, GoPay, ShopeePay)",
-    accent: "bg-sky-500/15 text-sky-400 border-sky-500/30",
+    accent: "bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info)]/30",
   },
   XENDIT: {
     name: "Xendit",
     short: "XD",
     description: "Hosted Invoice, QRIS Dinamis, E-Wallet & Callback VA",
-    accent: "bg-indigo-500/15 text-indigo-400 border-indigo-500/30",
+    accent: "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/30",
   },
   ESPAY: {
     name: "Espay",
     short: "ES",
     description: "Direct API SendInvoice, VA, QRIS & Embed Kit (Dual Callback)",
-    accent: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+    accent: "bg-[var(--success-bg)] text-[var(--success-fg)] border-[var(--success)]/30",
   },
 };
 

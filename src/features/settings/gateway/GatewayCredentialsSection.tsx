@@ -7,8 +7,8 @@ import {
   EyeOff,
   KeyRound,
   Lock,
+  SectionCard,
   StatusBadge,
-  SurfaceCard,
 } from "@craftelist/ui/primitives";
 import {
   checkKeyPrefixWarning,
@@ -73,7 +73,7 @@ function SecretInput({
           placeholder={isSaved ? "Kosongkan untuk mempertahankan key lama" : placeholder}
           className={`min-h-10 w-full rounded-xl border bg-[var(--surface)] pl-3.5 pr-10 font-mono text-xs text-[var(--text)] focus:outline-none ${
             warning
-              ? "border-amber-500 focus:border-amber-400"
+              ? "border-[var(--warning)] focus:border-[var(--warning)]"
               : "border-[var(--border)] focus:border-[var(--primary)]"
           }`}
         />
@@ -87,7 +87,7 @@ function SecretInput({
         </button>
       </div>
       {warning ? (
-        <p className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-400">
+        <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--warning-fg)]">
           <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
           {warning}
         </p>
@@ -110,22 +110,21 @@ export function GatewayCredentialsSection({
   const isProd = environment === "PRODUCTION";
 
   return (
-    <SurfaceCard className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <KeyRound className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
-          <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--text)]">
-            2. Kredensial {PROVIDER_META[provider].name} ({environment})
-          </h2>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+    <SectionCard
+      step={2}
+      title={`Kredensial ${PROVIDER_META[provider].name} (${environment})`}
+      icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
+      aside={
+        <>
           <StatusBadge label={`SLOT: ${provider}:${environment}`} tone={isProd ? "warning" : "info"} />
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--success)]/30 bg-[var(--success-bg)]/55 px-2.5 py-0.5 text-[10px] font-semibold text-[var(--success-fg)]">
             <Lock className="h-2.5 w-2.5" aria-hidden="true" />
             AES-256-GCM Encrypted
           </span>
-        </div>
-      </div>
+        </>
+      }
+      className="space-y-4"
+    >
 
       {provider === "MIDTRANS" ? (
         <div className="grid gap-4 md:grid-cols-2">
@@ -152,11 +151,11 @@ export function GatewayCredentialsSection({
               onChange={(e) => onPatchDraft({ public_client_key: e.target.value })}
               placeholder={isProd ? "Mid-client-..." : "SB-Mid-client-..."}
               className={`min-h-10 w-full rounded-xl border bg-[var(--surface)] px-3.5 font-mono text-xs text-[var(--text)] focus:outline-none ${
-                clientWarn ? "border-amber-500" : "border-[var(--border)] focus:border-[var(--primary)]"
+                clientWarn ? "border-[var(--warning)]" : "border-[var(--border)] focus:border-[var(--primary)]"
               }`}
             />
             {clientWarn ? (
-              <p className="text-[11px] font-medium text-amber-400">{clientWarn}</p>
+              <p className="text-[11px] font-medium text-[var(--warning-fg)]">{clientWarn}</p>
             ) : (
               <p className="text-[11px] text-[var(--text-muted)]">
                 Prefix {isProd ? "Mid-client-..." : "SB-Mid-client-..."} untuk Midtrans Snap.
@@ -191,11 +190,11 @@ export function GatewayCredentialsSection({
               onChange={(e) => onPatchDraft({ public_client_key: e.target.value })}
               placeholder={isProd ? "xnd_public_production_..." : "xnd_public_development_..."}
               className={`min-h-10 w-full rounded-xl border bg-[var(--surface)] px-3.5 font-mono text-xs text-[var(--text)] focus:outline-none ${
-                clientWarn ? "border-amber-500" : "border-[var(--border)] focus:border-[var(--primary)]"
+                clientWarn ? "border-[var(--warning)]" : "border-[var(--border)] focus:border-[var(--primary)]"
               }`}
             />
             {clientWarn ? (
-              <p className="text-[11px] font-medium text-amber-400">{clientWarn}</p>
+              <p className="text-[11px] font-medium text-[var(--warning-fg)]">{clientWarn}</p>
             ) : (
               <p className="text-[11px] text-[var(--text-muted)]">
                 Prefix {isProd ? "xnd_public_production_..." : "xnd_public_development_..."}
@@ -302,6 +301,6 @@ export function GatewayCredentialsSection({
           Jadikan {PROVIDER_META[provider].name} ({environment}) sebagai Gateway Otomatis Utama
         </label>
       ) : null}
-    </SurfaceCard>
+    </SectionCard>
   );
 }

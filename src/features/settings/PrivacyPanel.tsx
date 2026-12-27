@@ -9,6 +9,7 @@ import {
   ActionButton,
   ConfirmDialog,
   ContextualGuideBanner,
+  CraftSlidingTabs,
   DetailDrawer,
   Download,
   EmptyState,
@@ -21,6 +22,8 @@ import {
   Trash2,
   XCircle,
 } from "@craftelist/ui/primitives";
+import { PageHeader } from "@/components/PageHeader";
+import { StickyFormLayout } from "@/components/StickyFormLayout";
 import { buildTenantHeaders, tenantRequest } from "@/lib/api-client";
 import { readApiBaseUrl } from "@/lib/env";
 import { useTenantContextStore } from "@/stores/tenant-context";
@@ -203,49 +206,98 @@ export function PrivacyPanel() {
 
   return (
     <section className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-[var(--text)]">Privasi &amp; Data (UU PDP)</h1>
-            <TenantScopeBadge
-              label="Akun Pribadi (Global)"
-              description="Hak data pribadi UU PDP berlaku untuk akun login Anda di seluruh tenant sehingga filter outlet di header dinonaktifkan sementara."
-            />
-          </div>
-          <p className="text-sm text-[var(--text-muted)]">
-            Tinjau bukti persetujuan, unduh salinan data pribadi JSON, atau ajukan penghapusan akun mandiri.
-          </p>
-        </div>
-        <StatusBadge label="UU PDP Ready" tone="success" dot />
-      </header>
+      <PageHeader
+        title="Privasi & Data (UU PDP)"
+        subtitle="Tinjau bukti persetujuan, unduh salinan data pribadi JSON, atau ajukan penghapusan akun mandiri."
+        scopeBadge={
+          <TenantScopeBadge
+            label="Akun Pribadi (Global)"
+            description="Hak data pribadi UU PDP berlaku untuk akun login Anda di seluruh tenant sehingga filter outlet di header dinonaktifkan sementara."
+          />
+        }
+        actions={<StatusBadge label="UU PDP Ready" tone="success" dot />}
+      />
 
       <SettingsSubNav />
 
-      <div className="inline-flex flex-wrap rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1">
-        {([
-          { id: "requests", label: `Permintaan Data (${tickets.length})`, Icon: FileText },
-          { id: "consents", label: `Bukti Persetujuan (${consents.length})`, Icon: ShieldCheck },
-        ] as Array<{ id: "requests" | "consents"; label: string; Icon: typeof FileText }>).map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setSubTab(id)}
-            className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition ${
-              subTab === id
-                ? "bg-[var(--primary)] text-[var(--primary-fg)] shadow-sm"
-                : "text-[var(--text-muted)] hover:text-[var(--text)]"
-            }`}
-          >
-            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-            {label}
-          </button>
-        ))}
-      </div>
+      <CraftSlidingTabs
+        ariaLabel="Sub-tab Privasi UU PDP"
+        activeId={subTab}
+        onChange={setSubTab}
+        tabs={[
+          { id: "requests", label: "Permintaan Data", badge: tickets.length, icon: <FileText className="h-3.5 w-3.5" aria-hidden="true" /> },
+          { id: "consents", label: "Bukti Persetujuan", badge: consents.length, icon: <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> },
+        ]}
+      />
 
       <SettingsFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0 space-y-4">
+      <StickyFormLayout
+        sidebar={
+          <>
+            <SurfaceCard className="space-y-4">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
+                <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+                  Status &amp; Aksi Data Pribadi
+                </h2>
+                <StatusBadge label="Dual-Role" tone="info" />
+              </div>
+
+              <dl className="space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--text-muted)]">Bukti Persetujuan</dt>
+                  <dd className="font-mono font-bold tabular-nums text-[var(--success-fg)]">{consents.length}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--text-muted)]">Permintaan Aktif</dt>
+                  <dd className="font-mono font-bold tabular-nums text-[var(--warning-fg)]">{pendingCount}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--text-muted)]">Total Riwayat Tiket</dt>
+                  <dd className="font-mono font-bold tabular-nums text-[var(--text)]">{tickets.length}</dd>
+                </div>
+              </dl>
+
+              <div className="space-y-2 border-t border-[var(--border)]/70 pt-3">
+                <ActionButton
+                  disabled={exportMutation.isPending}
+                  onClick={() => exportMutation.mutate()}
+                  className="min-h-10 w-full justify-center gap-1.5"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  {exportMutation.isPending ? "Membuat Tiket..." : "Minta Ekspor Data"}
+                </ActionButton>
+                <button
+                  type="button"
+                  disabled={deleteMutation.isPending}
+                  onClick={() => setDeleteModalOpen(true)}
+                  className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--danger)]/50 bg-[var(--danger-bg)]/40 px-4 text-xs font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]/70 disabled:opacity-50"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  Ajukan Hapus Akun
+                </button>
+              </div>
+            </SurfaceCard>
+
+            <ContextualGuideBanner
+              storageKey="tenant-privacy-uupdp"
+              compact
+              title="Pemisahan Peran UU PDP"
+              summary="Craftelist menjadi Data Controller akun global pengguna, sedangkan setiap bakery menjadi Data Controller data operasional pesanan, resep, dan pelanggan."
+              items={[
+                {
+                  term: "Ekspor Data Pribadi",
+                  description: "Snapshot JSON hanya memuat profil & persetujuan milik Anda sendiri (tanpa password hash atau kredensial rahasia).",
+                },
+                {
+                  term: "Penghapusan Akun",
+                  description: "Anonimisasi PII menjaga integritas histori transaksi & laporan keuangan tetap utuh (append-only).",
+                },
+              ]}
+            />
+          </>
+        }
+      >
           {subTab === "requests" ? (
             <SurfaceCard className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -350,71 +402,7 @@ export function PrivacyPanel() {
               onRetry={() => void consentsQuery.refetch()}
             />
           )}
-        </div>
-
-        <aside className="space-y-4 lg:sticky lg:top-20">
-          <SurfaceCard className="space-y-4">
-            <div className="flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
-              <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
-                Status &amp; Aksi Data Pribadi
-              </h2>
-              <StatusBadge label="Dual-Role" tone="info" />
-            </div>
-
-            <dl className="space-y-2 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-[var(--text-muted)]">Bukti Persetujuan</dt>
-                <dd className="font-mono font-bold tabular-nums text-[var(--success-fg)]">{consents.length}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-[var(--text-muted)]">Permintaan Aktif</dt>
-                <dd className="font-mono font-bold tabular-nums text-[var(--warning-fg)]">{pendingCount}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-[var(--text-muted)]">Total Riwayat Tiket</dt>
-                <dd className="font-mono font-bold tabular-nums text-[var(--text)]">{tickets.length}</dd>
-              </div>
-            </dl>
-
-            <div className="space-y-2 border-t border-[var(--border)]/70 pt-3">
-              <ActionButton
-                disabled={exportMutation.isPending}
-                onClick={() => exportMutation.mutate()}
-                className="min-h-10 w-full justify-center gap-1.5"
-              >
-                <Download className="h-4 w-4" aria-hidden="true" />
-                {exportMutation.isPending ? "Membuat Tiket..." : "Minta Ekspor Data"}
-              </ActionButton>
-              <button
-                type="button"
-                disabled={deleteMutation.isPending}
-                onClick={() => setDeleteModalOpen(true)}
-                className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--danger)]/50 bg-[var(--danger-bg)]/40 px-4 text-xs font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]/70 disabled:opacity-50"
-              >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                Ajukan Hapus Akun
-              </button>
-            </div>
-          </SurfaceCard>
-
-          <ContextualGuideBanner
-            storageKey="tenant-privacy-uupdp"
-            compact
-            title="Pemisahan Peran UU PDP"
-            summary="Craftelist menjadi Data Controller akun global pengguna, sedangkan setiap bakery menjadi Data Controller data operasional pesanan, resep, dan pelanggan."
-            items={[
-              {
-                term: "Ekspor Data Pribadi",
-                description: "Snapshot JSON hanya memuat profil & persetujuan milik Anda sendiri (tanpa password hash atau kredensial rahasia).",
-              },
-              {
-                term: "Penghapusan Akun",
-                description: "Anonimisasi PII menjaga integritas histori transaksi & laporan keuangan tetap utuh (append-only).",
-              },
-            ]}
-          />
-        </aside>
-      </div>
+      </StickyFormLayout>
 
       <DetailDrawer
         open={deleteModalOpen}

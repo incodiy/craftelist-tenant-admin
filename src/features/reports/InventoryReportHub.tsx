@@ -84,8 +84,8 @@ export function InventoryReportHub() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <SurfaceCard className="p-4"><p className="text-xs text-[var(--text-muted)]">Lot Aktif</p><p className="mt-1 font-mono text-2xl font-bold tabular-nums">{d.active_lots_count}</p></SurfaceCard>
             <SurfaceCard className="p-4"><p className="text-xs text-[var(--text-muted)]">Nilai Persediaan</p><p className="mt-1 font-mono text-xl font-bold tabular-nums">{fmtIdr(d.total_stock_value)}</p></SurfaceCard>
-            <SurfaceCard className="p-4"><p className="text-xs text-[var(--text-muted)]">Segera Expired (H-7)</p><p className="mt-1 font-mono text-2xl font-bold tabular-nums text-amber-500">{d.expiring_soon_count}</p></SurfaceCard>
-            <SurfaceCard className="p-4"><p className="text-xs text-[var(--text-muted)]">Pending Write-Off</p><p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[var(--danger)]">{d.expired_pending_count}</p></SurfaceCard>
+            <SurfaceCard className="p-4"><p className="text-xs text-[var(--text-muted)]">Segera Expired (H-7)</p><p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[var(--warning-fg)]">{d.expiring_soon_count}</p></SurfaceCard>
+            <SurfaceCard className="p-4"><p className="text-xs text-[var(--text-muted)]">Pending Write-Off</p><p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[var(--danger-fg)]">{d.expired_pending_count}</p></SurfaceCard>
             <SurfaceCard className="p-4"><p className="text-xs text-[var(--text-muted)]">Akumulasi Waste</p><p className="mt-1 font-mono text-xl font-bold tabular-nums">{fmtIdr(d.waste_writeoff_total)}</p></SurfaceCard>
           </div>
 

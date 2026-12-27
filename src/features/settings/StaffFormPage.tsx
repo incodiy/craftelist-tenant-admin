@@ -9,12 +9,17 @@ import {
   CraftSelect,
   EmptyState,
   ErrorState,
+  FeedbackBanner,
+  SectionCard,
   ShieldAlert,
   SkeletonBlock,
   StatusBadge,
   Store,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { PageHeader } from "@/components/PageHeader";
+import { StickyFormLayout, StickyFormSkeleton } from "@/components/StickyFormLayout";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { tenantRequest } from "@/lib/api-client";
 import { listOutlets } from "@/lib/outlets-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
@@ -119,6 +124,16 @@ export function StaffFormPage({
     mode === "edit" && memberData ? isLastActiveOwner(memberData, activeOwnerCount) : false;
   const targetForbidden =
     mode === "edit" && memberData ? !canEditTargetMember(activeRole, memberData.role) : false;
+  const isDirty =
+    mode === "create"
+      ? Boolean(email.trim() || fullName.trim() || password || selectedOutletIds.length > 0)
+      : Boolean(
+          memberData &&
+            (role !== memberData.role ||
+              isActive !== memberData.is_active ||
+              !sameIdSet(memberData.outlet_ids ?? [], selectedOutletIds)),
+        );
+  useUnsavedChangesGuard(isDirty);
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -240,52 +255,57 @@ export function StaffFormPage({
     );
   }
   if (mode === "edit" && memberQ.isLoading) {
-    return (
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <SkeletonBlock className="h-72 w-full rounded-2xl" />
-        <SkeletonBlock className="h-64 w-full rounded-2xl" />
-      </div>
-    );
+    return <StickyFormSkeleton />;
   }
   if (mode === "edit" && memberQ.isError) {
     return <ErrorState message={memberQ.error.message} onRetry={() => void memberQ.refetch()} />;
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link href="/settings/staff" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--text)]">
-          <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke Manajemen Staf
-        </Link>
-        <StatusBadge label={mode === "create" ? "Undang / Tambah Staf" : "Mode Edit Staf"} tone="info" dot />
-      </div>
+    <section className="space-y-5">
+      <PageHeader
+        title={mode === "create" ? "Tambah Anggota Staf" : `Edit Staf: ${memberData?.full_name ?? ""}`}
+        subtitle={
+          mode === "create"
+            ? "Undang staf terdaftar atau buat akun baru beserta peran akses dan penugasan cabang."
+            : "Perbarui peran akses, status keanggotaan aktif, dan cakupan outlet staf."
+        }
+        backHref="/settings/staff"
+        backLabel="Kembali ke Manajemen Staf"
+        actions={
+          <StatusBadge
+            label={mode === "create" ? "Undang / Tambah Staf" : isActive ? "Aktif" : "Nonaktif"}
+            tone={mode === "create" ? "info" : isActive ? "success" : "neutral"}
+            dot
+          />
+        }
+      />
 
-      {feedback ? (
-        <div
-          role={feedback.kind === "error" ? "alert" : "status"}
-          className={`rounded-xl border px-4 py-3 text-xs font-medium ${
-            feedback.kind === "error"
-              ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/40 text-[var(--danger-fg)]"
-              : "border-[var(--success)]/40 bg-[var(--success-bg)]/40 text-[var(--success-fg)]"
-          }`}
+      <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+
+      <form onSubmit={handleSubmit}>
+        <StickyFormLayout
+          sidebar={
+            <StaffFormSidebar
+              mode={mode}
+              selectedRoleMeta={selectedRoleMeta}
+              selectedOutletCount={selectedOutletIds.length}
+              quota={quotaQ.data?.data}
+              quotaError={quotaQ.isError}
+              isPending={createMutation.isPending || saveMutation.isPending}
+            />
+          }
         >
-          {feedback.text}
-        </div>
-      ) : null}
-
-      <form onSubmit={handleSubmit} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-5">
-          <SurfaceCard className="space-y-4">
-            <div>
-              <h2 className="text-base font-bold text-[var(--text)]">
-                {mode === "create" ? "Identitas Akun Staf" : "Profil Anggota"}
-              </h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                {mode === "create"
-                  ? "Masukkan email staf terdaftar, atau centang opsi pembuatan akun baru."
-                  : "Peran dan status keanggotaan dapat disesuaikan sesuai tanggung jawab operasional."}
-              </p>
-            </div>
+          <SectionCard
+            step={1}
+            title={mode === "create" ? "Identitas Akun Staf" : "Profil Anggota"}
+            subtitle={
+              mode === "create"
+                ? "Masukkan email staf terdaftar, atau centang opsi pembuatan akun baru."
+                : "Peran dan status keanggotaan dapat disesuaikan sesuai tanggung jawab operasional."
+            }
+            className="space-y-4"
+          >
 
             {mode === "create" ? (
               <div className="space-y-4">
@@ -350,9 +370,14 @@ export function StaffFormPage({
                 </label>
               </div>
             ) : null}
-          </SurfaceCard>
+          </SectionCard>
 
-          <SurfaceCard className="space-y-4">
+          <SectionCard
+            step={2}
+            title="Peran & Penugasan Outlet"
+            subtitle="Tentukan hak akses RBAC dan cabang tempat staf bertugas."
+            className="space-y-4"
+          >
             <CraftSelect id="staff-role" label="Peran Akses *" value={role} onChange={setRole} options={roleOptions} disabled={targetLockedAsLastOwner} />
             {targetLockedAsLastOwner ? (
               <p className="text-xs text-[var(--warning-fg)]">Peran terkunci karena akun ini adalah satu-satunya Pemilik Usaha aktif.</p>
@@ -403,18 +428,9 @@ export function StaffFormPage({
                 </div>
               )}
             </div>
-          </SurfaceCard>
-        </div>
-
-        <StaffFormSidebar
-          mode={mode}
-          selectedRoleMeta={selectedRoleMeta}
-          selectedOutletCount={selectedOutletIds.length}
-          quota={quotaQ.data?.data}
-          quotaError={quotaQ.isError}
-          isPending={createMutation.isPending || saveMutation.isPending}
-        />
+          </SectionCard>
+        </StickyFormLayout>
       </form>
-    </div>
+    </section>
   );
 }

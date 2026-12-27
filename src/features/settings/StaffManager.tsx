@@ -17,6 +17,8 @@ import {
   SurfaceCard,
   Users,
 } from "@craftelist/ui/primitives";
+import { PageHeader } from "@/components/PageHeader";
+import { StickyFormLayout } from "@/components/StickyFormLayout";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { tenantRequest } from "@/lib/api-client";
 import { listOutlets } from "@/lib/outlets-api";
@@ -123,15 +125,11 @@ export function StaffManager() {
   if (!canManage) {
     return (
       <section className="space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold text-[var(--text)]">Manajemen Staf &amp; RBAC</h1>
-            <p className="text-sm text-[var(--text-muted)]">
-              Akses pengelolaan tim dibatasi untuk Pemilik Usaha dan Admin Outlet.
-            </p>
-          </div>
-          <StatusBadge label="Manajerial" tone="warning" dot />
-        </header>
+        <PageHeader
+          title="Manajemen Staf & RBAC"
+          subtitle="Akses pengelolaan tim dibatasi untuk Pemilik Usaha dan Admin Outlet."
+          actions={<StatusBadge label="Manajerial" tone="warning" dot />}
+        />
         <SettingsSubNav />
         <SurfaceCard className="space-y-2 p-6">
           <div className="flex items-center gap-2 text-[var(--warning-fg)]">
@@ -148,22 +146,83 @@ export function StaffManager() {
 
   return (
     <section className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-[var(--text)]">Manajemen Staf &amp; RBAC</h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Kelola peran staf, penugasan outlet, serta proteksi satu-satunya Pemilik Usaha aktif.
-          </p>
-        </div>
-        <StatusBadge label={activeOutlet ? `Filter: ${activeOutlet.code}` : "Semua Outlet"} tone="info" dot />
-      </header>
+      <PageHeader
+        title="Manajemen Staf & RBAC"
+        subtitle="Kelola peran staf, penugasan outlet, serta proteksi satu-satunya Pemilik Usaha aktif."
+        actions={<StatusBadge label={activeOutlet ? `Filter: ${activeOutlet.code}` : "Semua Outlet"} tone="info" dot />}
+      />
 
       <SettingsSubNav />
 
       <SettingsFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0 space-y-4">
+      <StickyFormLayout
+        sidebar={
+          <>
+            <SurfaceCard className="space-y-4">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
+                <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+                  Ringkasan Tim &amp; RBAC
+                </h2>
+                <StatusBadge label={`${activePct}% Aktif`} tone="success" />
+              </div>
+
+              <dl className="space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--text-muted)]">Total Anggota Tim</dt>
+                  <dd className="font-mono font-bold tabular-nums text-[var(--text)]">{members.length}</dd>
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[var(--text-muted)]">Anggota Aktif</dt>
+                    <dd className="font-mono font-bold tabular-nums text-[var(--success-fg)]">{activeCount}</dd>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-elevated)]">
+                    <div className="h-full rounded-full bg-[var(--success)] transition-all" style={{ width: `${activePct}%` }} />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--text-muted)]">Pemilik &amp; Admin</dt>
+                  <dd className="font-mono font-bold tabular-nums text-[var(--text)]">{ownerAdminCount}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--border)]/70 pt-2">
+                  <dt className="text-[var(--text-muted)]">Kuota Staf Paket</dt>
+                  <dd>
+                    <Link href="/settings/billing" className="font-semibold text-[var(--primary)] hover:underline">
+                      Cek Kuota →
+                    </Link>
+                  </dd>
+                </div>
+              </dl>
+
+              <Link
+                href="/settings/staff/create"
+                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] transition hover:opacity-95"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Tambah Staf Baru
+              </Link>
+            </SurfaceCard>
+
+            <ContextualGuideBanner
+              storageKey="tenant-staff-rbac"
+              compact
+              title="Panduan Hak Akses (RBAC)"
+              summary="Hanya Pemilik Usaha yang dapat mengelola akun Pemilik Usaha, kas pribadi, Laba Rugi, serta kredensial payment gateway."
+              items={[
+                {
+                  term: "Pemilik Aktif Terakhir",
+                  description: "Sistem menolak penonaktifan atau penurunan peran satu-satunya Pemilik Usaha aktif (HTTP 409).",
+                },
+                {
+                  term: "Penugasan Outlet",
+                  description: "Staf tanpa outlet spesifik dapat mengakses sesuai peran di seluruh cabang milik usaha Anda.",
+                },
+              ]}
+            />
+          </>
+        }
+      >
           {listQuery.isError ? (
             <ErrorState message={listQuery.error.message} onRetry={() => void listQuery.refetch()} />
           ) : null}
@@ -283,72 +342,7 @@ export function StaffManager() {
               }}
             />
           </SurfaceCard>
-        </div>
-
-        <aside className="space-y-4 lg:sticky lg:top-20">
-          <SurfaceCard className="space-y-4">
-            <div className="flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
-              <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
-                Ringkasan Tim &amp; RBAC
-              </h2>
-              <StatusBadge label={`${activePct}% Aktif`} tone="success" />
-            </div>
-
-            <dl className="space-y-2 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-[var(--text-muted)]">Total Anggota Tim</dt>
-                <dd className="font-mono font-bold tabular-nums text-[var(--text)]">{members.length}</dd>
-              </div>
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-[var(--text-muted)]">Anggota Aktif</dt>
-                  <dd className="font-mono font-bold tabular-nums text-[var(--success-fg)]">{activeCount}</dd>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-elevated)]">
-                  <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${activePct}%` }} />
-                </div>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-[var(--text-muted)]">Pemilik &amp; Admin</dt>
-                <dd className="font-mono font-bold tabular-nums text-[var(--text)]">{ownerAdminCount}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-2 border-t border-[var(--border)]/70 pt-2">
-                <dt className="text-[var(--text-muted)]">Kuota Staf Paket</dt>
-                <dd>
-                  <Link href="/settings/billing" className="font-semibold text-[var(--primary)] hover:underline">
-                    Cek Kuota →
-                  </Link>
-                </dd>
-              </div>
-            </dl>
-
-            <Link
-              href="/settings/staff/create"
-              className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] transition hover:opacity-95"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Tambah Staf Baru
-            </Link>
-          </SurfaceCard>
-
-          <ContextualGuideBanner
-            storageKey="tenant-staff-rbac"
-            compact
-            title="Panduan Hak Akses (RBAC)"
-            summary="Hanya Pemilik Usaha yang dapat mengelola akun Pemilik Usaha, kas pribadi, Laba Rugi, serta kredensial payment gateway."
-            items={[
-              {
-                term: "Pemilik Aktif Terakhir",
-                description: "Sistem menolak penonaktifan atau penurunan peran satu-satunya Pemilik Usaha aktif (HTTP 409).",
-              },
-              {
-                term: "Penugasan Outlet",
-                description: "Staf tanpa outlet spesifik dapat mengakses sesuai peran di seluruh cabang milik usaha Anda.",
-              },
-            ]}
-          />
-        </aside>
-      </div>
+      </StickyFormLayout>
 
       <ConfirmDialog
         open={Boolean(confirmDelete)}

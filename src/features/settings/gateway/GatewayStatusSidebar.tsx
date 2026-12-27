@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   Check,
   Copy,
+  NoticeCallout,
   RotateCcw,
   Save,
   ShieldCheck,
@@ -72,7 +73,7 @@ export function GatewayStatusSidebar({
     : null;
 
   return (
-    <aside className="space-y-4 lg:sticky lg:top-20">
+    <div className="space-y-4">
       <SurfaceCard className="space-y-4">
         <div className="flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
           <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
@@ -140,7 +141,7 @@ export function GatewayStatusSidebar({
                   <span className="flex items-center gap-1.5 truncate">
                     {PROVIDER_META[s.provider].name} {s.environment === "SANDBOX" ? "Sandbox" : "Production"}
                     {s.is_active_primary && s.is_enabled ? (
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" title="Gateway Utama" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" title="Gateway Utama" />
                     ) : null}
                   </span>
                   <span className={s.is_configured ? "font-semibold text-[var(--success-fg)]" : "text-[var(--text-muted)]/70"}>
@@ -153,10 +154,13 @@ export function GatewayStatusSidebar({
         </div>
 
         {dirty ? (
-          <div className="flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] font-medium text-amber-200">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+          <NoticeCallout
+            tone="warning"
+            icon={<AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+            className="px-3 py-2 text-[11px]"
+          >
             Ada perubahan belum disimpan.
-          </div>
+          </NoticeCallout>
         ) : null}
 
         <div className="space-y-2 pt-1">
@@ -203,7 +207,7 @@ export function GatewayStatusSidebar({
       </SurfaceCard>
 
       {/* Dynamic Webhook URL Card */}
-      <SurfaceCard className={`space-y-3 ${onceResult ? "border-amber-500/40 bg-amber-500/5" : ""}`}>
+      <SurfaceCard className={`space-y-3 ${onceResult ? "border-[var(--warning)]/40 bg-[var(--warning-bg)]/35" : ""}`}>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
@@ -226,7 +230,7 @@ export function GatewayStatusSidebar({
 
         {onceResult && baseWebhookUrl ? (
           <div className="space-y-2.5 text-[11px]">
-            <p className="font-medium text-amber-300">
+            <p className="font-medium text-[var(--warning-fg)]">
               Token baru hanya ditampilkan sekali! Salin ke dashboard {PROVIDER_META[slot.provider].name} ({onceResult.environment}).
             </p>
             {slot.provider === "ESPAY" && espayInquiry && espayNotify ? (
@@ -247,7 +251,7 @@ export function GatewayStatusSidebar({
           </p>
         )}
       </SurfaceCard>
-    </aside>
+    </div>
   );
 }
 

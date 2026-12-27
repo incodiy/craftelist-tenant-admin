@@ -4,8 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { CraftInspector, CraftInspectTrigger } from "@craftelist/ui";
+import { PageHeader } from "@/components/PageHeader";
+import { StickyFormLayout, StickyFormSkeleton } from "@/components/StickyFormLayout";
 import { TenantImageUploadField } from "@/components/TenantImageUploadField";
 import { TenantScopeBadge } from "@/components/TenantScopeBadge";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import {
   ActionButton,
   AlertTriangle,
@@ -13,8 +16,10 @@ import {
   CraftSelect,
   EmptyState,
   ErrorState,
+  FeedbackBanner,
+  NoticeCallout,
   Save,
-  SkeletonBlock,
+  SectionCard,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
@@ -108,6 +113,7 @@ export function TenantProfileForm() {
     logo_asset_id: logoAssetId,
   };
   const isDirty = initialValues ? Object.keys(diffProfilePatch(initialValues, currentValues)).length > 0 : false;
+  useUnsavedChangesGuard(isDirty);
 
   const updateMutation = useMutation({
     mutationFn: async () => {
@@ -162,41 +168,34 @@ export function TenantProfileForm() {
   return (
     <CraftInspector>
       <section className="space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold text-[var(--text)]">Profil Usaha &amp; Pajak</h1>
-              <TenantScopeBadge />
-            </div>
-            <p className="text-sm text-[var(--text-muted)]">
-              Atur identitas brand, logo Storefront, zona waktu pelaporan, pajak PB1/PPN, dan service charge.
-            </p>
-          </div>
-          {profile ? (
-            <StatusBadge
-              label={labelTenantStatus(profile.status)}
-              tone={toneForTenantStatus(profile.status)}
-              dot
-            />
-          ) : null}
-        </header>
+        <PageHeader
+          title="Profil Usaha & Pajak"
+          subtitle="Atur identitas brand, logo Storefront, zona waktu pelaporan, pajak PB1/PPN, dan service charge."
+          scopeBadge={<TenantScopeBadge />}
+          actions={
+            profile ? (
+              <StatusBadge
+                label={labelTenantStatus(profile.status)}
+                tone={toneForTenantStatus(profile.status)}
+                dot
+              />
+            ) : null
+          }
+        />
 
         <SettingsSubNav />
 
         {!isEditable ? (
-          <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning-bg)]/50 px-4 py-3 text-xs text-[var(--warning-fg)]">
+          <NoticeCallout tone="warning">
             Mode baca saja — perubahan profil usaha dan tarif pajak hanya dapat dilakukan oleh peran{" "}
             <strong>Owner</strong> atau <strong>Admin Outlet</strong>.
-          </div>
+          </NoticeCallout>
         ) : null}
 
-        <SettingsFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+        <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
         {query.isLoading ? (
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <SkeletonBlock className="h-96 w-full rounded-2xl" />
-            <SkeletonBlock className="h-80 w-full rounded-2xl" />
-          </div>
+          <StickyFormSkeleton />
         ) : query.isError ? (
           <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />
         ) : (
@@ -205,22 +204,102 @@ export function TenantProfileForm() {
               e.preventDefault();
               if (isEditable) updateMutation.mutate();
             }}
-            className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]"
           >
-            <div className="space-y-5">
-              <SurfaceCard className="space-y-5">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--text)]">
-                      1. Identitas &amp; Logo Brand
-                    </h2>
-                    <span className="text-[11px] text-[var(--text-muted)]">Tampil di Storefront &amp; struk POS</span>
-                  </div>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Gunakan nama usaha resmi dan logo persegi beresolusi baik untuk menjaga konsistensi merek.
-                  </p>
-                </div>
+            <StickyFormLayout
+              sidebar={
+                <>
+                  <SurfaceCard className="space-y-4">
+                    <div className="flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
+                      <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+                        Status &amp; Simpan Perubahan
+                      </h2>
+                      <StatusBadge label={isEditable ? "Editable" : "Read-Only"} tone={isEditable ? "info" : "neutral"} />
+                    </div>
 
+                    {profile ? (
+                      <dl className="space-y-2 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <dt className="text-[var(--text-muted)]">Slug Storefront</dt>
+                          <dd className="truncate font-mono font-semibold text-[var(--text)]">{profile.slug}</dd>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <dt className="text-[var(--text-muted)]">Zona Waktu</dt>
+                          <dd className="font-mono text-[var(--text)]">{timezone}</dd>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <dt className="text-[var(--text-muted)]">Mode White-Label</dt>
+                          <dd className="font-semibold text-[var(--text)]">
+                            {profile.white_label_enabled ? "Aktif" : "Standar"}
+                          </dd>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 border-t border-[var(--border)]/70 pt-2">
+                          <dt className="text-[var(--text-muted)]">Langganan &amp; Kuota</dt>
+                          <dd>
+                            <Link href="/settings/billing" className="font-semibold text-[var(--primary)] hover:underline">
+                              Kelola Paket →
+                            </Link>
+                          </dd>
+                        </div>
+                      </dl>
+                    ) : null}
+
+                    {isDirty ? (
+                      <NoticeCallout
+                        tone="warning"
+                        icon={<AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                        className="px-3 py-2 text-[11px]"
+                      >
+                        Ada perubahan belum disimpan.
+                      </NoticeCallout>
+                    ) : null}
+
+                    {isEditable ? (
+                      <ActionButton
+                        type="submit"
+                        disabled={updateMutation.isPending}
+                        className="min-h-10 w-full justify-center gap-1.5"
+                      >
+                        <Save className="h-4 w-4" aria-hidden="true" />
+                        {updateMutation.isPending ? "Menyimpan..." : "Simpan Perubahan"}
+                      </ActionButton>
+                    ) : null}
+                  </SurfaceCard>
+
+                  <StorefrontBrandingPreview
+                    businessName={businessName}
+                    slug={profile?.slug}
+                    timezone={timezone}
+                    logoPublicUrl={logoUrl}
+                    taxEnabled={taxEnabled}
+                    taxRatePct={taxRate}
+                    serviceChargePct={servicePct}
+                  />
+
+                  <ContextualGuideBanner
+                    compact
+                    storageKey="settings-profile"
+                    title="Panduan Profil & Pajak"
+                    summary="Perubahan tersimpan ke audit log dan langsung disinkronkan ke Web POS, Storefront, serta laporan Laba Rugi."
+                    items={[
+                      {
+                        term: "Zona Waktu",
+                        description: "Menentukan batas hari harian pada laporan penjualan, shift kasir, dan Laba Rugi.",
+                      },
+                      {
+                        term: "Non-PKP",
+                        description: "Biarkan saklar pajak nonaktif (0%) jika usaha Anda belum memungut PB1/PPN.",
+                      },
+                    ]}
+                  />
+                </>
+              }
+            >
+              <SectionCard
+                step={1}
+                title="Identitas & Logo Brand"
+                subtitle="Gunakan nama usaha resmi dan logo persegi beresolusi baik untuk menjaga konsistensi merek."
+                aside={<span className="text-[11px] text-[var(--text-muted)]">Tampil di Storefront &amp; struk POS</span>}
+              >
                 <div className="space-y-1.5">
                   <label htmlFor="profile-business-name" className="block text-xs font-semibold text-[var(--text)]">
                     Nama Usaha <span className="text-[var(--danger-fg)]">*</span>
@@ -261,21 +340,14 @@ export function TenantProfileForm() {
                     }}
                   />
                 </div>
-              </SurfaceCard>
+              </SectionCard>
 
-              <SurfaceCard className="space-y-5">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--text)]">
-                      2. Zona Waktu &amp; Pengaturan Pajak (PRD-F-19)
-                    </h2>
-                    <StatusBadge label={taxEnabled ? "PKP Aktif" : "Non-PKP"} tone={taxEnabled ? "success" : "neutral"} dot />
-                  </div>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Batas cut-off laporan harian dan perhitungan pajak otomatis di POS maupun Storefront.
-                  </p>
-                </div>
-
+              <SectionCard
+                step={2}
+                title="Zona Waktu & Pengaturan Pajak (PRD-F-19)"
+                subtitle="Batas cut-off laporan harian dan perhitungan pajak otomatis di POS maupun Storefront."
+                aside={<StatusBadge label={taxEnabled ? "PKP Aktif" : "Non-PKP"} tone={taxEnabled ? "success" : "neutral"} dot />}
+              >
                 <CraftInspectTrigger id="storefront-branding-header">
                   <CraftSelect
                     id="profile-timezone"
@@ -305,12 +377,12 @@ export function TenantProfileForm() {
                 </div>
 
                 {showInactiveTaxNote ? (
-                  <div className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
-                    <span>
-                      Saklar pajak sedang nonaktif — tarif tersimpan ({taxRate}%) tidak dibebankan di POS maupun Storefront sampai saklar diaktifkan.
-                    </span>
-                  </div>
+                  <NoticeCallout
+                    tone="warning"
+                    icon={<AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                  >
+                    Saklar pajak sedang nonaktif — tarif tersimpan ({taxRate}%) tidak dibebankan di POS maupun Storefront sampai saklar diaktifkan.
+                  </NoticeCallout>
                 ) : null}
 
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -347,91 +419,8 @@ export function TenantProfileForm() {
                     />
                   </div>
                 </div>
-              </SurfaceCard>
-            </div>
-
-            <aside className="space-y-4 lg:sticky lg:top-20">
-              <SurfaceCard className="space-y-4">
-                <div className="flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
-                  <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
-                    Status &amp; Simpan Perubahan
-                  </h2>
-                  <StatusBadge label={isEditable ? "Editable" : "Read-Only"} tone={isEditable ? "info" : "neutral"} />
-                </div>
-
-                {profile ? (
-                  <dl className="space-y-2 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-[var(--text-muted)]">Slug Storefront</dt>
-                      <dd className="truncate font-mono font-semibold text-[var(--text)]">{profile.slug}</dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-[var(--text-muted)]">Zona Waktu</dt>
-                      <dd className="font-mono text-[var(--text)]">{timezone}</dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-[var(--text-muted)]">Mode White-Label</dt>
-                      <dd className="font-semibold text-[var(--text)]">
-                        {profile.white_label_enabled ? "Aktif" : "Standar"}
-                      </dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 border-t border-[var(--border)]/70 pt-2">
-                      <dt className="text-[var(--text-muted)]">Langganan &amp; Kuota</dt>
-                      <dd>
-                        <Link href="/settings/billing" className="font-semibold text-[var(--primary)] hover:underline">
-                          Kelola Paket →
-                        </Link>
-                      </dd>
-                    </div>
-                  </dl>
-                ) : null}
-
-                {isDirty ? (
-                  <div className="flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] font-medium text-amber-200">
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
-                    Ada perubahan belum disimpan.
-                  </div>
-                ) : null}
-
-                {isEditable ? (
-                  <ActionButton
-                    type="submit"
-                    disabled={updateMutation.isPending}
-                    className="min-h-10 w-full justify-center gap-1.5"
-                  >
-                    <Save className="h-4 w-4" aria-hidden="true" />
-                    {updateMutation.isPending ? "Menyimpan..." : "Simpan Perubahan"}
-                  </ActionButton>
-                ) : null}
-              </SurfaceCard>
-
-              <StorefrontBrandingPreview
-                businessName={businessName}
-                slug={profile?.slug}
-                timezone={timezone}
-                logoPublicUrl={logoUrl}
-                taxEnabled={taxEnabled}
-                taxRatePct={taxRate}
-                serviceChargePct={servicePct}
-              />
-
-              <ContextualGuideBanner
-                compact
-                storageKey="settings-profile"
-                title="Panduan Profil & Pajak"
-                summary="Perubahan tersimpan ke audit log dan langsung disinkronkan ke Web POS, Storefront, serta laporan Laba Rugi."
-                items={[
-                  {
-                    term: "Zona Waktu",
-                    description: "Menentukan batas hari harian pada laporan penjualan, shift kasir, dan Laba Rugi.",
-                  },
-                  {
-                    term: "Non-PKP",
-                    description: "Biarkan saklar pajak nonaktif (0%) jika usaha Anda belum memungut PB1/PPN.",
-                  },
-                ]}
-              />
-            </aside>
+              </SectionCard>
+            </StickyFormLayout>
           </form>
         )}
       </section>

@@ -1,7 +1,18 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CraftSelect, formatIdr, RowActions, StatusBadge } from "@craftelist/ui/primitives";
+import {
+  ActionButton,
+  CraftSelect,
+  EmptyState,
+  ErrorState,
+  FeedbackBanner,
+  formatIdr,
+  RowActions,
+  SkeletonBlock,
+  StatusBadge,
+  SurfaceCard,
+} from "@craftelist/ui/primitives";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import { useState, type FormEvent } from "react";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
@@ -205,112 +216,104 @@ export function CashLedgerTab() {
           />
         </div>
 
-        <button
+        <ActionButton
           type="button"
+          variant={showForm ? "secondary" : "primary"}
           onClick={() => setShowForm((v) => !v)}
-          className="min-h-10 rounded-xl bg-[var(--primary)] px-4 text-xs font-semibold text-[var(--primary-fg)] shadow-sm transition hover:bg-[var(--primary-hover)]"
+          className="min-h-10 text-xs"
         >
           {showForm ? "Tutup Form" : "+ Catat Kas"}
-        </button>
+        </ActionButton>
       </div>
 
       {showForm ? (
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm"
-        >
-          <div className="text-sm font-bold text-[var(--text)]">
-            Catat Arus Kas Baru
-          </div>
-          {formError ? (
-            <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
-              {formError}
+        <SurfaceCard className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--text)]">
+              Catat Arus Kas Baru
+            </h2>
+            <FeedbackBanner
+              feedback={formError ? { kind: "error", text: formError } : null}
+              onDismiss={() => setFormError(null)}
+            />
+            <div className="grid gap-3 md:grid-cols-4 md:items-end">
+              <CraftSelect
+                id="cash-alloc"
+                value={allocation}
+                onChange={(v) => setAllocation(v as "" | "BISNIS" | "PRIBADI")}
+                placeholder="Pilih Alokasi (Wajib)"
+                options={[
+                  { value: "BISNIS", label: "Kas Bisnis" },
+                  ...(isOwner ? [{ value: "PRIBADI", label: "Kas Pribadi" }] : []),
+                ]}
+              />
+              <CraftSelect
+                id="cash-dir"
+                value={direction}
+                onChange={(v) => setDirection(v as "IN" | "OUT")}
+                options={[
+                  { value: "OUT", label: "Kas Keluar" },
+                  { value: "IN", label: "Kas Masuk" },
+                ]}
+              />
+              <CraftSelect
+                id="cash-kind"
+                value={entryKind}
+                onChange={(v) => setEntryKind(v as CreateCashLedgerRequest["entry_kind"])}
+                options={ENTRY_KIND_OPTIONS.map((k) => ({
+                  value: k,
+                  label: k
+                    .toLowerCase()
+                    .split("_")
+                    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
+                    .join(" "),
+                }))}
+              />
+              <input
+                type="number"
+                min="1"
+                step="1"
+                placeholder="Nominal (Rp)"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                required
+                className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums text-[var(--text)]"
+              />
             </div>
-          ) : null}
-          <div className="grid gap-3 md:grid-cols-4 md:items-end">
-            <CraftSelect
-              id="cash-alloc"
-              value={allocation}
-              onChange={(v) => setAllocation(v as "" | "BISNIS" | "PRIBADI")}
-              placeholder="Pilih Alokasi (Wajib)"
-              options={[
-                { value: "BISNIS", label: "Kas Bisnis" },
-                ...(isOwner ? [{ value: "PRIBADI", label: "Kas Pribadi" }] : []),
-              ]}
-            />
-            <CraftSelect
-              id="cash-dir"
-              value={direction}
-              onChange={(v) => setDirection(v as "IN" | "OUT")}
-              options={[
-                { value: "OUT", label: "Kas Keluar" },
-                { value: "IN", label: "Kas Masuk" },
-              ]}
-            />
-            <CraftSelect
-              id="cash-kind"
-              value={entryKind}
-              onChange={(v) => setEntryKind(v as CreateCashLedgerRequest["entry_kind"])}
-              options={ENTRY_KIND_OPTIONS.map((k) => ({
-                value: k,
-                label: k
-                  .toLowerCase()
-                  .split("_")
-                  .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
-                  .join(" "),
-              }))}
-            />
             <input
-              type="number"
-              min="1"
-              step="1"
-              placeholder="Nominal (Rp)"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              required
-              className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums"
+              type="text"
+              placeholder="Catatan (mis. Gas oven 12kg / listrik produksi)"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text)]"
             />
-          </div>
-          <input
-            type="text"
-            placeholder="Catatan (mis. Gas oven 12kg / listrik produksi)"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className="w-full rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-surface-bg)] px-3 py-2 text-sm"
-          />
-          <button
-            type="submit"
-            disabled={createMut.isPending}
-            className="rounded-lg bg-[var(--color-oven-terracotta)] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
-            {createMut.isPending ? "Menyimpan..." : "Simpan Entri Kas"}
-          </button>
-        </form>
+            <ActionButton type="submit" disabled={createMut.isPending} className="min-h-10 text-xs">
+              {createMut.isPending ? "Menyimpan..." : "Simpan Entri Kas"}
+            </ActionButton>
+          </form>
+        </SurfaceCard>
       ) : null}
 
       {ledgerQuery.isLoading ? (
-        <div className="h-48 animate-pulse rounded-xl bg-[var(--color-warm-linen)]/60" />
+        <SkeletonBlock className="h-48 w-full rounded-2xl" />
       ) : ledgerQuery.isError ? (
-        <div className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
-          <div className="mb-2">
-            {ledgerQuery.error instanceof Error
+        <ErrorState
+          message={
+            ledgerQuery.error instanceof Error
               ? ledgerQuery.error.message
-              : "Gagal memuat buku kas."}
-          </div>
-          <button
-            type="button"
-            onClick={() => void ledgerQuery.refetch()}
-            className="rounded-lg border border-red-400 px-3 py-1.5 text-xs font-medium"
-          >
-            Coba Lagi
-          </button>
-        </div>
+              : "Gagal memuat buku kas."
+          }
+          onRetry={() => void ledgerQuery.refetch()}
+        />
       ) : rows.length === 0 ? (
-        <div className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-card)] p-8 text-center text-sm text-[var(--color-espresso-muted)]">
-          Belum ada entri buku kas pada filter ini.
-        </div>
+        <SurfaceCard>
+          <EmptyState
+            title="Belum ada entri buku kas"
+            description="Belum ada transaksi kas pada filter yang dipilih. Catat arus kas baru atau ubah filter alokasi."
+          />
+        </SurfaceCard>
       ) : (
-        <div className="space-y-3">
+        <SurfaceCard className="space-y-3">
           <CraftTable<CashTableRow>
             tableId="tenant-cash-ledger"
             tier="enterprise"
@@ -335,29 +338,29 @@ export function CashLedgerTab() {
             entry={detailEntry}
             onClose={() => setDetailEntry(null)}
           />
-          <div className="flex items-center justify-between text-xs text-[var(--color-espresso-muted)]">
-            <span>Total entri: {total}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+            <span className="font-mono tabular-nums">Total entri: {total}</span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-lg border border-[var(--color-border-subtle)] px-3 py-1 disabled:opacity-40"
+                className="min-h-8 cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary)]/50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Sebelumnya
               </button>
-              <span>Halaman {page}</span>
+              <span className="font-mono tabular-nums">Halaman {page}</span>
               <button
                 type="button"
                 disabled={page * 20 >= total}
                 onClick={() => setPage((p) => p + 1)}
-                className="rounded-lg border border-[var(--color-border-subtle)] px-3 py-1 disabled:opacity-40"
+                className="min-h-8 cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary)]/50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Berikutnya
               </button>
             </div>
           </div>
-        </div>
+        </SurfaceCard>
       )}
     </div>
   );

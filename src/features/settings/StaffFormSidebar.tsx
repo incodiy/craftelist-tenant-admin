@@ -26,7 +26,7 @@ export function StaffFormSidebar({
   isPending: boolean;
 }) {
   return (
-    <aside className="space-y-4 lg:sticky lg:top-20">
+    <div className="space-y-4">
       <SurfaceCard className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-[var(--text)]">Ringkasan Hak Akses</h2>
@@ -77,6 +77,6 @@ export function StaffFormSidebar({
           </Link>
         </div>
       </SurfaceCard>
-    </aside>
+    </div>
   );
 }

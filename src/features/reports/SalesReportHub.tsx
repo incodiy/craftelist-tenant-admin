@@ -8,6 +8,7 @@ import {
   CraftDateInput,
   EmptyState,
   ErrorState,
+  FeedbackBanner,
   RowActions,
   SkeletonBlock,
   StatusBadge,
@@ -86,11 +87,7 @@ export function SalesReportHub() {
       subtitle="Analitik omzet per kanal, SKU terlaris, dan cache daily_metric_rollups (transaksi read-only terisolasi dari POS)."
     >
       <div className="space-y-4">
-        {feedback ? (
-          <div className={`rounded-xl border px-4 py-2.5 text-sm ${feedback.kind === "success" ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "border-[var(--danger)]/40 bg-[var(--danger)]/10 text-[var(--danger)]"}`}>
-            {feedback.text}
-          </div>
-        ) : null}
+        <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
         <SurfaceCard className="flex flex-wrap items-end gap-3 p-4">
           <div className="space-y-1">

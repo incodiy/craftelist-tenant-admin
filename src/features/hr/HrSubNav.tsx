@@ -5,6 +5,7 @@ import { Calendar, Clock, Users, Wallet } from "@craftelist/ui/primitives";
 import { ArchiveReadOnlyBanner } from "@/components/ArchiveReadOnlyBanner";
 import { EntitlementLockedCard } from "@/components/EntitlementLockedCard";
 import { ModuleSubNav, type ModuleSubNavItem } from "@/components/ModuleSubNav";
+import { PageHeader } from "@/components/PageHeader";
 import { useEntitlements } from "@/hooks/useEntitlements";
 
 const HR_TABS: readonly ModuleSubNavItem[] = [
@@ -54,14 +55,8 @@ export function HrPageShell({
   const locked = !isLoading && Boolean(ent) && !allowed;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">{title}</h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">{subtitle}</p>
-        </div>
-        {!locked ? action : null}
-      </div>
+    <section className="space-y-5">
+      <PageHeader title={title} subtitle={subtitle} actions={!locked ? action : null} />
 
       <ModuleSubNav items={HR_TABS} ariaLabel="Navigasi SDM dan Karyawan" />
 
@@ -82,6 +77,6 @@ export function HrPageShell({
       ) : (
         children
       )}
-    </div>
+    </section>
   );
 }

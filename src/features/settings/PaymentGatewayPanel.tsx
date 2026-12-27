@@ -7,16 +7,21 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   ConfirmDialog,
+  CraftSlidingTabs,
   EmptyState,
   ErrorState,
+  FeedbackBanner,
   ShieldAlert,
-  SkeletonBlock,
   SlidersHorizontal,
   StatusBadge,
   SurfaceCard,
   Zap,
+  type FeedbackState,
 } from "@craftelist/ui/primitives";
+import { PageHeader } from "@/components/PageHeader";
+import { StickyFormLayout, StickyFormSkeleton } from "@/components/StickyFormLayout";
 import { TenantScopeBadge } from "@/components/TenantScopeBadge";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { readApiBaseUrl } from "@/lib/env";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { SettingsSubNav } from "./SettingsSubNav";
@@ -41,8 +46,6 @@ const CraftSandboxHelperPanel = dynamic(
   () => import("@craftelist/ui/payment").then((m) => m.CraftSandboxHelperPanel),
   { ssr: false },
 );
-
-type FeedbackState = { kind: "success" | "error"; text: string } | null;
 
 export function PaymentGatewayPanel() {
   const qc = useQueryClient();
@@ -93,15 +96,7 @@ export function PaymentGatewayPanel() {
   }, [activeSlot, dirty]);
 
   // Warn browser tab close when unsaved edits exist.
-  useEffect(() => {
-    if (!dirty) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [dirty]);
+  useUnsavedChangesGuard(dirty);
 
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["tenant", "gateway-overview"] });
@@ -273,58 +268,29 @@ export function PaymentGatewayPanel() {
 
   return (
     <section className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-[var(--text)]">Pengaturan Payment Gateway</h1>
-            <TenantScopeBadge />
-          </div>
-          <p className="text-sm text-[var(--text-muted)]">
-            Konfigurasi 6 slot terpisah (Midtrans, Xendit, Espay × Sandbox/Production), tarif gross-up server-authoritative, &amp; audit log webhook.
-          </p>
-        </div>
-        <StatusBadge label="Eksklusif Owner" tone="info" dot />
-      </header>
+      <PageHeader
+        title="Pengaturan Payment Gateway"
+        subtitle="Konfigurasi 6 slot terpisah (Midtrans, Xendit, Espay × Sandbox/Production), tarif gross-up server-authoritative, & audit log webhook."
+        scopeBadge={<TenantScopeBadge />}
+        actions={<StatusBadge label="Eksklusif Owner" tone="info" dot />}
+      />
 
       <SettingsSubNav />
 
-      {/* Sub-Tabs */}
-      <div className="inline-flex flex-wrap rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1">
-        {([
-          { id: "config", label: "Konfigurasi Provider", Icon: SlidersHorizontal },
-          { id: "logs", label: "Log Webhook & Tes", Icon: Activity },
+      <CraftSlidingTabs
+        ariaLabel="Sub-tab Payment Gateway"
+        activeId={subTab}
+        onChange={setSubTab}
+        tabs={[
+          { id: "config", label: "Konfigurasi Provider", icon: <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" /> },
+          { id: "logs", label: "Log Webhook & Tes", icon: <Activity className="h-3.5 w-3.5" aria-hidden="true" /> },
           ...(selectedEnv === "SANDBOX" && selectedProvider !== "ESPAY"
-            ? [{ id: "sandbox", label: "Helper Uji Sandbox", Icon: Zap }]
+            ? [{ id: "sandbox" as const, label: "Helper Uji Sandbox", icon: <Zap className="h-3.5 w-3.5" aria-hidden="true" /> }]
             : []),
-        ] as Array<{ id: "config" | "logs" | "sandbox"; label: string; Icon: typeof Activity }>).map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setSubTab(id)}
-            className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition ${
-              subTab === id
-                ? "bg-[var(--primary)] text-[var(--primary-fg)] shadow-sm"
-                : "text-[var(--text-muted)] hover:text-[var(--text)]"
-            }`}
-          >
-            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-            {label}
-          </button>
-        ))}
-      </div>
+        ]}
+      />
 
-      {feedback ? (
-        <div
-          role={feedback.kind === "error" ? "alert" : "status"}
-          className={`rounded-xl border px-4 py-3 text-xs font-medium ${
-            feedback.kind === "error"
-              ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/50 text-[var(--danger-fg)]"
-              : "border-[var(--success)]/40 bg-[var(--success-bg)]/50 text-[var(--success-fg)]"
-          }`}
-        >
-          {feedback.text}
-        </div>
-      ) : null}
+      <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
       {subTab === "logs" ? (
         <GatewayWebhookLogsTab auth={auth} tenantId={activeTenantId} />
@@ -340,64 +306,61 @@ export function PaymentGatewayPanel() {
         overviewQ.isError ? (
           <ErrorState message={overviewQ.error.message} onRetry={() => void overviewQ.refetch()} />
         ) : (
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <SkeletonBlock className="h-96 w-full rounded-2xl" />
-            <SkeletonBlock className="h-80 w-full rounded-2xl" />
-          </div>
+          <StickyFormSkeleton />
         )
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="space-y-5">
-            <GatewayProviderSection
+        <StickyFormLayout
+          sidebar={
+            <GatewayStatusSidebar
               overview={overviewQ.data.data}
-              selectedProvider={selectedProvider}
-              selectedEnv={selectedEnv}
               slot={activeSlot}
               draft={draft}
-              manualPending={manualMut.isPending}
+              dirty={dirty}
+              saving={saveMut.isPending}
+              pinging={pingMut.isPending}
+              rotating={rotateMut.isPending}
+              lastPing={lastPing}
+              onceResult={onceResult}
+              apiOrigin={apiOrigin}
               copiedKey={copiedKey}
-              onSelectProvider={(p) => handleSelectSlot(p, selectedEnv)}
-              onSelectEnv={(env) => handleSelectSlot(selectedProvider, env)}
-              onPatchDraft={handlePatchDraft}
-              onToggleManualTransfer={(en) => manualMut.mutate(en)}
+              onSelectSlot={handleSelectSlot}
+              onSave={handleSaveClick}
+              onPing={() => pingMut.mutate()}
+              onRotate={() => setConfirmRotate(true)}
               onCopy={handleCopy}
             />
-            <GatewayCredentialsSection
-              provider={selectedProvider}
-              environment={selectedEnv}
-              slot={activeSlot}
-              draft={draft}
-              onPatchDraft={handlePatchDraft}
-            />
-            <GatewayChannelFeesSection
-              auth={auth}
-              provider={selectedProvider}
-              draft={draft}
-              resetPending={resetFeesMut.isPending}
-              onPatchDraft={handlePatchDraft}
-              onResetFees={() => resetFeesMut.mutate()}
-            />
-          </div>
-
-          <GatewayStatusSidebar
+          }
+        >
+          <GatewayProviderSection
             overview={overviewQ.data.data}
+            selectedProvider={selectedProvider}
+            selectedEnv={selectedEnv}
             slot={activeSlot}
             draft={draft}
-            dirty={dirty}
-            saving={saveMut.isPending}
-            pinging={pingMut.isPending}
-            rotating={rotateMut.isPending}
-            lastPing={lastPing}
-            onceResult={onceResult}
-            apiOrigin={apiOrigin}
+            manualPending={manualMut.isPending}
             copiedKey={copiedKey}
-            onSelectSlot={handleSelectSlot}
-            onSave={handleSaveClick}
-            onPing={() => pingMut.mutate()}
-            onRotate={() => setConfirmRotate(true)}
+            onSelectProvider={(p) => handleSelectSlot(p, selectedEnv)}
+            onSelectEnv={(env) => handleSelectSlot(selectedProvider, env)}
+            onPatchDraft={handlePatchDraft}
+            onToggleManualTransfer={(en) => manualMut.mutate(en)}
             onCopy={handleCopy}
           />
-        </div>
+          <GatewayCredentialsSection
+            provider={selectedProvider}
+            environment={selectedEnv}
+            slot={activeSlot}
+            draft={draft}
+            onPatchDraft={handlePatchDraft}
+          />
+          <GatewayChannelFeesSection
+            auth={auth}
+            provider={selectedProvider}
+            draft={draft}
+            resetPending={resetFeesMut.isPending}
+            onPatchDraft={handlePatchDraft}
+            onResetFees={() => resetFeesMut.mutate()}
+          />
+        </StickyFormLayout>
       )}
 
       <ConfirmDialog

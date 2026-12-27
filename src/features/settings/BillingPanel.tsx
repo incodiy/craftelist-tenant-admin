@@ -9,16 +9,20 @@ import {
   AlertTriangle,
   ConfirmDialog,
   ContextualGuideBanner,
+  CraftSlidingTabs,
   CreditCard,
   EmptyState,
   ErrorState,
   FileText,
   MoneyText,
+  NoticeCallout,
   RowActions,
   ShieldAlert,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { PageHeader } from "@/components/PageHeader";
+import { StickyFormLayout } from "@/components/StickyFormLayout";
 import { tenantRequest } from "@/lib/api-client";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { BillingInvoiceDrawer, type BillingInvoiceItem } from "./BillingInvoiceDrawer";
@@ -170,18 +174,12 @@ export function BillingPanel() {
   if (!canView) {
     return (
       <section className="space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold text-[var(--text)]">Langganan &amp; Tagihan SaaS</h1>
-              <TenantScopeBadge />
-            </div>
-            <p className="text-sm text-[var(--text-muted)]">
-              Informasi paket dan riwayat invoice dibatasi untuk Pemilik Usaha dan Admin Outlet.
-            </p>
-          </div>
-          <StatusBadge label="Akses Dibatasi" tone="warning" dot />
-        </header>
+        <PageHeader
+          title="Langganan & Tagihan SaaS"
+          subtitle="Informasi paket dan riwayat invoice dibatasi untuk Pemilik Usaha dan Admin Outlet."
+          scopeBadge={<TenantScopeBadge />}
+          actions={<StatusBadge label="Akses Dibatasi" tone="warning" dot />}
+        />
         <SettingsSubNav />
         <SurfaceCard className="space-y-2 p-6">
           <div className="flex items-center gap-2 text-[var(--warning-fg)]">
@@ -205,74 +203,138 @@ export function BillingPanel() {
 
   return (
     <section className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-[var(--text)]">Langganan &amp; Tagihan SaaS</h1>
-            <TenantScopeBadge />
-          </div>
-          <p className="text-sm text-[var(--text-muted)]">
-            Pantau kuota outlet/staf aktif, pilih paket perpanjangan atau upgrade, dan tinjau riwayat invoice.
-          </p>
-        </div>
-        {sub ? <StatusBadge label={subMeta.label} tone={subMeta.tone} dot /> : null}
-      </header>
+      <PageHeader
+        title="Langganan & Tagihan SaaS"
+        subtitle="Pantau kuota outlet/staf aktif, pilih paket perpanjangan atau upgrade, dan tinjau riwayat invoice."
+        scopeBadge={<TenantScopeBadge />}
+        actions={sub ? <StatusBadge label={subMeta.label} tone={subMeta.tone} dot /> : null}
+      />
 
       <SettingsSubNav />
 
-      <div className="inline-flex flex-wrap rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1">
-        {([
-          { id: "plans", label: "Paket & Kuota", Icon: CreditCard },
-          { id: "invoices", label: `Riwayat Invoice (${invoices.length})`, Icon: FileText },
-        ] as Array<{ id: "plans" | "invoices"; label: string; Icon: typeof CreditCard }>).map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setSubTab(id)}
-            className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition ${
-              subTab === id
-                ? "bg-[var(--primary)] text-[var(--primary-fg)] shadow-sm"
-                : "text-[var(--text-muted)] hover:text-[var(--text)]"
-            }`}
-          >
-            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-            {label}
-          </button>
-        ))}
-      </div>
+      <CraftSlidingTabs
+        ariaLabel="Sub-tab Langganan"
+        activeId={subTab}
+        onChange={setSubTab}
+        tabs={[
+          { id: "plans", label: "Paket & Kuota", icon: <CreditCard className="h-3.5 w-3.5" aria-hidden="true" /> },
+          { id: "invoices", label: "Riwayat Invoice", badge: invoices.length, icon: <FileText className="h-3.5 w-3.5" aria-hidden="true" /> },
+        ]}
+      />
 
       <SettingsFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0 space-y-5">
-          {sub && isGraceOrExpired(sub.status) ? (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger-bg)]/40 px-4 py-3 text-xs text-[var(--danger-fg)]"
-            >
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <div className="space-y-0.5">
-                <p className="font-bold">
-                  {sub.status === "GRACE_PERIOD"
-                    ? `Masa Tenggang Langganan hingga ${formatBillingDate(sub.grace_until)}`
-                    : "Langganan Tidak Aktif — Mode Baca & Ekspor"}
-                </p>
-                <p>
-                  Data historis, laporan, dan ekspor tetap dapat diakses. Segera perpanjang paket agar pembuatan outlet, staf, dan transaksi baru kembali terbuka.
-                </p>
+      <StickyFormLayout
+        sidebar={
+          <>
+            <SurfaceCard className="space-y-4">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
+                <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+                  Status &amp; Kuota Paket
+                </h2>
+                {sub?.white_label_enabled ? <StatusBadge label="White-Label" tone="info" /> : null}
               </div>
-            </div>
-          ) : null}
 
-          {sub && sub.billing_mode === "INTERNAL_COMPED" ? (
-            <div className="rounded-2xl border border-[var(--primary)]/30 bg-[var(--primary)]/10 px-4 py-3 text-xs text-[var(--text)]">
-              <p className="font-semibold">Paket Gratis Internal</p>
-              <p className="text-[var(--text-muted)]">
-                Akun ini dikelola secara internal tanpa kewajiban perpanjangan otomatis.{" "}
-                {sub.override_reason ? `Catatan: ${sub.override_reason}` : ""}
-              </p>
-            </div>
-          ) : null}
+              <dl className="space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--text-muted)]">Paket Aktif</dt>
+                  <dd className="font-bold text-[var(--text)]">{sub?.plan_name ?? "-"}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--text-muted)]">Mode &amp; Siklus</dt>
+                  <dd className="font-semibold text-[var(--text)]">
+                    {sub ? `${getBillingModeLabel(sub.billing_mode)} · ${getBillingCycleLabel(sub.billing_cycle)}` : "-"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--text-muted)]">Periode Aktif</dt>
+                  <dd className="text-right font-mono text-[11px] tabular-nums text-[var(--text)]">
+                    {sub ? `${formatBillingDate(sub.current_period_start)} – ${formatBillingDate(sub.current_period_end)}` : "-"}
+                  </dd>
+                </div>
+
+                <div className="space-y-1 border-t border-[var(--border)]/70 pt-2.5">
+                  <div className="flex items-center justify-between">
+                    <dt className="text-[var(--text-muted)]">Kuota Outlet</dt>
+                    <dd className="font-mono font-bold tabular-nums text-[var(--text)]">
+                      {sub ? formatQuotaLabel(sub.active_outlets, sub.max_outlets) : "-"}
+                    </dd>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-elevated)]">
+                    <div className="h-full rounded-full bg-[var(--info)] transition-all" style={{ width: `${outletPct}%` }} />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <dt className="text-[var(--text-muted)]">Kuota Staf Aktif</dt>
+                    <dd className="font-mono font-bold tabular-nums text-[var(--text)]">
+                      {sub ? formatQuotaLabel(sub.active_users, sub.max_users) : "-"}
+                    </dd>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-elevated)]">
+                    <div className="h-full rounded-full bg-[var(--success)] transition-all" style={{ width: `${userPct}%` }} />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--text-muted)]">Batas Tx / Bulan</dt>
+                  <dd className="font-mono font-bold tabular-nums text-[var(--text)]">
+                    {sub ? (sub.max_monthly_transactions === 0 ? "Unlimited" : sub.max_monthly_transactions.toLocaleString("id-ID")) : "-"}
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--border)]/70 pt-2">
+                  <dt className="text-[var(--text-muted)]">Payment Gateway</dt>
+                  <dd>
+                    <Link href="/settings/payment-gateway" className="font-semibold text-[var(--primary)] hover:underline">
+                      Atur Gateway →
+                    </Link>
+                  </dd>
+                </div>
+              </dl>
+            </SurfaceCard>
+
+            <ContextualGuideBanner
+              storageKey="tenant-billing-saas"
+              compact
+              title="Panduan Perpanjangan & Masa Tenggang"
+              summary="Nominal tagihan dihitung 100% di server dari katalog paket resmi. Invoice bersifat append-only dan otomatis mengaktifkan paket begitu webhook pembayaran lunas diterima."
+              items={[
+                {
+                  term: "Masa Tenggang (SP-04)",
+                  description: "Setelah periode habis, tenant masuk grace period 7 hari sebelum mutasi baru dikunci; baca & ekspor tetap aktif.",
+                },
+                {
+                  term: "Idempotency Checkout",
+                  description: "Klik ulang pada dialog yang sama tidak membuat tagihan ganda.",
+                },
+              ]}
+            />
+          </>
+        }
+      >
+        {sub && isGraceOrExpired(sub.status) ? (
+          <NoticeCallout
+            tone="danger"
+            role="alert"
+            icon={<AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />}
+            title={
+              sub.status === "GRACE_PERIOD"
+                ? `Masa Tenggang Langganan hingga ${formatBillingDate(sub.grace_until)}`
+                : "Langganan Tidak Aktif — Mode Baca & Ekspor"
+            }
+          >
+            Data historis, laporan, dan ekspor tetap dapat diakses. Segera perpanjang paket agar pembuatan outlet, staf, dan transaksi baru kembali terbuka.
+          </NoticeCallout>
+        ) : null}
+
+        {sub && sub.billing_mode === "INTERNAL_COMPED" ? (
+          <NoticeCallout tone="info" title="Paket Gratis Internal">
+            Akun ini dikelola secara internal tanpa kewajiban perpanjangan otomatis.{" "}
+            {sub.override_reason ? `Catatan: ${sub.override_reason}` : ""}
+          </NoticeCallout>
+        ) : null}
 
           {subQuery.isError ? (
             <ErrorState message={subQuery.error.message} onRetry={() => void subQuery.refetch()} />
@@ -376,95 +438,7 @@ export function BillingPanel() {
               />
             </SurfaceCard>
           )}
-        </div>
-
-        <aside className="space-y-4 lg:sticky lg:top-20">
-          <SurfaceCard className="space-y-4">
-            <div className="flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
-              <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
-                Status &amp; Kuota Paket
-              </h2>
-              {sub?.white_label_enabled ? <StatusBadge label="White-Label" tone="info" /> : null}
-            </div>
-
-            <dl className="space-y-2.5 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-[var(--text-muted)]">Paket Aktif</dt>
-                <dd className="font-bold text-[var(--text)]">{sub?.plan_name ?? "-"}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-[var(--text-muted)]">Mode &amp; Siklus</dt>
-                <dd className="font-semibold text-[var(--text)]">
-                  {sub ? `${getBillingModeLabel(sub.billing_mode)} · ${getBillingCycleLabel(sub.billing_cycle)}` : "-"}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-[var(--text-muted)]">Periode Aktif</dt>
-                <dd className="text-right font-mono text-[11px] tabular-nums text-[var(--text)]">
-                  {sub ? `${formatBillingDate(sub.current_period_start)} – ${formatBillingDate(sub.current_period_end)}` : "-"}
-                </dd>
-              </div>
-
-              <div className="space-y-1 border-t border-[var(--border)]/70 pt-2.5">
-                <div className="flex items-center justify-between">
-                  <dt className="text-[var(--text-muted)]">Kuota Outlet</dt>
-                  <dd className="font-mono font-bold tabular-nums text-[var(--text)]">
-                    {sub ? formatQuotaLabel(sub.active_outlets, sub.max_outlets) : "-"}
-                  </dd>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-elevated)]">
-                  <div className="h-full rounded-full bg-sky-500 transition-all" style={{ width: `${outletPct}%` }} />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <dt className="text-[var(--text-muted)]">Kuota Staf Aktif</dt>
-                  <dd className="font-mono font-bold tabular-nums text-[var(--text)]">
-                    {sub ? formatQuotaLabel(sub.active_users, sub.max_users) : "-"}
-                  </dd>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-elevated)]">
-                  <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${userPct}%` }} />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-[var(--text-muted)]">Batas Tx / Bulan</dt>
-                <dd className="font-mono font-bold tabular-nums text-[var(--text)]">
-                  {sub ? (sub.max_monthly_transactions === 0 ? "Unlimited" : sub.max_monthly_transactions.toLocaleString("id-ID")) : "-"}
-                </dd>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 border-t border-[var(--border)]/70 pt-2">
-                <dt className="text-[var(--text-muted)]">Payment Gateway</dt>
-                <dd>
-                  <Link href="/settings/payment-gateway" className="font-semibold text-[var(--primary)] hover:underline">
-                    Atur Gateway →
-                  </Link>
-                </dd>
-              </div>
-            </dl>
-          </SurfaceCard>
-
-          <ContextualGuideBanner
-            storageKey="tenant-billing-saas"
-            compact
-            title="Panduan Perpanjangan & Masa Tenggang"
-            summary="Nominal tagihan dihitung 100% di server dari katalog paket resmi. Invoice bersifat append-only dan otomatis mengaktifkan paket begitu webhook pembayaran lunas diterima."
-            items={[
-              {
-                term: "Masa Tenggang (SP-04)",
-                description: "Setelah periode habis, tenant masuk grace period 7 hari sebelum mutasi baru dikunci; baca & ekspor tetap aktif.",
-              },
-              {
-                term: "Idempotency Checkout",
-                description: "Klik ulang pada dialog yang sama tidak membuat tagihan ganda.",
-              },
-            ]}
-          />
-        </aside>
-      </div>
+      </StickyFormLayout>
 
       <ConfirmDialog
         open={Boolean(pending)}

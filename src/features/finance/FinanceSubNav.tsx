@@ -5,6 +5,7 @@ import { Layers, ReceiptText, ShieldCheck, TrendingUp, Wallet } from "@craftelis
 import { ArchiveReadOnlyBanner } from "@/components/ArchiveReadOnlyBanner";
 import { EntitlementLockedCard } from "@/components/EntitlementLockedCard";
 import { ModuleSubNav, type ModuleSubNavItem } from "@/components/ModuleSubNav";
+import { PageHeader } from "@/components/PageHeader";
 import { useEntitlements } from "@/hooks/useEntitlements";
 
 const FINANCE_TABS: readonly ModuleSubNavItem[] = [
@@ -60,14 +61,8 @@ export function FinancePageShell({
   const locked = !isLoading && Boolean(ent) && !allowed;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">{title}</h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">{subtitle}</p>
-        </div>
-        {action ? <div className="shrink-0">{action}</div> : null}
-      </div>
+    <section className="space-y-5">
+      <PageHeader title={title} subtitle={subtitle} actions={action} />
 
       <ModuleSubNav items={FINANCE_TABS} ariaLabel="Navigasi Keuangan" />
 
@@ -88,6 +83,6 @@ export function FinancePageShell({
       ) : (
         children
       )}
-    </div>
+    </section>
   );
 }
