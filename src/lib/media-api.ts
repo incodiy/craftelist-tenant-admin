@@ -28,6 +28,35 @@ export function mimeToPublicImageExt(mimeType: string): "jpg" | "png" | "webp" {
   throw new Error("Format gambar harus JPEG, PNG, atau WebP.");
 }
 
+export interface PublicMediaAssetDto {
+  id: string;
+  media_kind: PublicMediaKind;
+  public_url: string;
+  mime_type?: string | null;
+  size_bytes?: number | null;
+  sha256_hex?: string | null;
+  title?: string | null;
+  alt_text?: string | null;
+  category?: string | null;
+  usage_count: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at?: string | null;
+}
+
+export interface AssetUsageDto {
+  entity_type: string;
+  entity_id: string;
+  entity_title: string;
+  entity_url: string;
+  reference_field: string;
+}
+
+export interface DuplicateCheckDto {
+  duplicate: boolean;
+  matches: PublicMediaAssetDto[];
+}
+
 export function requestPublicMediaUploadUrl(
   auth: TenantAuthOptions,
   payload: {
@@ -35,6 +64,9 @@ export function requestPublicMediaUploadUrl(
     ext: "jpg" | "png" | "webp";
     mime_type: string;
     size_bytes: number;
+    sha256_hex?: string;
+    title?: string;
+    category?: string;
   },
 ) {
   return tenantRequest<PresignedUploadResponse>(
@@ -42,6 +74,64 @@ export function requestPublicMediaUploadUrl(
     { method: "POST", body: JSON.stringify(payload) },
     auth,
   );
+}
+
+export function listPublicMedia(
+  auth: TenantAuthOptions,
+  params: {
+    page?: number;
+    perPage?: number;
+    mediaKind?: PublicMediaKind;
+    category?: string;
+    search?: string;
+    trashed?: boolean;
+  } = {},
+) {
+  const qs = new URLSearchParams();
+  if (params.page) qs.set("page", String(params.page));
+  if (params.perPage) qs.set("per_page", String(params.perPage));
+  if (params.mediaKind) qs.set("media_kind", params.mediaKind);
+  if (params.category?.trim()) qs.set("category", params.category.trim());
+  if (params.search?.trim()) qs.set("search", params.search.trim());
+  if (params.trashed) qs.set("trashed", "true");
+  const query = qs.toString();
+  return tenantRequest<PublicMediaAssetDto[]>(
+    `/media${query ? `?${query}` : ""}`,
+    { method: "GET" },
+    auth,
+  );
+}
+
+export function checkDuplicatePublicMedia(auth: TenantAuthOptions, sha256: string) {
+  return tenantRequest<DuplicateCheckDto>(
+    `/media/check-duplicate?sha256=${encodeURIComponent(sha256)}`,
+    { method: "GET" },
+    auth,
+  );
+}
+
+export function updatePublicMedia(
+  auth: TenantAuthOptions,
+  assetId: string,
+  payload: { title?: string; alt_text?: string; category?: string; clear_category?: boolean },
+) {
+  return tenantRequest<PublicMediaAssetDto>(
+    `/media/${assetId}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
+export function getPublicMediaUsage(auth: TenantAuthOptions, assetId: string) {
+  return tenantRequest<AssetUsageDto[]>(`/media/${assetId}/usage`, { method: "GET" }, auth);
+}
+
+export function deletePublicMedia(auth: TenantAuthOptions, assetId: string) {
+  return tenantRequest<{ deleted: boolean }>(`/media/${assetId}`, { method: "DELETE" }, auth);
+}
+
+export function restorePublicMedia(auth: TenantAuthOptions, assetId: string) {
+  return tenantRequest<PublicMediaAssetDto>(`/media/${assetId}/restore`, { method: "POST" }, auth);
 }
 
 function putFileToPresignedUrl(
@@ -81,6 +171,19 @@ function putFileToPresignedUrl(
   });
 }
 
+export async function computeFileSha256Hex(file: File): Promise<string | undefined> {
+  try {
+    if (typeof crypto === "undefined" || !crypto.subtle) return undefined;
+    const buf = await file.arrayBuffer();
+    const digest = await crypto.subtle.digest("SHA-256", buf);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Reusable 2-step public image upload (presigned URL -> direct S3/MinIO PUT).
  * Zero mock/fallback: throws honest Indonesian error if validation, API, or PUT fails.
@@ -90,6 +193,7 @@ export async function uploadPublicImage(
   file: File,
   mediaKind: PublicMediaKind = "PRODUCT_IMAGE",
   onProgress?: (percent: number) => void,
+  meta?: { title?: string; category?: string },
 ): Promise<CraftMediaUploadResult> {
   const ext = mimeToPublicImageExt(file.type);
   if (file.size <= 0 || file.size > MAX_PUBLIC_IMAGE_BYTES) {
@@ -97,11 +201,15 @@ export async function uploadPublicImage(
   }
 
   onProgress?.(5);
+  const sha256_hex = await computeFileSha256Hex(file);
   const presign = await requestPublicMediaUploadUrl(auth, {
     media_kind: mediaKind,
     ext,
     mime_type: file.type.trim().toLowerCase(),
     size_bytes: file.size,
+    sha256_hex,
+    title: meta?.title ?? file.name,
+    category: meta?.category,
   });
 
   const { asset_id, upload_url, public_url } = presign.data;

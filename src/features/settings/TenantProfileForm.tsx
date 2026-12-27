@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { CraftInspector, CraftInspectTrigger } from "@craftelist/ui";
-import { CraftSingleImageUpload } from "@craftelist/ui/media";
+import { TenantImageUploadField } from "@/components/TenantImageUploadField";
 import {
   ActionButton,
   AlertTriangle,
@@ -235,11 +235,14 @@ export function TenantProfileForm() {
 
               <div className="space-y-1.5">
                 <p className="text-xs font-semibold text-[var(--text)]">Logo Brand (Tampil di Storefront)</p>
-                <CraftSingleImageUpload
+                <TenantImageUploadField
+                  auth={auth}
+                  mediaKind="TENANT_LOGO"
+                  selectedAssetId={logoAssetId}
                   visibility="public_media_assets"
                   valueUrl={logoUrl}
                   valueLabel="Logo Bakery"
-                  helperText="Format JPEG, PNG, atau WebP persegi (maks. 5 MB). Disimpan immutable di CDN publik."
+                  helperText="Format JPEG, PNG, atau WebP persegi. Disimpan immutable di CDN publik."
                   disabled={!isEditable}
                   onUpload={(file, onProgress) => uploadPublicImage(auth, file, "TENANT_LOGO", onProgress)}
                   onUploaded={(res) => {

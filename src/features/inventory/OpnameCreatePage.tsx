@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,10 +10,16 @@ import {
   ArrowLeft,
   CraftSelect,
   ErrorState,
+  QrCode,
   StatusBadge,
   SurfaceCard,
   Trash2,
 } from "@craftelist/ui/primitives";
+
+const CraftBarcodeScannerModal = dynamic(
+  () => import("@craftelist/ui/media").then((m) => m.CraftBarcodeScannerModal),
+  { ssr: false },
+);
 import { createStockOpname, fetchInventoryRefs } from "@/lib/f6a-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import type { FeedbackState } from "./inventory-labels";
@@ -37,6 +44,7 @@ export function OpnameCreatePage() {
   const [warehouseId, setWarehouseId] = useState("");
   const [lineSeq, setLineSeq] = useState(2);
   const [lines, setLines] = useState<DraftOpnameLine[]>([makeLine(1)]);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
 
   useEffect(() => {
@@ -208,8 +216,18 @@ export function OpnameCreatePage() {
           <SurfaceCard className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-[var(--text)]">Daftar Hitung Fisik per Lot</h2>
-              <ActionButton
-                type="button"
+              <div className="flex flex-wrap items-center gap-2">
+                <ActionButton
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setScannerOpen(true)}
+                  className="min-h-9 gap-1.5 text-xs"
+                >
+                  <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                  Scan Lot
+                </ActionButton>
+                <ActionButton
+                  type="button"
                 variant="secondary"
                 onClick={() => {
                   setLines((prev) => [...prev, makeLine(lineSeq)]);
@@ -218,6 +236,7 @@ export function OpnameCreatePage() {
               >
                 + Tambah Baris Lot
               </ActionButton>
+              </div>
             </div>
 
             <div className="space-y-4">
@@ -329,6 +348,38 @@ export function OpnameCreatePage() {
           </SurfaceCard>
         </div>
       </div>
+
+      <CraftBarcodeScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        title="Scan Barcode / Kode Lot Opname"
+        onScan={(code) => {
+          const needle = code.trim().toUpperCase();
+          const matched =
+            filteredLots.find((l) => l.lot_code.toUpperCase() === needle) ??
+            filteredLots.find((l) => l.lot_code.toUpperCase().includes(needle));
+          if (!matched) {
+            setFeedback({
+              kind: "error",
+              text: `Lot "${code}" tidak ditemukan pada outlet terpilih.`,
+            });
+            return;
+          }
+          setFeedback({ kind: "success", text: `Lot ${matched.lot_code} berhasil dipindai.` });
+          setLines((prev) => {
+            if (prev.some((l) => l.inventory_lot_id === matched.id)) return prev;
+            const emptyIdx = prev.findIndex((l) => !l.inventory_lot_id);
+            if (emptyIdx >= 0) {
+              return prev.map((l, idx) =>
+                idx === emptyIdx ? { ...l, inventory_lot_id: matched.id } : l,
+              );
+            }
+            const nextKey = lineSeq;
+            setLineSeq((s) => s + 1);
+            return [...prev, { ...makeLine(nextKey), inventory_lot_id: matched.id }];
+          });
+        }}
+      />
     </form>
   );
 }

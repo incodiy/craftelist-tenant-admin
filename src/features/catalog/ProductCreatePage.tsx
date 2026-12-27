@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { CraftSingleImageUpload } from "@craftelist/ui/media";
+import { TenantImageUploadField } from "@/components/TenantImageUploadField";
 import {
   ActionButton,
   ArrowLeft,
@@ -256,11 +256,14 @@ export function ProductCreatePage() {
 
           <SurfaceCard className="space-y-3">
             <h2 className="text-sm font-bold text-[var(--text)]">2. Foto Utama Produk (Opsional)</h2>
-            <CraftSingleImageUpload
+            <TenantImageUploadField
+              auth={auth}
+              mediaKind="PRODUCT_IMAGE"
+              selectedAssetId={imageAssetId}
               visibility="public_media_assets"
               valueUrl={imageUrl}
               valueLabel={name || "Foto produk"}
-              helperText="Format JPEG, PNG, atau WebP (maks. 5 MB). Ditampilkan di katalog dan storefront."
+              helperText="Format JPEG, PNG, atau WebP. Ditampilkan di katalog dan storefront."
               maxFileSizeMB={5}
               allowedMimeTypes={[...ALLOWED_PUBLIC_IMAGE_MIMES]}
               disabled={createMut.isPending}

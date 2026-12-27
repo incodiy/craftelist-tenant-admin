@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { CraftSingleImageUpload } from "@craftelist/ui/media";
+import { TenantImageUploadField } from "@/components/TenantImageUploadField";
 import {
   ActionButton,
   ArrowLeft,
@@ -270,14 +270,17 @@ export function InventoryItemFormPage({
               <h2 className="text-sm font-bold text-[var(--text)]">3. Foto Bahan / Kemasan (Opsional)</h2>
               <span className="text-[11px] text-[var(--text-muted)]">Tampil di katalog, pembelian &amp; lot FEFO</span>
             </div>
-            <CraftSingleImageUpload
+            <TenantImageUploadField
+              auth={auth}
+              mediaKind="PRODUCT_IMAGE"
+              selectedAssetId={imageAssetId}
               visibility="public_media_assets"
               valueUrl={imageUrl}
               valueLabel={imageTitle || name || "Foto item"}
               helperText={
                 !imageAssetId && imageUrl
                   ? "Menampilkan foto dari produk tertaut. Unggah foto baru bila ingin memakai foto khusus item ini."
-                  : "Format JPEG, PNG, atau WebP (maks. 5 MB). Disimpan ke penyimpanan publik."
+                  : "Format JPEG, PNG, atau WebP. Disimpan ke penyimpanan publik."
               }
               maxFileSizeMB={5}
               allowedMimeTypes={[...ALLOWED_PUBLIC_IMAGE_MIMES]}

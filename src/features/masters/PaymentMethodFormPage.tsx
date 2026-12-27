@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { CraftSingleImageUpload } from "@craftelist/ui/media";
+import { TenantImageUploadField } from "@/components/TenantImageUploadField";
 import {
   ActionButton,
   ArrowLeft,
@@ -260,10 +260,15 @@ export function PaymentMethodFormPage({
               <p className="text-xs text-[var(--text-muted)]">
                 Unggah gambar QRIS beresolusi jelas (JPEG/PNG/WebP maks. 5 MB). Disimpan dengan kunci UUID immutable agar cache CDN selalu segar.
               </p>
-              <CraftSingleImageUpload
+              <TenantImageUploadField
+                auth={auth}
+                mediaKind="STATIC_QRIS"
+                selectedAssetId={qrisAssetId}
                 visibility="public_media_assets"
                 valueUrl={qrisUrl}
                 valueLabel="Gambar QRIS Statis"
+                helperText="Format JPEG, PNG, atau WebP resolusi tinggi agar QR selalu tajam."
+                optimizeWebP={false}
                 onUpload={(file, onProgress) => uploadPublicImage(auth, file, "STATIC_QRIS", onProgress)}
                 onUploaded={(res) => {
                   setQrisAssetId(res.id);

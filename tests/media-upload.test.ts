@@ -96,6 +96,8 @@ describe("media-api public image upload", () => {
       ext: "webp",
       mime_type: "image/webp",
       size_bytes: 4,
+      sha256_hex: "9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a",
+      title: "tepung.webp",
     });
     expect(capturedMethod).toBe("PUT");
     expect(capturedUrl).toContain("X-Amz-Signature=abc");

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { CraftSingleImageUpload } from "@craftelist/ui/media";
+import { TenantImageUploadField } from "@/components/TenantImageUploadField";
 import {
   ActionButton,
   ArrowLeft,
@@ -198,11 +198,14 @@ export function ProductEditPage({ productId }: { productId: string }) {
                   <CraftEditor key={hydratedId ?? "loading"} height={180} initialContent={descHtml} onChange={({ html }) => setDescHtml(html)} />
                 </div>
               </div>
-              <CraftSingleImageUpload
+              <TenantImageUploadField
+                auth={auth}
+                mediaKind="PRODUCT_IMAGE"
+                selectedAssetId={imageAssetId}
                 visibility="public_media_assets"
                 valueUrl={imageUrl}
                 valueLabel={name || "Foto produk"}
-                helperText="Format JPEG, PNG, atau WebP (maks. 5 MB)."
+                helperText="Format JPEG, PNG, atau WebP."
                 maxFileSizeMB={5}
                 allowedMimeTypes={[...ALLOWED_PUBLIC_IMAGE_MIMES]}
                 disabled={saveMut.isPending}

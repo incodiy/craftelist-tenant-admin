@@ -1,6 +1,7 @@
 "use client";
 
-import type { RefObject } from "react";
+import dynamic from "next/dynamic";
+import { useState, type RefObject } from "react";
 import {
   ActionButton,
   AlertTriangle,
@@ -11,6 +12,7 @@ import {
   ItemThumbnail,
   Package,
   Plus,
+  QrCode,
   Search,
   SkeletonBlock,
   StatusBadge,
@@ -18,6 +20,11 @@ import {
   Trash2,
   X,
 } from "@craftelist/ui/primitives";
+
+const CraftBarcodeScannerModal = dynamic(
+  () => import("@craftelist/ui/media").then((m) => m.CraftBarcodeScannerModal),
+  { ssr: false },
+);
 import type { MasterRefItem, ProductDto, ProductVariantDto } from "@/lib/f3-api";
 import {
   formatDecimalRupiah,
@@ -72,6 +79,7 @@ export function PosCatalogGrid({
   onDecrementVariant,
   onOpenDetail,
 }: PosCatalogGridProps) {
+  const [scannerOpen, setScannerOpen] = useState(false);
   const flatCards = products.flatMap((p) =>
     p.variants
       .filter((v) => v.is_active)
@@ -105,6 +113,15 @@ export function PosCatalogGrid({
               />
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setScannerOpen(true)}
+            title="Scan barcode/QR produk lewat kamera atau file gambar"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 px-3 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
+          >
+            <QrCode className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Scan</span>
+          </button>
           {search ? (
             <button
               type="button"
@@ -354,6 +371,16 @@ export function PosCatalogGrid({
           </ActionButton>
         </div>
       </div>
+
+      <CraftBarcodeScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        title="Scan Barcode / QR Produk POS"
+        onScan={(code) => {
+          onSearchChange(code);
+          onBarcodeEnter(code);
+        }}
+      />
     </SurfaceCard>
   );
 }
