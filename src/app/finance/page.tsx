@@ -1,5 +1,5 @@
-import { FinanceHub } from "@/features/finance/FinanceHub";
+import { redirect } from "next/navigation";
 
-export default function FinancePage() {
-  return <FinanceHub />;
+export default function FinanceIndexPage() {
+  redirect("/finance/ledger");
 }

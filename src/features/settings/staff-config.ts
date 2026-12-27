@@ -1,4 +1,10 @@
-export type TenantRole = "OWNER" | "ADMIN_OUTLET" | "CASHIER" | "KITCHEN_WAREHOUSE";
+export type TenantRole =
+  | "OWNER"
+  | "ADMIN_OUTLET"
+  | "CASHIER"
+  | "KITCHEN_WAREHOUSE"
+  | "HR_ADMIN"
+  | "FINANCE_ADMIN";
 
 export type RoleBadgeTone = "success" | "info" | "warning" | "neutral";
 
@@ -13,6 +19,8 @@ export interface RoleMeta {
 export const TENANT_ROLE_LIST: readonly TenantRole[] = [
   "OWNER",
   "ADMIN_OUTLET",
+  "HR_ADMIN",
+  "FINANCE_ADMIN",
   "CASHIER",
   "KITCHEN_WAREHOUSE",
 ];
@@ -62,6 +70,28 @@ export const ROLE_CATALOG: Record<TenantRole, RoleMeta> = {
       "Produksi batch, sub-recipe, & pantau shortage bahan",
       "Catat pembelian bahan, lot FEFO, opname & transfer antar-outlet",
       "Dibatasi dari kas/keuangan, harga jual publik & manajemen staf",
+    ],
+  },
+  HR_ADMIN: {
+    value: "HR_ADMIN",
+    label: "Admin SDM & HR",
+    description: "Mengelola data karyawan, jadwal shift, absensi kiosk, cuti, lembur, dan payroll.",
+    tone: "info",
+    permissions: [
+      "Kelola data karyawan, jadwal shift & verifikasi absensi",
+      "Kelola cuti, lembur, kasbon & draf penggajian (dual-approval)",
+      "Dibatasi dari kas BISNIS/PRIBADI, Laba Rugi, dan Payment Gateway",
+    ],
+  },
+  FINANCE_ADMIN: {
+    value: "FINANCE_ADMIN",
+    label: "Admin Keuangan",
+    description: "Mengelola buku kas bisnis, utang supplier, CapEx, dan akuntansi GL.",
+    tone: "info",
+    permissions: [
+      "Kelola buku kas BISNIS, utang supplier (TEMPO) & aset CapEx",
+      "Diblokir mutlak dari arus kas PRIBADI pemilik & Laba Rugi legacy",
+      "Dibatasi dari kredensial BYO Payment Gateway & manajemen peran OWNER",
     ],
   },
 };

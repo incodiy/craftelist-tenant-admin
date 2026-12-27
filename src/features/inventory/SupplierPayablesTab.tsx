@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent } from "react";
 import {
@@ -35,13 +36,22 @@ import { PurchaseDetailDrawer } from "./PurchaseDetailDrawer";
 
 type PayableRow = SupplierPayableDto & Record<string, unknown>;
 
-export function SupplierPayablesTab() {
+export function SupplierPayablesTab({
+  readOnlySummary = false,
+}: {
+  /** When mounted inside `/inventory`, displays a read-only summary linking to `/finance/payables-ar`. */
+  readOnlySummary?: boolean;
+} = {}) {
   const qc = useQueryClient();
   const accessToken = useTenantContextStore((s) => s.accessToken);
   const activeTenantId = useTenantContextStore((s) => s.activeTenantId);
   const activeRole = useTenantContextStore((s) => s.activeRole);
   const { activeOutletId, outletIdParam } = useActiveOutlet();
-  const canManage = activeRole === "OWNER" || activeRole === "ADMIN_OUTLET";
+  const canManage =
+    activeRole === "OWNER" ||
+    activeRole === "ADMIN_OUTLET" ||
+    activeRole === "FINANCE_ADMIN";
+  const canPay = canManage && !readOnlySummary;
 
   const [includeSettled, setIncludeSettled] = useState(false);
   const [detailPoId, setDetailPoId] = useState<string | null>(null);
@@ -288,7 +298,23 @@ export function SupplierPayablesTab() {
         </div>
       ) : null}
 
-      {selectedPo ? (
+      {readOnlySummary ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--primary)]/30 bg-[var(--primary)]/8 px-4 py-3 text-xs text-[var(--text)]">
+          <span>
+            <strong>Ringkasan Read-Only:</strong> Pelunasan dan pencicilan tagihan supplier{" "}
+            <span className="font-mono font-semibold">TEMPO</span> kini terpusat di modul{" "}
+            <strong>Keuangan → Utang &amp; Piutang</strong>.
+          </span>
+          <Link
+            href="/finance/payables-ar"
+            className="inline-flex min-h-8 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)] px-3 text-[11px] font-semibold text-[var(--primary-fg)] transition hover:opacity-90"
+          >
+            Buka di Keuangan →
+          </Link>
+        </div>
+      ) : null}
+
+      {canPay && selectedPo ? (
         <SurfaceCard className="space-y-3 border-[var(--primary)]/40">
           <div className="text-sm font-bold text-[var(--text)]">
             Bayar Hutang {selectedPo.po_number} — {selectedPo.supplier_name} (Sisa:{" "}
@@ -372,7 +398,7 @@ export function SupplierPayablesTab() {
             onView={() => setDetailPoId(row.purchase_order_id)}
             viewLabel="Lihat detail supplier & pembelian"
             primaryAction={
-              row.payment_status !== "LUNAS" ? (
+              canPay && row.payment_status !== "LUNAS" ? (
                 <ActionButton
                   type="button"
                   onClick={() => {
@@ -394,15 +420,19 @@ export function SupplierPayablesTab() {
         auth={auth}
         purchaseId={detailPoId}
         onClose={() => setDetailPoId(null)}
-        onPayNow={(poId, balanceDue) => {
-          const match = rows.find((r) => r.purchase_order_id === poId);
-          setDetailPoId(null);
-          if (match) {
-            setSelectedPo(match);
-            setAmount(balanceDue);
-            setFeedback(null);
-          }
-        }}
+        onPayNow={
+          canPay
+            ? (poId, balanceDue) => {
+                const match = rows.find((r) => r.purchase_order_id === poId);
+                setDetailPoId(null);
+                if (match) {
+                  setSelectedPo(match);
+                  setAmount(balanceDue);
+                  setFeedback(null);
+                }
+              }
+            : undefined
+        }
       />
 
       <ConfirmDialog

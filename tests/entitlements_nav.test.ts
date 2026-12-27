@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { filterNavGroups, NAV_GROUPS } from "../src/components/tenant-nav";
+import {
+  isModuleArchivedReadOnly,
+  isModuleVisible,
+  type ResolvedTenantEntitlement,
+} from "../src/lib/entitlements-api";
+
+function makeEnt(
+  module_code: string,
+  active_tier: "OFF" | "LITE" | "FULL",
+  archived_tiers: Array<"LITE" | "FULL"> = [],
+): ResolvedTenantEntitlement {
+  return {
+    module_code,
+    module_name: module_code,
+    description: "",
+    allowed_tiers: ["OFF", "LITE", "FULL"],
+    plan_tier: active_tier,
+    active_tier,
+    archived_tiers,
+    config: {},
+    override_active: false,
+    override_reason: null,
+    override_expires_at: null,
+  };
+}
+
+describe("Wave A2 dynamic navigation & entitlements", () => {
+  it("keeps 9 domain-driven parent groups in NAV_GROUPS (ADR-023)", () => {
+    expect(NAV_GROUPS.map((g) => g.title)).toEqual([
+      "Ringkasan",
+      "Penjualan & POS",
+      "Produk & Resep",
+      "Stok & Produksi",
+      "SDM & Karyawan",
+      "Keuangan",
+      "Laporan & Analitik",
+      "Cabang & Data",
+      "Pengaturan",
+    ]);
+  });
+
+  it("hides OFF modules without history and keeps archived downgraded modules read-only visible", () => {
+    const ents = [makeEnt("finance", "OFF", []), makeEnt("reporting", "OFF", ["LITE"])];
+    expect(isModuleVisible(ents, "finance")).toBe(false);
+    expect(isModuleVisible(ents, "reporting")).toBe(true);
+    expect(isModuleArchivedReadOnly(ents, "reporting", "LITE")).toBe(true);
+
+    const ownerGroups = filterNavGroups(NAV_GROUPS, ents, "OWNER");
+    expect(ownerGroups.some((g) => g.title === "Keuangan")).toBe(false);
+    const reports = ownerGroups.find((g) => g.title === "Laporan & Analitik");
+    expect(reports?.archivedReadOnly).toBe(true);
+    expect(reports?.items.every((i) => i.archivedReadOnly === true)).toBe(true);
+  });
+
+  it("enforces role visibility (FINANCE_ADMIN sees Keuangan, NOT Laba Rugi legacy)", () => {
+    const ents = [
+      makeEnt("finance", "FULL"),
+      makeEnt("reporting", "FULL"),
+      makeEnt("hr", "FULL"),
+    ];
+    const finGroups = filterNavGroups(NAV_GROUPS, ents, "FINANCE_ADMIN");
+    expect(finGroups.some((g) => g.title === "Keuangan")).toBe(true);
+    expect(finGroups.some((g) => g.title === "SDM & Karyawan")).toBe(false);
+    expect(finGroups.some((g) => g.title === "Laporan & Analitik")).toBe(false);
+
+    const ownerGroups = filterNavGroups(NAV_GROUPS, ents, "OWNER");
+    const finGroup = ownerGroups.find((g) => g.title === "Keuangan");
+    // Unimplemented Wave D items (GL & reconciliation) stay hidden (zero dead links)
+    expect(finGroup?.items.map((i) => i.href)).toEqual([
+      "/finance/ledger",
+      "/finance/payables-ar",
+      "/finance/capex",
+    ]);
+    // Unimplemented Wave B/C HR group stays hidden until backend endpoints ship
+    expect(ownerGroups.some((g) => g.title === "SDM & Karyawan")).toBe(false);
+  });
+});

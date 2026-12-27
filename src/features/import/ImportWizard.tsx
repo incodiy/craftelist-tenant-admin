@@ -50,11 +50,20 @@ export function ImportWizard() {
 
   const [tab, setTab] = useState<ImportHubTab>(() => parseImportHubTab(searchParams.get("tab")));
   useEffect(() => {
-    const q = parseImportHubTab(searchParams.get("tab"));
+    const raw = searchParams.get("tab");
+    if (raw === "export") {
+      router.replace("/reports/exports");
+      return;
+    }
+    const q = parseImportHubTab(raw);
     setTab(q);
-  }, [searchParams]);
+  }, [searchParams, router]);
 
   const handleSelectTab = (next: string) => {
+    if (next === "export") {
+      router.push("/reports/exports");
+      return;
+    }
     const parsed = parseImportHubTab(next);
     setTab(parsed);
     const params = new URLSearchParams(searchParams.toString());

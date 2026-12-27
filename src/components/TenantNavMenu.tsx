@@ -3,7 +3,9 @@
 import { ChevronDown, ExternalLink } from "@craftelist/ui/primitives";
 import Link from "next/link";
 import { loadDisplayOpenMode, loadQueueUrl, openPosExternalView } from "@/features/pos/pos-utils";
-import { NAV_GROUPS, type NavItem } from "./tenant-nav";
+import { useEntitlements } from "@/hooks/useEntitlements";
+import { useTenantContextStore } from "@/stores/tenant-context";
+import { filterNavGroups, NAV_GROUPS, type NavItem } from "./tenant-nav";
 
 export function NavIcon({ d }: { d: string }) {
   return (
@@ -118,9 +120,13 @@ export function TenantNavMenu({
   onToggleItem,
   isActive,
 }: TenantNavMenuProps) {
+  const activeRole = useTenantContextStore((s) => s.activeRole);
+  const { entitlements } = useEntitlements();
+  const visibleGroups = filterNavGroups(NAV_GROUPS, entitlements, activeRole);
+
   return (
     <nav className="flex-1 space-y-2.5 overflow-y-auto px-3 py-3" aria-label="Navigasi Tenant">
-      {NAV_GROUPS.map((group) => {
+      {visibleGroups.map((group) => {
         const hasActive = group.items.some(
           (item) => isActive(item.href) || Boolean(item.children?.some((c) => !c.external && isActive(c.href))),
         );
@@ -136,12 +142,19 @@ export function TenantNavMenu({
                 className="mb-1 flex w-full items-center justify-between rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] transition hover:bg-[var(--surface-elevated)]/70 hover:text-[var(--text)]"
               >
                 <span>{group.title}</span>
-                <ChevronDown
-                  className={`h-3 w-3 transition-transform duration-200 ${
-                    isGroupCollapsed ? "-rotate-90" : "rotate-0"
-                  }`}
-                  aria-hidden="true"
-                />
+                <span className="flex items-center gap-1">
+                  {group.archivedReadOnly ? (
+                    <span className="rounded bg-[var(--surface-elevated)] px-1 py-0.5 text-[9px] font-bold text-[var(--primary)]">
+                      Arsip
+                    </span>
+                  ) : null}
+                  <ChevronDown
+                    className={`h-3 w-3 transition-transform duration-200 ${
+                      isGroupCollapsed ? "-rotate-90" : "rotate-0"
+                    }`}
+                    aria-hidden="true"
+                  />
+                </span>
               </button>
             ) : null}
 

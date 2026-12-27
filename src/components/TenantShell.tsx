@@ -403,7 +403,7 @@ export function TenantShell({
                 onLogout={() => void handleLogout()}
                 menuItems={[
                   { id: "profile", label: "Profil & Pajak", icon: <User className="h-3.5 w-3.5" />, onSelect: () => router.push("/settings/profile") },
-                  { id: "staff", label: "Staf & RBAC", icon: <Users className="h-3.5 w-3.5" />, onSelect: () => router.push("/settings/staff") },
+                  { id: "staff", label: "Akun & Hak Akses", icon: <Users className="h-3.5 w-3.5" />, onSelect: () => router.push("/settings/staff") },
                   { id: "billing", label: "Langganan & Kuota", icon: <CreditCard className="h-3.5 w-3.5" />, onSelect: () => router.push("/settings/billing") },
                   { id: "privacy", label: "Privasi UU PDP", icon: <ShieldCheck className="h-3.5 w-3.5" />, onSelect: () => router.push("/settings/privacy") },
                 ]}

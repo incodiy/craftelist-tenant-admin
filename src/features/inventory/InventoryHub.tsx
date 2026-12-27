@@ -143,7 +143,7 @@ export function InventoryHub() {
       />
       <div key={tab} className="craft-tab-panel" role="tabpanel">
         {tab === "purchases" ? <PurchasesTab auth={auth} onNavigateTab={selectTab} /> : null}
-        {tab === "payables" ? <SupplierPayablesTab /> : null}
+        {tab === "payables" ? <SupplierPayablesTab readOnlySummary /> : null}
         {tab === "lots" ? <InventoryLotsTab auth={auth} /> : null}
         {tab === "opnames" ? <StockOpnamesTab /> : null}
         {tab === "transfers" ? <StockTransfersTab /> : null}
