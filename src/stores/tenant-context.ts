@@ -1,14 +1,27 @@
 import { create } from "zustand";
 
 const STORAGE_KEY = "craftelist_tenant_session";
+const SESSION_CHANNEL_NAME = "craftelist:tenant:session";
+const SESSION_SYNC_TIMEOUT_MS = 120;
 
-export interface TenantContextState {
+export interface PersistedTenantSession {
   accessToken: string | null;
   refreshToken: string | null;
   userEmail: string | null;
   activeTenantId: string | null;
   activeOutletId: string | null;
   activeRole: string | null;
+}
+
+type SessionSyncMessage =
+  | { type: "REQUEST_SESSION" }
+  | { type: "SESSION_STATE"; payload: PersistedTenantSession }
+  | { type: "TOKENS_UPDATED"; payload: { accessToken: string; refreshToken: string | null } }
+  | { type: "LOGOUT" };
+
+export interface TenantContextState extends PersistedTenantSession {
+  /** True once local storage (and brief cross-tab handshake, if empty) has settled. */
+  sessionReady: boolean;
   setSession: (payload: {
     accessToken: string;
     refreshToken?: string | null;
@@ -21,17 +34,30 @@ export interface TenantContextState {
   setActiveOutlet: (outletId: string | null) => void;
   setActiveRole: (role: string | null) => void;
   hydrate: () => void;
-  reset: (onResetCache?: () => void) => void;
+  reset: (onResetCache?: () => void, options?: { broadcast?: boolean }) => void;
 }
 
-function persistSession(next: {
-  accessToken: string | null;
-  refreshToken: string | null;
-  userEmail: string | null;
-  activeTenantId: string | null;
-  activeOutletId: string | null;
-  activeRole: string | null;
-}) {
+const EMPTY_SESSION: PersistedTenantSession = {
+  accessToken: null,
+  refreshToken: null,
+  userEmail: null,
+  activeTenantId: null,
+  activeOutletId: null,
+  activeRole: null,
+};
+
+let sessionChannel: BroadcastChannel | null = null;
+let channelBound = false;
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearSyncTimer() {
+  if (syncTimer !== null) {
+    clearTimeout(syncTimer);
+    syncTimer = null;
+  }
+}
+
+function persistSession(next: PersistedTenantSession) {
   if (typeof window === "undefined") return;
   try {
     window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -40,15 +66,118 @@ function persistSession(next: {
   }
 }
 
+function pickPersisted(state: TenantContextState): PersistedTenantSession {
+  return {
+    accessToken: state.accessToken,
+    refreshToken: state.refreshToken,
+    userEmail: state.userEmail,
+    activeTenantId: state.activeTenantId,
+    activeOutletId: state.activeOutletId,
+    activeRole: state.activeRole,
+  };
+}
+
+function postSessionMessage(msg: SessionSyncMessage) {
+  const ch = ensureSessionChannel();
+  if (!ch) return;
+  try {
+    ch.postMessage(msg);
+  } catch {
+    // Ignore BroadcastChannel errors (e.g. closed channel).
+  }
+}
+
+function ensureSessionChannel(): BroadcastChannel | null {
+  if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") {
+    return null;
+  }
+  if (!sessionChannel) {
+    try {
+      sessionChannel = new BroadcastChannel(SESSION_CHANNEL_NAME);
+    } catch {
+      return null;
+    }
+  }
+  if (!channelBound) {
+    channelBound = true;
+    sessionChannel.onmessage = (event: MessageEvent<SessionSyncMessage>) => {
+      const msg = event.data;
+      if (!msg || typeof msg !== "object") return;
+      const cur = useTenantContextStore.getState();
+
+      if (msg.type === "REQUEST_SESSION") {
+        if (cur.accessToken && cur.activeTenantId) {
+          postSessionMessage({ type: "SESSION_STATE", payload: pickPersisted(cur) });
+        }
+        return;
+      }
+
+      if (msg.type === "SESSION_STATE") {
+        const incoming = msg.payload;
+        if (!incoming?.accessToken || !incoming?.activeTenantId) return;
+        // Do not overwrite an already-authenticated tab.
+        if (cur.accessToken && cur.activeTenantId) return;
+        clearSyncTimer();
+        const next: PersistedTenantSession = {
+          accessToken: incoming.accessToken,
+          refreshToken: incoming.refreshToken ?? null,
+          userEmail: incoming.userEmail ?? null,
+          activeTenantId: incoming.activeTenantId,
+          activeOutletId: incoming.activeOutletId ?? null,
+          activeRole: incoming.activeRole ?? null,
+        };
+        persistSession(next);
+        useTenantContextStore.setState({ ...next, sessionReady: true });
+        return;
+      }
+
+      if (msg.type === "TOKENS_UPDATED") {
+        if (!cur.accessToken || !msg.payload?.accessToken) return;
+        const next: PersistedTenantSession = {
+          ...pickPersisted(cur),
+          accessToken: msg.payload.accessToken,
+          refreshToken:
+            msg.payload.refreshToken !== undefined
+              ? msg.payload.refreshToken
+              : cur.refreshToken,
+        };
+        persistSession(next);
+        useTenantContextStore.setState({
+          accessToken: next.accessToken,
+          refreshToken: next.refreshToken,
+        });
+        return;
+      }
+
+      if (msg.type === "LOGOUT") {
+        clearSyncTimer();
+        useTenantContextStore.getState().reset(undefined, { broadcast: false });
+      }
+    };
+  }
+  return sessionChannel;
+}
+
+/** Closes and resets the singleton channel (used by unit tests). */
+export function resetSessionSyncChannelForTests() {
+  clearSyncTimer();
+  if (sessionChannel) {
+    try {
+      sessionChannel.close();
+    } catch {
+      // ignore
+    }
+  }
+  sessionChannel = null;
+  channelBound = false;
+}
+
 export const useTenantContextStore = create<TenantContextState>((set, get) => ({
-  accessToken: null,
-  refreshToken: null,
-  userEmail: null,
-  activeTenantId: null,
-  activeOutletId: null,
-  activeRole: null,
+  ...EMPTY_SESSION,
+  sessionReady: false,
   setSession: ({ accessToken, refreshToken = null, userEmail, tenantId, role = null }) => {
-    const next = {
+    clearSyncTimer();
+    const next: PersistedTenantSession = {
       accessToken,
       refreshToken,
       userEmail,
@@ -57,26 +186,27 @@ export const useTenantContextStore = create<TenantContextState>((set, get) => ({
       activeRole: role,
     };
     persistSession(next);
-    set(next);
+    set({ ...next, sessionReady: true });
+    // Keep any already-open logged-out sibling tabs in sync without using localStorage for tokens.
+    postSessionMessage({ type: "SESSION_STATE", payload: next });
   },
   updateTokens: ({ accessToken, refreshToken }) => {
     const cur = get();
-    const next = {
+    const next: PersistedTenantSession = {
+      ...pickPersisted(cur),
       accessToken,
       refreshToken: refreshToken !== undefined ? refreshToken : cur.refreshToken,
-      userEmail: cur.userEmail,
-      activeTenantId: cur.activeTenantId,
-      activeOutletId: cur.activeOutletId,
-      activeRole: cur.activeRole,
     };
     persistSession(next);
     set({ accessToken: next.accessToken, refreshToken: next.refreshToken });
+    postSessionMessage({
+      type: "TOKENS_UPDATED",
+      payload: { accessToken: next.accessToken ?? "", refreshToken: next.refreshToken },
+    });
   },
   switchTenant: (tenantId, onResetCache) => {
-    const next = {
-      accessToken: get().accessToken,
-      refreshToken: get().refreshToken,
-      userEmail: get().userEmail,
+    const next: PersistedTenantSession = {
+      ...pickPersisted(get()),
       activeTenantId: tenantId,
       activeOutletId: null,
       activeRole: null,
@@ -86,50 +216,57 @@ export const useTenantContextStore = create<TenantContextState>((set, get) => ({
     onResetCache?.();
   },
   setActiveOutlet: (outletId) => {
-    const cur = get();
-    const next = {
-      accessToken: cur.accessToken,
-      refreshToken: cur.refreshToken,
-      userEmail: cur.userEmail,
-      activeTenantId: cur.activeTenantId,
-      activeOutletId: outletId,
-      activeRole: cur.activeRole,
-    };
+    const next: PersistedTenantSession = { ...pickPersisted(get()), activeOutletId: outletId };
     persistSession(next);
     set({ activeOutletId: outletId });
   },
   setActiveRole: (role) => {
-    const cur = get();
-    const next = {
-      accessToken: cur.accessToken,
-      refreshToken: cur.refreshToken,
-      userEmail: cur.userEmail,
-      activeTenantId: cur.activeTenantId,
-      activeOutletId: cur.activeOutletId,
-      activeRole: role,
-    };
+    const next: PersistedTenantSession = { ...pickPersisted(get()), activeRole: role };
     persistSession(next);
     set({ activeRole: role });
   },
   hydrate: () => {
     if (typeof window === "undefined") return;
+    const ch = ensureSessionChannel();
+    const cur = get();
+    if (cur.accessToken && cur.activeTenantId) {
+      if (!cur.sessionReady) set({ sessionReady: true });
+      return;
+    }
     try {
       const raw = window.sessionStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as Partial<TenantContextState>;
-      set({
-        accessToken: parsed.accessToken ?? null,
-        refreshToken: parsed.refreshToken ?? null,
-        userEmail: parsed.userEmail ?? null,
-        activeTenantId: parsed.activeTenantId ?? null,
-        activeOutletId: parsed.activeOutletId ?? null,
-        activeRole: parsed.activeRole ?? null,
-      });
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<PersistedTenantSession>;
+        if (parsed.accessToken && parsed.activeTenantId) {
+          clearSyncTimer();
+          set({
+            accessToken: parsed.accessToken,
+            refreshToken: parsed.refreshToken ?? null,
+            userEmail: parsed.userEmail ?? null,
+            activeTenantId: parsed.activeTenantId,
+            activeOutletId: parsed.activeOutletId ?? null,
+            activeRole: parsed.activeRole ?? null,
+            sessionReady: true,
+          });
+          return;
+        }
+      }
     } catch {
       // Ignore invalid JSON.
     }
+    if (!ch) {
+      set({ sessionReady: true });
+      return;
+    }
+    if (syncTimer !== null || get().sessionReady) return;
+    postSessionMessage({ type: "REQUEST_SESSION" });
+    syncTimer = setTimeout(() => {
+      syncTimer = null;
+      if (!get().sessionReady) set({ sessionReady: true });
+    }, SESSION_SYNC_TIMEOUT_MS);
   },
-  reset: (onResetCache) => {
+  reset: (onResetCache, options) => {
+    clearSyncTimer();
     if (typeof window !== "undefined") {
       try {
         window.sessionStorage.removeItem(STORAGE_KEY);
@@ -137,14 +274,10 @@ export const useTenantContextStore = create<TenantContextState>((set, get) => ({
         // Ignore errors.
       }
     }
-    set({
-      accessToken: null,
-      refreshToken: null,
-      userEmail: null,
-      activeTenantId: null,
-      activeOutletId: null,
-      activeRole: null,
-    });
+    set({ ...EMPTY_SESSION, sessionReady: true });
     onResetCache?.();
+    if (options?.broadcast !== false) {
+      postSessionMessage({ type: "LOGOUT" });
+    }
   },
 }));

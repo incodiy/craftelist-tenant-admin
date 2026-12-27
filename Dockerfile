@@ -11,7 +11,8 @@ ENV NEXT_PUBLIC_APP_DOMAIN=$NEXT_PUBLIC_APP_DOMAIN
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=craftelist_ui . /workspace/apps/ovenibu/craftelist-ui
 COPY --from=incodiy_pkgs . /workspace/packages
-RUN for d in /workspace/packages/*; do \
+RUN --mount=type=cache,id=craftelist-npm-cache,target=/root/.npm \
+    for d in /workspace/packages/*; do \
       if [ -f "$d/package.json" ]; then \
         node -e "const fs=require('fs'),f=process.argv[1],j=JSON.parse(fs.readFileSync(f,'utf8')); if(j.scripts){delete j.scripts.prepare; delete j.scripts.prepublishOnly;} fs.writeFileSync(f,JSON.stringify(j,null,2));" "$d/package.json"; \
         rm -rf "$d/node_modules"; \
@@ -22,9 +23,11 @@ RUN for d in /workspace/packages/*; do \
     cd /workspace/apps/ovenibu/craftelist-ui && \
     npm install --ignore-scripts --no-audit --no-fund
 COPY package.json package-lock.json* ./
-RUN npm install --ignore-scripts --no-audit --no-fund
+RUN --mount=type=cache,id=craftelist-npm-cache,target=/root/.npm \
+    npm install --ignore-scripts --no-audit --no-fund
 COPY . .
-RUN npm run build
+RUN --mount=type=cache,id=craftelist-tenant-admin-next-cache,target=/workspace/apps/ovenibu/app/.next/cache \
+    npm run build
 
 FROM node:20-alpine AS runner
 WORKDIR /app

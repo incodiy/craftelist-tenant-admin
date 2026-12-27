@@ -6,6 +6,7 @@ import {
   CreditCard,
   resolveThemePreference,
   ShieldCheck,
+  SkeletonBlock,
   ThemeToggle,
   User,
   UserMenu,
@@ -89,6 +90,7 @@ export function TenantShell({
   const userEmail = useTenantContextStore((s) => s.userEmail);
   const activeTenantId = useTenantContextStore((s) => s.activeTenantId);
   const activeRole = useTenantContextStore((s) => s.activeRole);
+  const sessionReady = useTenantContextStore((s) => s.sessionReady);
   const setActiveRole = useTenantContextStore((s) => s.setActiveRole);
   const switchTenant = useTenantContextStore((s) => s.switchTenant);
   const hydrate = useTenantContextStore((s) => s.hydrate);
@@ -413,7 +415,19 @@ export function TenantShell({
             width === "reading" ? "max-w-5xl" : "max-w-[1920px]"
           }`}
         >
-          {children}
+          {!accessToken && !sessionReady ? (
+            <div className="space-y-4">
+              <SkeletonBlock className="h-10 w-64 rounded-xl" />
+              <div className="grid gap-3 sm:grid-cols-3">
+                <SkeletonBlock className="h-24 rounded-2xl" />
+                <SkeletonBlock className="h-24 rounded-2xl" />
+                <SkeletonBlock className="h-24 rounded-2xl" />
+              </div>
+              <SkeletonBlock className="h-64 w-full rounded-2xl" />
+            </div>
+          ) : (
+            children
+          )}
         </main>
 
         <AppFooter
