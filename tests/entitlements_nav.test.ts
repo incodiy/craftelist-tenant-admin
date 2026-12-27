@@ -54,7 +54,7 @@ describe("Wave A2 dynamic navigation & entitlements", () => {
     expect(reports?.items.every((i) => i.archivedReadOnly === true)).toBe(true);
   });
 
-  it("enforces role visibility (FINANCE_ADMIN sees Keuangan, NOT Laba Rugi legacy)", () => {
+  it("enforces role visibility (FINANCE_ADMIN sees Keuangan & Reporting Hub, NOT SDM)", () => {
     const ents = [
       makeEnt("finance", "FULL"),
       makeEnt("reporting", "FULL"),
@@ -63,9 +63,22 @@ describe("Wave A2 dynamic navigation & entitlements", () => {
     const finGroups = filterNavGroups(NAV_GROUPS, ents, "FINANCE_ADMIN");
     expect(finGroups.some((g) => g.title === "Keuangan")).toBe(true);
     expect(finGroups.some((g) => g.title === "SDM & Karyawan")).toBe(false);
-    expect(finGroups.some((g) => g.title === "Laporan & Analitik")).toBe(false);
+    expect(finGroups.find((g) => g.title === "Laporan & Analitik")?.items.map((i) => i.href)).toEqual([
+      "/reports/pnl",
+      "/reports/sales",
+      "/reports/inventory",
+      "/reports/exports",
+    ]);
 
     const ownerGroups = filterNavGroups(NAV_GROUPS, ents, "OWNER");
+    const repGroup = ownerGroups.find((g) => g.title === "Laporan & Analitik");
+    expect(repGroup?.items.map((i) => i.href)).toEqual([
+      "/reports/pnl",
+      "/reports/sales",
+      "/reports/inventory",
+      "/reports/hr",
+      "/reports/exports",
+    ]);
     const finGroup = ownerGroups.find((g) => g.title === "Keuangan");
     // Wave D GL & reconciliation routes are live when finance is FULL
     expect(finGroup?.items.map((i) => i.href)).toEqual([

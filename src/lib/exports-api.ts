@@ -6,7 +6,12 @@ export type ReportExportType =
   | "BATCH_HPP"
   | "FEFO_MOVEMENTS"
   | "CASHIER_SHIFTS"
-  | "PROFIT_AND_LOSS";
+  | "PROFIT_AND_LOSS"
+  | "HR_ATTENDANCE_PAYROLL"
+  | "GL_TRIAL_BALANCE"
+  | "GATEWAY_INV_RECON";
+
+export type ReportExportFormat = "CSV" | "XLSX" | "PDF";
 
 export interface ReportExportFilterDto {
   date_from: string;
@@ -17,11 +22,12 @@ export interface ReportExportFilterDto {
 export interface ReportExportJobDto {
   id: string;
   report_type: ReportExportType;
-  export_format: "CSV" | "XLSX" | "PDF";
+  export_format: ReportExportFormat;
   status: "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED";
   row_count: number;
   filter_params: ReportExportFilterDto;
   error_summary?: string | null;
+  has_output_asset?: boolean;
   completed_at?: string | null;
   created_at: string;
 }
@@ -40,7 +46,7 @@ export function listReportExports(
 export function createReportExport(
   payload: {
     report_type: ReportExportType;
-    export_format?: "CSV" | "XLSX" | "PDF";
+    export_format?: ReportExportFormat;
     date_from: string;
     date_to: string;
     outlet_id?: string | null;
@@ -61,6 +67,7 @@ export function deleteReportExport(id: string, auth: TenantAuthOptions) {
 export async function downloadReportExportCsv(
   id: string,
   auth: TenantAuthOptions,
+  ext: string = "csv",
 ): Promise<{ filename: string; blob: Blob; rowCount: number }> {
   const url = `${readApiBaseUrl()}/exports/${id}/download`;
   const res = await fetch(url, {
@@ -72,7 +79,7 @@ export async function downloadReportExportCsv(
   }
   const disp = res.headers.get("Content-Disposition") ?? "";
   const match = disp.match(/filename="([^"]+)"/);
-  const filename = match?.[1] ?? `laporan_export_${id}.csv`;
+  const filename = match?.[1] ?? `laporan_export_${id}.${ext.toLowerCase()}`;
   const rowCountHeader = Number(res.headers.get("X-Export-Row-Count") ?? "0");
   const rowCount = Number.isFinite(rowCountHeader) ? rowCountHeader : 0;
   const blob = await res.blob();

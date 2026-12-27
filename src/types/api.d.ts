@@ -3668,6 +3668,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Laporan penjualan, kanal, SKU teratas, dan daily_metric_rollups */
+        get: operations["getSalesReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Laporan saldo stok, lot H-7/expired, dan waste write-off */
+        get: operations["getInventoryReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/hr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Laporan absensi, lembur, dan ringkasan payroll SDM */
+        get: operations["getHrReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/rollups/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Segarkan cache daily_metric_rollups dari data transaksi aktual */
+        post: operations["refreshDailyMetricRollups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar jadwal laporan tautan aman (tanpa lampiran sensitif) */
+        get: operations["listReportSchedules"];
+        put?: never;
+        /** Tambah jadwal laporan tautan aman (Reporting FULL) */
+        post: operations["createReportSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Hapus jadwal laporan aman */
+        delete: operations["deleteReportSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/{job_id}/signed-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pre-signed download URL (<= 5 menit) untuk PDF async yang sudah COMPLETED */
+        get: operations["getExportSignedUrl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8075,6 +8195,105 @@ export interface components {
             success: true;
             message: string;
             data: components["schemas"]["GatewaySettlementDto"][];
+        };
+        SalesReportPointDto: {
+            /** Format: date */
+            metric_date: string;
+            orders_count: number;
+            gross_revenue: components["schemas"]["DecimalString"];
+            net_revenue: components["schemas"]["DecimalString"];
+            direct_cogs: components["schemas"]["DecimalString"];
+            waste_expense: components["schemas"]["DecimalString"];
+            gateway_fee: components["schemas"]["DecimalString"];
+        };
+        SalesChannelBreakdownDto: {
+            channel: string;
+            orders_count: number;
+            revenue: components["schemas"]["DecimalString"];
+        };
+        SalesTopSkuDto: {
+            sku_name: string;
+            qty_sold: components["schemas"]["DecimalString"];
+            revenue: components["schemas"]["DecimalString"];
+        };
+        SalesReportDto: {
+            /** Format: date */
+            date_from: string;
+            /** Format: date */
+            date_to: string;
+            total_orders: number;
+            gross_revenue: components["schemas"]["DecimalString"];
+            net_revenue: components["schemas"]["DecimalString"];
+            direct_cogs: components["schemas"]["DecimalString"];
+            total_gateway_fee: components["schemas"]["DecimalString"];
+            channels: components["schemas"]["SalesChannelBreakdownDto"][];
+            top_skus: components["schemas"]["SalesTopSkuDto"][];
+            daily_rollups: components["schemas"]["SalesReportPointDto"][];
+        };
+        InventoryExpiringLotDto: {
+            lot_code: string;
+            item_name: string;
+            outlet_code: string;
+            /** Format: date */
+            expiry_date?: string | null;
+            qty_remaining: components["schemas"]["DecimalString"];
+            remaining_value: components["schemas"]["DecimalString"];
+            status_tag: string;
+        };
+        InventoryReportDto: {
+            active_lots_count: number;
+            total_stock_value: components["schemas"]["DecimalString"];
+            expiring_soon_count: number;
+            expired_pending_count: number;
+            waste_writeoff_total: components["schemas"]["DecimalString"];
+            lots_attention: components["schemas"]["InventoryExpiringLotDto"][];
+        };
+        HrReportRowDto: {
+            employee_code: string;
+            full_name: string;
+            outlet_label: string;
+            present_days: number;
+            late_days: number;
+            overtime_minutes: number;
+            missing_clockouts: number;
+        };
+        HrReportDto: {
+            /** Format: date */
+            date_from: string;
+            /** Format: date */
+            date_to: string;
+            active_employees: number;
+            total_attendance_logs: number;
+            total_overtime_minutes: number;
+            active_cash_advances: components["schemas"]["DecimalString"];
+            latest_payroll_net?: components["schemas"]["DecimalString"] | null;
+            payroll_included: boolean;
+            rows: components["schemas"]["HrReportRowDto"][];
+        };
+        ReportScheduleDto: {
+            /** Format: uuid */
+            id: string;
+            report_type: string;
+            export_format: string;
+            cadence: string;
+            channel: string;
+            recipient_target: string;
+            filter_params: Record<string, never>;
+            /** Format: date-time */
+            last_run_at?: string | null;
+            /** Format: date-time */
+            next_run_at?: string | null;
+            is_active: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        CreateReportScheduleRequest: {
+            report_type: string;
+            export_format: string;
+            cadence: string;
+            channel: string;
+            recipient_target: string;
+            filter_params?: Record<string, never>;
         };
     };
     responses: {
@@ -15266,6 +15485,203 @@ export interface operations {
             header?: never;
             path: {
                 asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedDownloadUrlEnvelope"];
+                };
+            };
+        };
+    };
+    getSalesReport: {
+        parameters: {
+            query?: {
+                date_from?: string;
+                date_to?: string;
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success?: boolean;
+                        data?: components["schemas"]["SalesReportDto"];
+                        message?: string;
+                    };
+                };
+            };
+        };
+    };
+    getInventoryReport: {
+        parameters: {
+            query?: {
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success?: boolean;
+                        data?: components["schemas"]["InventoryReportDto"];
+                        message?: string;
+                    };
+                };
+            };
+        };
+    };
+    getHrReport: {
+        parameters: {
+            query?: {
+                date_from?: string;
+                date_to?: string;
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success?: boolean;
+                        data?: components["schemas"]["HrReportDto"];
+                        message?: string;
+                    };
+                };
+            };
+        };
+    };
+    refreshDailyMetricRollups: {
+        parameters: {
+            query?: {
+                date_from?: string;
+                date_to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    listReportSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success?: boolean;
+                        data?: components["schemas"]["ReportScheduleDto"][];
+                        message?: string;
+                    };
+                };
+            };
+        };
+    };
+    createReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReportScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    deleteReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    getExportSignedUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
             };
             cookie?: never;
         };

@@ -5,6 +5,8 @@ export interface ReportTypeMeta {
   label: string;
   description: string;
   ownerOnly: boolean;
+  allowedRoles?: readonly string[];
+  enterprise?: boolean;
 }
 
 export const REPORT_TYPE_LIST: readonly ReportTypeMeta[] = [
@@ -19,6 +21,7 @@ export const REPORT_TYPE_LIST: readonly ReportTypeMeta[] = [
     label: "HPP per Batch Produksi",
     description: "Biaya bahan aktual, Direct COGS per unit, dan beban waste/spoilage per batch.",
     ownerOnly: true,
+    allowedRoles: ["OWNER"],
   },
   {
     value: "FEFO_MOVEMENTS",
@@ -28,7 +31,7 @@ export const REPORT_TYPE_LIST: readonly ReportTypeMeta[] = [
   },
   {
     value: "CASHIER_SHIFTS",
-    label: "Laporan Shift Kasir",
+    label: "Laporan Register & Shift Kas",
     description: "Kas awal, kas ekspektasi, hitungan fisik, selisih, dan alasan tutup shift.",
     ownerOnly: false,
   },
@@ -37,12 +40,44 @@ export const REPORT_TYPE_LIST: readonly ReportTypeMeta[] = [
     label: "Laba Rugi (Dual-Costing)",
     description: "Omzet bersih, Direct COGS aktual, beban BISNIS, waste, & pengecualian PRIBADI.",
     ownerOnly: true,
+    allowedRoles: ["OWNER", "FINANCE_ADMIN"],
+  },
+  {
+    value: "HR_ATTENDANCE_PAYROLL",
+    label: "Rekap Absensi & Payroll SDM",
+    description: "Kehadiran, telat, lembur, missing clock-out, dan take-home pay bulanan.",
+    ownerOnly: false,
+    allowedRoles: ["OWNER", "HR_ADMIN"],
+    enterprise: true,
+  },
+  {
+    value: "GL_TRIAL_BALANCE",
+    label: "Neraca Saldo (Trial Balance GL)",
+    description: "Ringkasan debit, kredit, dan saldo akhir seluruh akun Buku Besar bisnis.",
+    ownerOnly: false,
+    allowedRoles: ["OWNER", "FINANCE_ADMIN"],
+    enterprise: true,
+  },
+  {
+    value: "GATEWAY_INV_RECON",
+    label: "Rekonsiliasi Gateway & Persediaan",
+    description: "Kontrol nilai lot FEFO vs GL Persediaan serta selisih settlement payment gateway.",
+    ownerOnly: false,
+    allowedRoles: ["OWNER", "FINANCE_ADMIN"],
+    enterprise: true,
   },
 ];
 
-export function availableReportTypesForRole(role: string | null | undefined): ReportTypeMeta[] {
-  const isOwner = (role ?? "").trim().toUpperCase() === "OWNER";
-  return REPORT_TYPE_LIST.filter((r) => !r.ownerOnly || isOwner);
+export function availableReportTypesForRole(
+  role: string | null | undefined,
+  includeEnterprise: boolean = true,
+): ReportTypeMeta[] {
+  const norm = (role ?? "").trim().toUpperCase();
+  return REPORT_TYPE_LIST.filter((r) => {
+    if (r.enterprise && !includeEnterprise) return false;
+    if (r.allowedRoles) return r.allowedRoles.includes(norm);
+    return !r.ownerOnly || norm === "OWNER";
+  });
 }
 
 export function labelReportType(raw: string): string {
@@ -78,7 +113,11 @@ export function toneForExportStatus(status: string): "success" | "warning" | "da
   }
 }
 
-export function validateReportDateRange(dateFrom: string, dateTo: string): string | null {
+export function validateReportDateRange(
+  dateFrom: string,
+  dateTo: string,
+  isFull: boolean = false,
+): string | null {
   if (!dateFrom || !dateTo) return "Tanggal awal dan tanggal akhir wajib diisi.";
   const from = new Date(`${dateFrom}T00:00:00Z`);
   const to = new Date(`${dateTo}T00:00:00Z`);
@@ -86,8 +125,11 @@ export function validateReportDateRange(dateFrom: string, dateTo: string): strin
     return "Format tanggal tidak valid (gunakan YYYY-MM-DD).";
   }
   if (to < from) return "Tanggal akhir tidak boleh lebih awal dari tanggal awal.";
+  const maxDays = isFull ? 366 : 90;
   const days = Math.floor((to.getTime() - from.getTime()) / 86_400_000) + 1;
-  if (days > 366) return "Rentang tanggal laporan maksimal 366 hari.";
+  if (days > maxDays) {
+    return `Rentang tanggal laporan maksimal ${maxDays} hari pada paket Anda.`;
+  }
   return null;
 }
 
