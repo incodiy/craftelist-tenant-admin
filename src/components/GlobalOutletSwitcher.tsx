@@ -3,16 +3,23 @@
 import { Check, ChevronDown, MapPin } from "@craftelist/ui/primitives";
 import { useEffect, useRef, useState } from "react";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
+import { useOutletScopeLockStore } from "@/stores/outlet-scope-lock";
 
 /**
  * Compact header switcher controlling the global `activeOutletId` filter across all
  * outlet-scoped pages (`null` = Semua Outlet aggregate, UUID = single branch).
+ * Automatically disabled when a tenant-wide page mounts `<TenantScopeBadge />`.
  */
 export function GlobalOutletSwitcher() {
   const { outlets, activeOutletId, activeOutlet, setActiveOutlet, isLoading, isError, refetch } =
     useActiveOutlet();
+  const isLocked = useOutletScopeLockStore((s) => s.lockCount > 0);
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isLocked && open) setOpen(false);
+  }, [isLocked, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -67,21 +74,35 @@ export function GlobalOutletSwitcher() {
     );
   }
 
-  const label = activeOutlet ? activeOutlet.name : `Semua Outlet (${outlets.length})`;
-  const isFiltered = Boolean(activeOutletId && activeOutlet);
+  const label = isLocked
+    ? `Semua Outlet (${outlets.length})`
+    : activeOutlet
+      ? activeOutlet.name
+      : `Semua Outlet (${outlets.length})`;
+  const isFiltered = !isLocked && Boolean(activeOutletId && activeOutlet);
 
   return (
     <div ref={wrapRef} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
+        disabled={isLocked}
+        aria-disabled={isLocked}
+        onClick={() => {
+          if (!isLocked) setOpen((v) => !v);
+        }}
+        aria-expanded={!isLocked && open}
         aria-haspopup="listbox"
-        title="Filter cakupan outlet global lintas halaman"
+        title={
+          isLocked
+            ? "Halaman ini menampilkan data tingkat tenant (berlaku semua cabang) — filter outlet dinonaktifkan."
+            : "Filter cakupan outlet global lintas halaman"
+        }
         className={`flex h-9 max-w-[210px] items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition ${
-          isFiltered
-            ? "border-[var(--primary)]/50 bg-[var(--primary)]/10 text-[var(--primary)]"
-            : "border-[var(--border)] bg-[var(--surface-elevated)]/60 text-[var(--text)] hover:bg-[var(--surface-elevated)]"
+          isLocked
+            ? "cursor-not-allowed border-[var(--border)] bg-[var(--surface-elevated)]/40 text-[var(--text-muted)] opacity-60"
+            : isFiltered
+              ? "border-[var(--primary)]/50 bg-[var(--primary)]/10 text-[var(--primary)]"
+              : "border-[var(--border)] bg-[var(--surface-elevated)]/60 text-[var(--text)] hover:bg-[var(--surface-elevated)]"
         }`}
       >
         <MapPin
@@ -90,12 +111,12 @@ export function GlobalOutletSwitcher() {
         />
         <span className="truncate">{label}</span>
         <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 opacity-70 transition-transform ${open ? "rotate-180" : ""}`}
+          className={`h-3.5 w-3.5 shrink-0 opacity-70 transition-transform ${!isLocked && open ? "rotate-180" : ""}`}
           aria-hidden="true"
         />
       </button>
 
-      {open ? (
+      {!isLocked && open ? (
         <div
           role="listbox"
           aria-label="Pilih cakupan outlet"

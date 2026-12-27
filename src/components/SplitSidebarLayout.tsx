@@ -4,13 +4,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { GuideAutoCollapseContext } from "@craftelist/ui/primitives";
 
 const GUIDE_EXPANDED_ESTIMATE_PX = 250;
+const GUIDE_HYSTERESIS_PX = 40;
 
 /**
  * Shared 2-column sticky layout matching `/inventory`: KPI StatCards and plain-language
  * ContextualGuideBanner remain pinned on the left while full-height CraftTable/content scrolls
  * on the right. Automatically collapses the guide when the right column is short, and expands
- * it when comfortable height exists — oscillation-free because the guide body is excluded from
- * the baseline measurement.
+ * it when comfortable height exists — oscillation-free because the guide body AND its vertical
+ * margins are excluded from the baseline measurement, with an 80px hysteresis band.
  */
 export function SplitSidebarLayout({
   sidebar,
@@ -21,6 +22,7 @@ export function SplitSidebarLayout({
 }) {
   const sidebarRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLElement>(null);
+  const rafRef = useRef<number | null>(null);
   const [canExpandGuide, setCanExpandGuide] = useState<boolean>(false);
 
   const recalc = useCallback(() => {
@@ -30,12 +32,32 @@ export function SplitSidebarLayout({
 
     const rightHeight = content.getBoundingClientRect().height;
     const guideBody = aside.querySelector<HTMLElement>("[data-guide-body]");
-    const guideBodyHeight = guideBody ? guideBody.getBoundingClientRect().height : 0;
-    const sidebarBaseHeight = Math.max(0, aside.scrollHeight - guideBodyHeight);
+    let guideBodyOuter = 0;
+    if (guideBody) {
+      const style = window.getComputedStyle(guideBody);
+      guideBodyOuter =
+        guideBody.getBoundingClientRect().height +
+        (parseFloat(style.marginTop) || 0) +
+        (parseFloat(style.marginBottom) || 0);
+    }
+    const sidebarBaseHeight = Math.max(0, aside.scrollHeight - guideBodyOuter);
 
-    const shouldExpand = rightHeight >= sidebarBaseHeight + GUIDE_EXPANDED_ESTIMATE_PX;
-    setCanExpandGuide((prev) => (prev === shouldExpand ? prev : shouldExpand));
+    setCanExpandGuide((prev) => {
+      const threshold = prev
+        ? sidebarBaseHeight + GUIDE_EXPANDED_ESTIMATE_PX - GUIDE_HYSTERESIS_PX
+        : sidebarBaseHeight + GUIDE_EXPANDED_ESTIMATE_PX + GUIDE_HYSTERESIS_PX;
+      const next = rightHeight >= threshold;
+      return prev === next ? prev : next;
+    });
   }, []);
+
+  const scheduleRecalc = useCallback(() => {
+    if (rafRef.current !== null) return;
+    rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = null;
+      recalc();
+    });
+  }, [recalc]);
 
   useEffect(() => {
     recalc();
@@ -43,18 +65,20 @@ export function SplitSidebarLayout({
     const aside = sidebarRef.current;
     if (!content || typeof ResizeObserver === "undefined") return;
 
-    const observer = new ResizeObserver(() => {
-      recalc();
-    });
+    const observer = new ResizeObserver(scheduleRecalc);
     observer.observe(content);
     if (aside) observer.observe(aside);
-    window.addEventListener("resize", recalc);
+    window.addEventListener("resize", scheduleRecalc);
 
     return () => {
       observer.disconnect();
-      window.removeEventListener("resize", recalc);
+      window.removeEventListener("resize", scheduleRecalc);
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
     };
-  }, [recalc]);
+  }, [recalc, scheduleRecalc]);
 
   return (
     <GuideAutoCollapseContext.Provider value={canExpandGuide}>
