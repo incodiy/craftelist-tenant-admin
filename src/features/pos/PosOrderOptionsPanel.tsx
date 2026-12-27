@@ -3,6 +3,7 @@
 import {
   CraftDateInput,
   CraftSelect,
+  CraftTimeInput,
   StatusBadge,
 } from "@craftelist/ui/primitives";
 import type { PosCourierOption, PosDeliveryZoneOption } from "@/lib/pos-api";
@@ -75,12 +76,17 @@ export function PosOrderOptionsPanel(p: PosOrderOptionsPanelProps) {
             <label className="text-[11px] font-semibold text-[var(--text-muted)]">
               Jam Target Saji
             </label>
-            <input
-              type="time"
-              value={p.servingTime}
-              onChange={(e) => p.onServingTimeChange(e.target.value)}
-              className="min-h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 font-mono text-xs tabular-nums"
-            />
+            <div className="w-36 shrink-0">
+              <CraftTimeInput
+                ariaLabel="Jam Target Saji Pre-Order"
+                size="sm"
+                allowClear={false}
+                placeholder="Pilih jam saji"
+                disabled={p.pendingOrderLocked}
+                value={p.servingTime}
+                onChange={p.onServingTimeChange}
+              />
+            </div>
           </div>
           {p.poLeadHint.maxLeadHours > 0 || p.poLeadHint.maxPrepMinutes > 0 ? (
             <p className="text-[10px] text-[var(--text-muted)]">
