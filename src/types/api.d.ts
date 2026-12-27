@@ -837,6 +837,269 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance/gl/provision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Provision default bakery CoA and 16 canonical mapping rules */
+        post: operations["provisionFinanceGlCoa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/coa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Chart of Accounts */
+        get: operations["listFinanceGlCoa"];
+        put?: never;
+        /** Create account */
+        post: operations["createFinanceGlAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List 16 event mapping rules */
+        get: operations["listFinanceGlMappings"];
+        put?: never;
+        /** Upsert event mapping rule */
+        post: operations["upsertFinanceGlMapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List fiscal periods */
+        get: operations["listFinanceGlPeriods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/periods/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close fiscal period (blocks future postings with 409 PERIOD_CLOSED) */
+        post: operations["closeFinanceGlPeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/cutover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get LITE to FULL opening balance cutover summary */
+        get: operations["getFinanceGlCutover"];
+        put?: never;
+        /** Activate GL cutover with balanced opening journal */
+        post: operations["activateFinanceGlCutover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/journals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List journal entries with lines */
+        get: operations["listFinanceGlJournals"];
+        put?: never;
+        /** Create balanced business journal entry (PRIBADI strictly forbidden) */
+        post: operations["createFinanceGlJournal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/journals/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create reversing journal entry (append-only) */
+        post: operations["reverseFinanceGlJournal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compute trial balance from POSTED/REVERSED journal lines */
+        get: operations["getFinanceGlTrialBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/inventory-reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reconcile inventory_lots value vs GL account 1300 */
+        get: operations["getFinanceGlInventoryReconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/depreciations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List asset depreciation runs */
+        get: operations["listFinanceGlDepreciations"];
+        put?: never;
+        /** Run monthly straight-line depreciation for CapEx assets */
+        post: operations["runFinanceGlDepreciation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/recurring-expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List recurring expenses */
+        get: operations["listFinanceGlRecurringExpenses"];
+        put?: never;
+        /** Create recurring expense */
+        post: operations["createFinanceGlRecurringExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/receivables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List B2B customer receivables */
+        get: operations["listFinanceGlReceivables"];
+        put?: never;
+        /** Create B2B customer receivable */
+        post: operations["createFinanceGlReceivable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/receivables/{id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record payment on B2B receivable */
+        post: operations["payFinanceGlReceivable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/reconciliation/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List gateway clearing settlements */
+        get: operations["listFinanceGatewaySettlements"];
+        put?: never;
+        /** Record gateway settlement with payments, refunds, fees, and variance */
+        post: operations["createFinanceGatewaySettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/feature-modules": {
         parameters: {
             query?: never;
@@ -7500,6 +7763,319 @@ export interface components {
             message: string;
             data: components["schemas"]["PayrollRunDetailDto"];
         };
+        ChartOfAccountDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            account_type: string;
+            /** Format: uuid */
+            parent_id?: string | null;
+            normal_balance: string;
+            is_system_account: boolean;
+            is_active: boolean;
+        };
+        CreateAccountRequest: {
+            code: string;
+            name: string;
+            account_type: string;
+            /** Format: uuid */
+            parent_id?: string | null;
+            normal_balance: string;
+        };
+        AccountMappingRuleDto: {
+            /** Format: uuid */
+            id: string;
+            event_type: string;
+            /** Format: uuid */
+            outlet_id?: string | null;
+            /** Format: uuid */
+            debit_account_id: string;
+            debit_account_code: string;
+            debit_account_name: string;
+            /** Format: uuid */
+            credit_account_id: string;
+            credit_account_code: string;
+            credit_account_name: string;
+        };
+        UpsertMappingRuleRequest: {
+            event_type: string;
+            /** Format: uuid */
+            outlet_id?: string | null;
+            /** Format: uuid */
+            debit_account_id: string;
+            /** Format: uuid */
+            credit_account_id: string;
+        };
+        FiscalPeriodDto: {
+            /** Format: uuid */
+            id: string;
+            period_year: number;
+            period_month: number;
+            status: string;
+            gl_cutover_status: string;
+            /** Format: date */
+            gl_cutover_date?: string | null;
+            /** Format: date-time */
+            closed_at?: string | null;
+        };
+        CutoverSummaryDto: {
+            gl_cutover_status: string;
+            inventory_lots_value: string;
+            capex_assets_cost: string;
+            unpaid_tempo_po_amount: string;
+            active_cash_advances: string;
+            unsettled_gateway_amount: string;
+        };
+        ActivateCutoverRequest: {
+            period_year: number;
+            period_month: number;
+            /** Format: date */
+            cutover_date: string;
+            opening_cash_balance: string;
+            idempotency_key: string;
+        };
+        JournalLineInputDto: {
+            /** Format: uuid */
+            account_id: string;
+            /** Format: uuid */
+            outlet_id?: string | null;
+            debit: string;
+            credit: string;
+            memo?: string | null;
+        };
+        CreateJournalRequest: {
+            /** Format: date */
+            entry_date: string;
+            entry_source: string;
+            description: string;
+            post_immediately?: boolean;
+            idempotency_key: string;
+            lines: components["schemas"]["JournalLineInputDto"][];
+        };
+        JournalLineDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            account_id: string;
+            account_code: string;
+            account_name: string;
+            /** Format: uuid */
+            outlet_id?: string | null;
+            debit: string;
+            credit: string;
+            memo?: string | null;
+        };
+        JournalEntryDto: {
+            /** Format: uuid */
+            id: string;
+            entry_no: string;
+            /** Format: date */
+            entry_date: string;
+            entry_source: string;
+            status: string;
+            /** Format: uuid */
+            reversal_of_entry_id?: string | null;
+            description: string;
+            /** Format: date-time */
+            posted_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            lines: components["schemas"]["JournalLineDto"][];
+        };
+        TrialBalanceRowDto: {
+            /** Format: uuid */
+            account_id: string;
+            code: string;
+            name: string;
+            account_type: string;
+            total_debit: string;
+            total_credit: string;
+            ending_balance: string;
+        };
+        InventoryGlReconciliationDto: {
+            inventory_lots_value: string;
+            gl_inventory_balance: string;
+            variance: string;
+        };
+        CustomerReceivableDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            customer_id: string;
+            customer_name: string;
+            invoice_no: string;
+            /** Format: date */
+            due_date: string;
+            total_amount: string;
+            paid_amount: string;
+            status: string;
+            notes?: string | null;
+        };
+        CreateReceivableRequest: {
+            /** Format: uuid */
+            customer_id: string;
+            /** Format: uuid */
+            order_id?: string | null;
+            invoice_no: string;
+            /** Format: date */
+            due_date: string;
+            total_amount: string;
+            notes?: string | null;
+        };
+        PayReceivableRequest: {
+            amount: string;
+        };
+        AssetDepreciationRunDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            capex_asset_id: string;
+            asset_name: string;
+            period_year: number;
+            period_month: number;
+            amount: string;
+            /** Format: uuid */
+            journal_entry_id?: string | null;
+        };
+        RunDepreciationRequest: {
+            period_year: number;
+            period_month: number;
+        };
+        RecurringExpenseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            outlet_id?: string | null;
+            /** Format: uuid */
+            expense_category_id: string;
+            category_name: string;
+            name: string;
+            amount: string;
+            cadence: string;
+            /** Format: date */
+            next_run_date: string;
+            is_active: boolean;
+        };
+        CreateRecurringExpenseRequest: {
+            /** Format: uuid */
+            outlet_id?: string | null;
+            /** Format: uuid */
+            expense_category_id: string;
+            name: string;
+            amount: string;
+            cadence: string;
+            /** Format: date */
+            next_run_date: string;
+        };
+        SettlementItemInputDto: {
+            /** Format: uuid */
+            order_payment_id?: string | null;
+            item_kind: string;
+            gross_amount: string;
+            fee_amount: string;
+            ppn_fee_amount: string;
+            memo?: string | null;
+        };
+        CreateGatewaySettlementRequest: {
+            provider: string;
+            /** Format: date */
+            payout_date: string;
+            bank_reference: string;
+            net_received: string;
+            idempotency_key: string;
+            items: components["schemas"]["SettlementItemInputDto"][];
+        };
+        GatewaySettlementDto: {
+            /** Format: uuid */
+            id: string;
+            provider: string;
+            /** Format: date */
+            payout_date: string;
+            bank_reference: string;
+            gross_amount: string;
+            total_mdr_fee: string;
+            total_ppn_fee: string;
+            variance_amount: string;
+            net_received: string;
+            /** Format: uuid */
+            journal_entry_id?: string | null;
+            items_count: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ChartOfAccountEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ChartOfAccountDto"];
+        };
+        ChartOfAccountListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ChartOfAccountDto"][];
+        };
+        AccountMappingRuleListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["AccountMappingRuleDto"][];
+        };
+        FiscalPeriodListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["FiscalPeriodDto"][];
+        };
+        CutoverSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["CutoverSummaryDto"];
+        };
+        JournalEntryListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["JournalEntryDto"][];
+        };
+        TrialBalanceListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["TrialBalanceRowDto"][];
+        };
+        InventoryGlReconciliationEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["InventoryGlReconciliationDto"];
+        };
+        AssetDepreciationRunListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["AssetDepreciationRunDto"][];
+        };
+        RecurringExpenseListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["RecurringExpenseDto"][];
+        };
+        CustomerReceivableListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["CustomerReceivableDto"][];
+        };
+        GatewaySettlementListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["GatewaySettlementDto"][];
+        };
     };
     responses: {
         /** @description Sesi aktif */
@@ -9011,6 +9587,478 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                };
+            };
+        };
+    };
+    provisionFinanceGlCoa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Provisioned */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listFinanceGlCoa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chart of accounts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartOfAccountListEnvelope"];
+                };
+            };
+        };
+    };
+    createFinanceGlAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Account created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartOfAccountEnvelope"];
+                };
+            };
+        };
+    };
+    listFinanceGlMappings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mapping rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountMappingRuleListEnvelope"];
+                };
+            };
+        };
+    };
+    upsertFinanceGlMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertMappingRuleRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    listFinanceGlPeriods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fiscal periods */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalPeriodListEnvelope"];
+                };
+            };
+        };
+    };
+    closeFinanceGlPeriod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    getFinanceGlCutover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cutover summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CutoverSummaryEnvelope"];
+                };
+            };
+        };
+    };
+    activateFinanceGlCutover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivateCutoverRequest"];
+            };
+        };
+        responses: {
+            /** @description Cutover activated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listFinanceGlJournals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Journal entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntryListEnvelope"];
+                };
+            };
+        };
+    };
+    createFinanceGlJournal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateJournalRequest"];
+            };
+        };
+        responses: {
+            /** @description Journal created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrIdEnvelope"];
+                };
+            };
+        };
+    };
+    reverseFinanceGlJournal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reversal created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrIdEnvelope"];
+                };
+            };
+        };
+    };
+    getFinanceGlTrialBalance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trial balance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialBalanceListEnvelope"];
+                };
+            };
+        };
+    };
+    getFinanceGlInventoryReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inventory vs GL reconciliation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryGlReconciliationEnvelope"];
+                };
+            };
+        };
+    };
+    listFinanceGlDepreciations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Depreciation runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetDepreciationRunListEnvelope"];
+                };
+            };
+        };
+    };
+    runFinanceGlDepreciation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunDepreciationRequest"];
+            };
+        };
+        responses: {
+            /** @description Depreciation executed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listFinanceGlRecurringExpenses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recurring expenses */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringExpenseListEnvelope"];
+                };
+            };
+        };
+    };
+    createFinanceGlRecurringExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRecurringExpenseRequest"];
+            };
+        };
+        responses: {
+            /** @description Recurring expense created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrIdEnvelope"];
+                };
+            };
+        };
+    };
+    listFinanceGlReceivables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Receivables */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceivableListEnvelope"];
+                };
+            };
+        };
+    };
+    createFinanceGlReceivable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReceivableRequest"];
+            };
+        };
+        responses: {
+            /** @description Receivable created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrIdEnvelope"];
+                };
+            };
+        };
+    };
+    payFinanceGlReceivable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayReceivableRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    listFinanceGatewaySettlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gateway settlements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewaySettlementListEnvelope"];
+                };
+            };
+        };
+    };
+    createFinanceGatewaySettlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGatewaySettlementRequest"];
+            };
+        };
+        responses: {
+            /** @description Settlement recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrIdEnvelope"];
                 };
             };
         };

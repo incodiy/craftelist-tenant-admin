@@ -67,11 +67,13 @@ describe("Wave A2 dynamic navigation & entitlements", () => {
 
     const ownerGroups = filterNavGroups(NAV_GROUPS, ents, "OWNER");
     const finGroup = ownerGroups.find((g) => g.title === "Keuangan");
-    // Unimplemented Wave D items (GL & reconciliation) stay hidden (zero dead links)
+    // Wave D GL & reconciliation routes are live when finance is FULL
     expect(finGroup?.items.map((i) => i.href)).toEqual([
       "/finance/ledger",
       "/finance/payables-ar",
       "/finance/capex",
+      "/finance/gl",
+      "/finance/reconciliation",
     ]);
     // Wave B & C HR FULL routes are live
     const hrGroup = ownerGroups.find((g) => g.title === "SDM & Karyawan");

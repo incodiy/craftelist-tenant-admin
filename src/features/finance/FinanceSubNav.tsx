@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ReceiptText, TrendingUp, Wallet } from "@craftelist/ui/primitives";
+import { Layers, ReceiptText, ShieldCheck, TrendingUp, Wallet } from "@craftelist/ui/primitives";
 import { ArchiveReadOnlyBanner } from "@/components/ArchiveReadOnlyBanner";
 import { EntitlementLockedCard } from "@/components/EntitlementLockedCard";
 import { ModuleSubNav, type ModuleSubNavItem } from "@/components/ModuleSubNav";
@@ -26,21 +26,36 @@ const FINANCE_TABS: readonly ModuleSubNavItem[] = [
     hint: "Investasi aset & payback",
     Icon: TrendingUp,
   },
+  {
+    href: "/finance/gl",
+    label: "Akuntansi GL",
+    hint: "CoA, jurnal & neraca saldo",
+    Icon: Layers,
+  },
+  {
+    href: "/finance/reconciliation",
+    label: "Rekonsiliasi Gateway",
+    hint: "Settlement T+1/T+2 & AR B2B",
+    Icon: ShieldCheck,
+  },
 ];
 
 export function FinancePageShell({
   title,
   subtitle,
+  requiredTier = "LITE",
   children,
 }: {
   title: string;
   subtitle: string;
+  requiredTier?: "LITE" | "FULL";
   children: ReactNode;
 }) {
-  const { getModule, isLoading, isArchivedReadOnly, isVisible } = useEntitlements();
+  const { getModule, isLoading, isArchivedReadOnly, hasTier } = useEntitlements();
   const ent = getModule("finance");
-  const archived = isArchivedReadOnly("finance", "LITE");
-  const locked = !isLoading && Boolean(ent) && !isVisible("finance");
+  const archived = isArchivedReadOnly("finance", requiredTier);
+  const allowed = hasTier("finance", requiredTier) || archived;
+  const locked = !isLoading && Boolean(ent) && !allowed;
 
   return (
     <div className="space-y-5">
@@ -64,7 +79,7 @@ export function FinancePageShell({
       {locked ? (
         <EntitlementLockedCard
           moduleName={ent?.module_name ?? "Keuangan & Akuntansi"}
-          requiredTier="LITE"
+          requiredTier={requiredTier}
           activeTier={ent?.active_tier ?? "OFF"}
         />
       ) : (

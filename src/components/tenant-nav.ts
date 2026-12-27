@@ -205,7 +205,6 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: "M4 6h16M4 10h16M4 14h16M4 18h16",
         moduleCode: "finance",
         minTier: "FULL",
-        implemented: false,
       },
       {
         href: "/finance/reconciliation",
@@ -213,7 +212,6 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: "M9 12l2 2 4-4m6 2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
         moduleCode: "finance",
         minTier: "FULL",
-        implemented: false,
       },
     ],
   },
