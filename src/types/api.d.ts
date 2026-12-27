@@ -955,6 +955,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/payment-gateway/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan 6 slot payment gateway (Midtrans/Xendit/Espay x Sandbox/Production) dan status Transfer Manual */
+        get: operations["getPaymentGatewayOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment-gateway/slots/{provider}/{environment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Simpan konfigurasi per slot provider & environment (anti-silent-reset & validasi prefix key) */
+        put: operations["savePaymentGatewaySlot"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment-gateway/slots/{provider}/{environment}/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Probe koneksi outbound ke endpoint resmi ter-allowlist (anti-SSRF) */
+        post: operations["testPaymentGatewaySlotConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment-gateway/slots/{provider}/{environment}/reset-fees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset tarif kanal pada slot ke jadwal default provider */
+        post: operations["resetPaymentGatewaySlotFees"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment-gateway/slots/{provider}/{environment}/rotate-webhook-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rotasi webhook token khusus slot provider & environment */
+        post: operations["rotatePaymentGatewaySlotWebhookToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment-gateway/manual-transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Toggle status metode Transfer Manual pada tabel payment_methods */
+        patch: operations["toggleManualTransferMethods"];
+        trace?: never;
+    };
+    "/settings/payment-gateway/simulate-fee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simulasi tarif gross-up server-authoritative via craftelist-core (rust_decimal) */
+        post: operations["simulatePaymentGatewayFee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment-gateway/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat append-only masked log webhook & tes koneksi gateway */
+        get: operations["listPaymentGatewayWebhookLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/payment-gateway/providers": {
         parameters: {
             query?: never;
@@ -8029,6 +8165,167 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PaymentGatewayRotateEnvelope"];
                 };
+            };
+        };
+    };
+    getPaymentGatewayOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    savePaymentGatewaySlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "MIDTRANS" | "XENDIT" | "ESPAY";
+                environment: "SANDBOX" | "PRODUCTION";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    testPaymentGatewaySlotConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "MIDTRANS" | "XENDIT" | "ESPAY";
+                environment: "SANDBOX" | "PRODUCTION";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resetPaymentGatewaySlotFees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "MIDTRANS" | "XENDIT" | "ESPAY";
+                environment: "SANDBOX" | "PRODUCTION";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rotatePaymentGatewaySlotWebhookToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "MIDTRANS" | "XENDIT" | "ESPAY";
+                environment: "SANDBOX" | "PRODUCTION";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    toggleManualTransferMethods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    simulatePaymentGatewayFee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listPaymentGatewayWebhookLogs: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+                provider?: "MIDTRANS" | "XENDIT" | "ESPAY";
+                direction?: "INBOUND" | "OUTBOUND" | "TEST_PING";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

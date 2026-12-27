@@ -1,45 +1,46 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ActionButton,
+  Activity,
   ConfirmDialog,
-  CraftSelect,
   EmptyState,
   ErrorState,
-  Power,
-  RotateCcw,
   ShieldAlert,
   SkeletonBlock,
+  SlidersHorizontal,
   StatusBadge,
   SurfaceCard,
-  Trash2,
+  Zap,
 } from "@craftelist/ui/primitives";
-import { tenantRequest } from "@/lib/api-client";
+import { TenantScopeBadge } from "@/components/TenantScopeBadge";
 import { readApiBaseUrl } from "@/lib/env";
 import { useTenantContextStore } from "@/stores/tenant-context";
-import { GatewayOnceSidebar, type OnceWebhookResult } from "./GatewayOnceSidebar";
-import {
-  buildFullWebhookUrl,
-  formatGatewayTimestamp,
-  getKycStatusMeta,
-  getProviderLabel,
-  PROVIDER_OPTIONS,
-  validateGatewayForm,
-} from "./gateway-config";
+import { SettingsSubNav } from "./SettingsSubNav";
 import { getRoleMeta } from "./staff-config";
+import { GatewayChannelFeesSection } from "./gateway/GatewayChannelFeesSection";
+import { GatewayCredentialsSection } from "./gateway/GatewayCredentialsSection";
+import { GatewayProviderSection } from "./gateway/GatewayProviderSection";
+import { GatewayStatusSidebar } from "./gateway/GatewayStatusSidebar";
+import { GatewayWebhookLogsTab } from "./gateway/GatewayWebhookLogsTab";
+import {
+  gatewayApi,
+  PROVIDER_META,
+  slotToDraft,
+  type ConnectionPingResult,
+  type GatewayEnvId,
+  type GatewayProviderId,
+  type SlotDraftState,
+  type WebhookOnceDto,
+} from "./gateway/types";
 
-interface GatewayMeta {
-  provider: string;
-  is_enabled: boolean;
-  kyc_status: string;
-  key_version: number;
-  has_api_key: boolean;
-  has_webhook_secret: boolean;
-  updated_at: string;
-}
+const CraftSandboxHelperPanel = dynamic(
+  () => import("@craftelist/ui/payment").then((m) => m.CraftSandboxHelperPanel),
+  { ssr: false },
+);
 
 type FeedbackState = { kind: "success" | "error"; text: string } | null;
 
@@ -50,153 +51,201 @@ export function PaymentGatewayPanel() {
     hydrate();
   }, [hydrate]);
 
-  const auth = { token: accessToken, tenantId: activeTenantId };
+  const auth = useMemo(
+    () => ({ token: accessToken, tenantId: activeTenantId }),
+    [accessToken, activeTenantId],
+  );
   const isOwner = activeRole === "OWNER";
+  const enabled = Boolean(accessToken && activeTenantId && isOwner);
 
-  const [provider, setProvider] = useState("XENDIT");
-  const [apiKey, setApiKey] = useState("");
-  const [webhookSecret, setWebhookSecret] = useState("");
-  const [isEnabled, setIsEnabled] = useState(true);
-  const [onceResult, setOnceResult] = useState<OnceWebhookResult | null>(null);
-  const [copiedField, setCopiedField] = useState<"url" | "token" | null>(null);
-  const [confirmRotateProvider, setConfirmRotateProvider] = useState<string | null>(null);
-  const [confirmDeleteProvider, setConfirmDeleteProvider] = useState<string | null>(null);
+  const [subTab, setSubTab] = useState<"config" | "logs" | "sandbox">("config");
+  const [selectedProvider, setSelectedProvider] = useState<GatewayProviderId>("MIDTRANS");
+  const [selectedEnv, setSelectedEnv] = useState<GatewayEnvId>("SANDBOX");
+  const [draft, setDraft] = useState<SlotDraftState | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [lastPing, setLastPing] = useState<ConnectionPingResult | null>(null);
+  const [onceResult, setOnceResult] = useState<WebhookOnceDto | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [confirmProdSave, setConfirmProdSave] = useState(false);
+  const [confirmRotate, setConfirmRotate] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
 
-  const providersQuery = useQuery({
-    queryKey: ["tenant", "gateway-providers", activeTenantId],
-    queryFn: () =>
-      tenantRequest<GatewayMeta[]>("/settings/payment-gateway/providers", { method: "GET" }, auth),
-    enabled: Boolean(accessToken && activeTenantId && isOwner),
+  const overviewQ = useQuery({
+    queryKey: ["tenant", "gateway-overview", activeTenantId],
+    queryFn: () => gatewayApi.overview(auth),
+    enabled,
   });
+
+  const activeSlot = useMemo(
+    () =>
+      overviewQ.data?.data.slots.find(
+        (s) => s.provider === selectedProvider && s.environment === selectedEnv,
+      ) ?? null,
+    [overviewQ.data, selectedProvider, selectedEnv],
+  );
+
+  // Sync draft when switching slot or fresh overview arrives while clean.
+  useEffect(() => {
+    if (activeSlot && !dirty) {
+      setDraft(slotToDraft(activeSlot));
+      setLastPing(null);
+    }
+  }, [activeSlot, dirty]);
+
+  // Warn browser tab close when unsaved edits exist.
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
 
   const invalidate = () => {
+    void qc.invalidateQueries({ queryKey: ["tenant", "gateway-overview"] });
+    void qc.invalidateQueries({ queryKey: ["tenant", "gateway-logs"] });
     void qc.invalidateQueries({ queryKey: ["tenant", "gateway-providers"] });
-    void qc.invalidateQueries({ queryKey: ["tenant", "gateway"] });
+    void qc.invalidateQueries({ queryKey: ["tenant", "masters"] });
   };
 
-  const saveMutation = useMutation({
-    mutationFn: () =>
-      tenantRequest<OnceWebhookResult>(
-        "/settings/payment-gateway",
-        {
-          method: "PUT",
-          body: JSON.stringify({
-            provider,
-            is_enabled: isEnabled,
-            api_key: apiKey.trim(),
-            webhook_secret: webhookSecret.trim(),
-          }),
-        },
-        auth,
-      ),
+  const saveMut = useMutation({
+    mutationFn: () => gatewayApi.saveSlot(auth, selectedProvider, selectedEnv, draft!),
     onSuccess: (res) => {
-      setOnceResult(res.data);
-      setApiKey("");
-      setWebhookSecret("");
+      setConfirmProdSave(false);
+      setDirty(false);
+      if (res.data.webhook_once) setOnceResult(res.data.webhook_once);
       setFeedback({
         kind: "success",
-        text: `Konfigurasi ${getProviderLabel(res.data.provider)} tersimpan (v${res.data.key_version}). Salin token & URL webhook di panel kanan.`,
+        text: `Konfigurasi ${PROVIDER_META[selectedProvider].name} (${selectedEnv}) berhasil disimpan (v${res.data.key_version}).`,
       });
       invalidate();
     },
-    onError: (err) =>
+    onError: (e) => {
+      setConfirmProdSave(false);
       setFeedback({
         kind: "error",
-        text: err instanceof Error ? err.message : "Gagal menyimpan konfigurasi gateway.",
+        text: e instanceof Error ? e.message : "Gagal menyimpan konfigurasi gateway.",
+      });
+    },
+  });
+
+  const pingMut = useMutation({
+    mutationFn: () => gatewayApi.testConnection(auth, selectedProvider, selectedEnv),
+    onSuccess: (res) => {
+      setLastPing(res.data);
+      setFeedback({
+        kind: res.data.success ? "success" : "error",
+        text: `Tes Koneksi (${res.data.latency_ms} ms): ${res.data.message}`,
+      });
+      invalidate();
+    },
+    onError: (e) =>
+      setFeedback({
+        kind: "error",
+        text: e instanceof Error ? e.message : "Gagal menjalankan Tes Koneksi.",
       }),
   });
 
-  const rotateMutation = useMutation({
-    mutationFn: (targetProvider: string) =>
-      tenantRequest<OnceWebhookResult>(
-        "/settings/payment-gateway/rotate-webhook-token",
-        { method: "POST", body: JSON.stringify({ provider: targetProvider }) },
-        auth,
-      ),
+  const resetFeesMut = useMutation({
+    mutationFn: () => gatewayApi.resetFees(auth, selectedProvider, selectedEnv),
     onSuccess: (res) => {
-      setConfirmRotateProvider(null);
-      setOnceResult(res.data);
-      setFeedback({
-        kind: "success",
-        text: `Token webhook ${getProviderLabel(res.data.provider)} berhasil dirotasi (v${res.data.key_version}).`,
-      });
+      setDirty(false);
+      const updated = res.data.slots.find(
+        (s) => s.provider === selectedProvider && s.environment === selectedEnv,
+      );
+      if (updated) setDraft(slotToDraft(updated));
+      setFeedback({ kind: "success", text: "Tarif kanal berhasil dikembalikan ke default provider." });
       invalidate();
     },
-    onError: (err) => {
-      setConfirmRotateProvider(null);
+    onError: (e) =>
       setFeedback({
         kind: "error",
-        text: err instanceof Error ? err.message : "Gagal merotasi token webhook.",
-      });
-    },
-  });
-
-  const toggleMutation = useMutation({
-    mutationFn: (args: { provider: string; is_enabled: boolean }) =>
-      tenantRequest<GatewayMeta>(
-        `/settings/payment-gateway/${args.provider}`,
-        { method: "PATCH", body: JSON.stringify({ is_enabled: args.is_enabled }) },
-        auth,
-      ),
-    onSuccess: (res) => {
-      setFeedback({
-        kind: "success",
-        text: `${getProviderLabel(res.data.provider)} berhasil ${res.data.is_enabled ? "diaktifkan" : "dinonaktifkan"}.`,
-      });
-      invalidate();
-    },
-    onError: (err) =>
-      setFeedback({
-        kind: "error",
-        text: err instanceof Error ? err.message : "Gagal mengubah status provider.",
+        text: e instanceof Error ? e.message : "Gagal mereset tarif default.",
       }),
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (targetProvider: string) =>
-      tenantRequest<null>(`/settings/payment-gateway/${targetProvider}`, { method: "DELETE" }, auth),
-    onSuccess: (_, targetProvider) => {
-      setConfirmDeleteProvider(null);
-      if (onceResult?.provider === targetProvider) setOnceResult(null);
+  const rotateMut = useMutation({
+    mutationFn: () => gatewayApi.rotateToken(auth, selectedProvider, selectedEnv),
+    onSuccess: (res) => {
+      setConfirmRotate(false);
+      setOnceResult(res.data);
       setFeedback({
         kind: "success",
-        text: `Provider ${getProviderLabel(targetProvider)} berhasil diputuskan.`,
+        text: `Webhook token ${PROVIDER_META[selectedProvider].name} (${selectedEnv}) dirotasi (v${res.data.key_version}).`,
       });
       invalidate();
     },
-    onError: (err) => {
-      setConfirmDeleteProvider(null);
+    onError: (e) => {
+      setConfirmRotate(false);
       setFeedback({
         kind: "error",
-        text: err instanceof Error ? err.message : "Gagal memutuskan provider.",
+        text: e instanceof Error ? e.message : "Gagal merotasi token webhook.",
       });
     },
   });
 
-  const copyText = (value: string, field: "url" | "token") => {
+  const manualMut = useMutation({
+    mutationFn: (enabledNext: boolean) => gatewayApi.toggleManualTransfer(auth, enabledNext),
+    onSuccess: (res) => {
+      qc.setQueryData(["tenant", "gateway-overview", activeTenantId], res);
+      const mt = res.data.manual_transfer;
+      setFeedback({
+        kind: "success",
+        text: `Transfer Manual & QRIS Statis ${mt.is_enabled ? "diaktifkan" : "dinonaktifkan"} (${mt.active_count}/${mt.total_count} aktif) dan tersinkron ke Master Data.`,
+      });
+      invalidate();
+    },
+    onError: (e) =>
+      setFeedback({
+        kind: "error",
+        text: e instanceof Error ? e.message : "Gagal mengubah status Transfer Manual & QRIS Statis.",
+      }),
+  });
+
+  const handleSelectSlot = (p: GatewayProviderId, env: GatewayEnvId) => {
+    setSelectedProvider(p);
+    setSelectedEnv(env);
+    setDirty(false);
+    setOnceResult(null);
+    setFeedback(null);
+    const nextSlot = overviewQ.data?.data.slots.find((s) => s.provider === p && s.environment === env);
+    if (nextSlot) setDraft(slotToDraft(nextSlot));
+    setLastPing(null);
+  };
+
+  const handlePatchDraft = (patch: Partial<SlotDraftState>) => {
+    setDraft((prev) => (prev ? { ...prev, ...patch } : prev));
+    setDirty(true);
+  };
+
+  const handleCopy = (text: string, key: string) => {
     void navigator.clipboard
-      .writeText(value)
+      .writeText(text)
       .then(() => {
-        setCopiedField(field);
-        setTimeout(() => setCopiedField(null), 1800);
+        setCopiedKey(key);
+        setTimeout(() => setCopiedKey(null), 1800);
       })
-      .catch(() => {
-        setFeedback({ kind: "error", text: "Gagal menyalin ke clipboard. Salin secara manual." });
-      });
+      .catch(() =>
+        setFeedback({ kind: "error", text: "Gagal menyalin ke clipboard. Salin secara manual." }),
+      );
+  };
+
+  const handleSaveClick = () => {
+    if (!draft) return;
+    if (selectedEnv === "PRODUCTION") {
+      setConfirmProdSave(true);
+    } else {
+      saveMut.mutate();
+    }
   };
 
   if (!accessToken || !activeTenantId) {
     return (
       <SurfaceCard className="mx-auto max-w-lg p-6">
-        <EmptyState
-          title="Sesi tenant belum aktif"
-          description="Masuk terlebih dahulu untuk mengatur pembayaran otomatis."
-        />
-        <Link
-          href="/login"
-          className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)]"
-        >
+        <EmptyState title="Sesi tenant belum aktif" description="Masuk terlebih dahulu untuk mengatur pembayaran otomatis." />
+        <Link href="/login" className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)]">
           Masuk ke Craftelist →
         </Link>
       </SurfaceCard>
@@ -206,249 +255,168 @@ export function PaymentGatewayPanel() {
   if (!isOwner) {
     return (
       <section className="space-y-4">
-        <header>
-          <h1 className="text-2xl font-bold">BYO Payment Gateway</h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Kredensial gateway otomatis bersifat eksklusif untuk Pemilik Usaha.
-          </p>
-        </header>
+        <SettingsSubNav />
         <SurfaceCard className="space-y-2 p-6">
           <div className="flex items-center gap-2 text-[var(--danger-fg)]">
-            <ShieldAlert className="h-5 w-5" />
+            <ShieldAlert className="h-5 w-5" aria-hidden="true" />
             <h2 className="text-base font-bold">Eksklusif Pemilik Usaha</h2>
           </div>
           <p className="text-sm text-[var(--text-muted)]">
-            Kredensial API Key, Webhook Secret, dan token webhook hanya dapat diakses oleh Pemilik Usaha. Peran Anda saat ini: {getRoleMeta(activeRole).label}.
+            Kredensial Payment Gateway &amp; tarif MDR hanya dapat diakses oleh Pemilik Usaha. Peran Anda saat ini: {getRoleMeta(activeRole).label}.
           </p>
         </SurfaceCard>
       </section>
     );
   }
 
-  const providers = providersQuery.data?.data ?? [];
-  const fullWebhookUrl = onceResult
-    ? buildFullWebhookUrl(readApiBaseUrl(), onceResult.webhook_url_once)
-    : null;
-
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setFeedback(null);
-    const err = validateGatewayForm({ provider, apiKey, webhookSecret });
-    if (err) {
-      setFeedback({ kind: "error", text: err });
-      return;
-    }
-    saveMutation.mutate();
-  };
+  const apiOrigin = readApiBaseUrl().replace(/\/+$/, "").replace(/\/api\/v1$/i, "");
 
   return (
     <section className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">BYO Payment Gateway</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold text-[var(--text)]">Pengaturan Payment Gateway</h1>
+            <TenantScopeBadge />
+          </div>
           <p className="text-sm text-[var(--text-muted)]">
-            Kelola Xendit &amp; Midtrans terpisah dengan enkripsi AES-256-GCM dan rotasi webhook token per provider.
+            Konfigurasi 6 slot terpisah (Midtrans, Xendit, Espay × Sandbox/Production), tarif gross-up server-authoritative, &amp; audit log webhook.
           </p>
         </div>
         <StatusBadge label="Eksklusif Owner" tone="info" dot />
       </header>
+
+      <SettingsSubNav />
+
+      {/* Sub-Tabs */}
+      <div className="inline-flex flex-wrap rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1">
+        {([
+          { id: "config", label: "Konfigurasi Provider", Icon: SlidersHorizontal },
+          { id: "logs", label: "Log Webhook & Tes", Icon: Activity },
+          ...(selectedEnv === "SANDBOX" && selectedProvider !== "ESPAY"
+            ? [{ id: "sandbox", label: "Helper Uji Sandbox", Icon: Zap }]
+            : []),
+        ] as Array<{ id: "config" | "logs" | "sandbox"; label: string; Icon: typeof Activity }>).map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSubTab(id)}
+            className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition ${
+              subTab === id
+                ? "bg-[var(--primary)] text-[var(--primary-fg)] shadow-sm"
+                : "text-[var(--text-muted)] hover:text-[var(--text)]"
+            }`}
+          >
+            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+            {label}
+          </button>
+        ))}
+      </div>
 
       {feedback ? (
         <div
           role={feedback.kind === "error" ? "alert" : "status"}
           className={`rounded-xl border px-4 py-3 text-xs font-medium ${
             feedback.kind === "error"
-              ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/40 text-[var(--danger-fg)]"
-              : "border-[var(--success)]/40 bg-[var(--success-bg)]/40 text-[var(--success-fg)]"
+              ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/50 text-[var(--danger-fg)]"
+              : "border-[var(--success)]/40 bg-[var(--success-bg)]/50 text-[var(--success-fg)]"
           }`}
         >
           {feedback.text}
         </div>
       ) : null}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-5">
-          <div className="space-y-3">
-            <h2 className="text-base font-bold text-[var(--text)]">Provider Terhubung</h2>
-            {providersQuery.isLoading ? (
-              <SkeletonBlock className="h-28 w-full rounded-2xl" />
-            ) : providersQuery.isError ? (
-              <ErrorState
-                message={providersQuery.error.message}
-                onRetry={() => void providersQuery.refetch()}
-              />
-            ) : providers.length === 0 ? (
-              <SurfaceCard>
-                <EmptyState
-                  title="Belum ada provider terhubung"
-                  description="Tambahkan kredensial Xendit atau Midtrans di formulir bawah untuk menerima pembayaran otomatis."
-                />
-              </SurfaceCard>
-            ) : (
-              <div className="space-y-3">
-                {providers.map((cfg) => {
-                  const kycMeta = getKycStatusMeta(cfg.kyc_status);
-                  return (
-                    <SurfaceCard key={cfg.provider} className="space-y-3">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-sm font-bold text-[var(--text)]">
-                              {getProviderLabel(cfg.provider)}
-                            </h3>
-                            <StatusBadge
-                              label={cfg.is_enabled ? "Aktif" : "Nonaktif"}
-                              tone={cfg.is_enabled ? "success" : "warning"}
-                              dot
-                            />
-                            <StatusBadge label={`KYC: ${kycMeta.label}`} tone={kycMeta.tone} />
-                          </div>
-                          <p className="text-xs text-[var(--text-muted)]">
-                            Versi kunci: <span className="font-mono font-semibold text-[var(--text)]">v{cfg.key_version}</span> · API Key:{" "}
-                            <span className="font-semibold text-[var(--text)]">{cfg.has_api_key ? "Tersimpan" : "Kosong"}</span> · Webhook Secret:{" "}
-                            <span className="font-semibold text-[var(--text)]">{cfg.has_webhook_secret ? "Tersimpan" : "Kosong"}</span>
-                          </p>
-                          <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-                            Diperbarui: {formatGatewayTimestamp(cfg.updated_at)}
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={toggleMutation.isPending}
-                            onClick={() =>
-                              toggleMutation.mutate({ provider: cfg.provider, is_enabled: !cfg.is_enabled })
-                            }
-                            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 text-xs font-semibold text-[var(--text)] transition hover:bg-[var(--surface-elevated)] disabled:opacity-50"
-                          >
-                            <Power className="h-3.5 w-3.5" />
-                            {cfg.is_enabled ? "Nonaktifkan" : "Aktifkan"}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={rotateMutation.isPending}
-                            onClick={() => setConfirmRotateProvider(cfg.provider)}
-                            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 text-xs font-semibold text-[var(--text)] transition hover:bg-[var(--surface-elevated)] disabled:opacity-50"
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            Rotasi
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Putus ${getProviderLabel(cfg.provider)}`}
-                            disabled={deleteMutation.isPending}
-                            onClick={() => setConfirmDeleteProvider(cfg.provider)}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--danger)]/40 text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]/40 disabled:opacity-50"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </SurfaceCard>
-                  );
-                })}
-              </div>
-            )}
+      {subTab === "logs" ? (
+        <GatewayWebhookLogsTab auth={auth} tenantId={activeTenantId} />
+      ) : subTab === "sandbox" && selectedEnv === "SANDBOX" && selectedProvider !== "ESPAY" ? (
+        <SurfaceCard className="space-y-3">
+          <CraftSandboxHelperPanel
+            provider={selectedProvider === "MIDTRANS" ? "midtrans" : "xendit"}
+            environment="sandbox"
+            locale="id"
+          />
+        </SurfaceCard>
+      ) : overviewQ.isLoading || !overviewQ.data || !activeSlot || !draft ? (
+        overviewQ.isError ? (
+          <ErrorState message={overviewQ.error.message} onRetry={() => void overviewQ.refetch()} />
+        ) : (
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <SkeletonBlock className="h-96 w-full rounded-2xl" />
+            <SkeletonBlock className="h-80 w-full rounded-2xl" />
+          </div>
+        )
+      ) : (
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="space-y-5">
+            <GatewayProviderSection
+              overview={overviewQ.data.data}
+              selectedProvider={selectedProvider}
+              selectedEnv={selectedEnv}
+              slot={activeSlot}
+              draft={draft}
+              manualPending={manualMut.isPending}
+              copiedKey={copiedKey}
+              onSelectProvider={(p) => handleSelectSlot(p, selectedEnv)}
+              onSelectEnv={(env) => handleSelectSlot(selectedProvider, env)}
+              onPatchDraft={handlePatchDraft}
+              onToggleManualTransfer={(en) => manualMut.mutate(en)}
+              onCopy={handleCopy}
+            />
+            <GatewayCredentialsSection
+              provider={selectedProvider}
+              environment={selectedEnv}
+              slot={activeSlot}
+              draft={draft}
+              onPatchDraft={handlePatchDraft}
+            />
+            <GatewayChannelFeesSection
+              auth={auth}
+              provider={selectedProvider}
+              draft={draft}
+              resetPending={resetFeesMut.isPending}
+              onPatchDraft={handlePatchDraft}
+              onResetFees={() => resetFeesMut.mutate()}
+            />
           </div>
 
-          <SurfaceCard className="space-y-4">
-            <div>
-              <h2 className="text-base font-bold text-[var(--text)]">Tambah / Perbarui Kredensial Provider</h2>
-              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                Menyimpan kredensial baru akan merotasi token webhook khusus provider tersebut dan menyembunyikan secret di server.
-              </p>
-            </div>
-            <form onSubmit={handleSubmit} className="space-y-4 text-sm">
-              <CraftSelect
-                id="gw-provider"
-                label="Provider Pembayaran"
-                value={provider}
-                onChange={setProvider}
-                options={PROVIDER_OPTIONS}
-              />
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label htmlFor="gw-api-key" className="block text-xs font-semibold text-[var(--text)]">
-                    Secret / Server API Key *
-                  </label>
-                  <input
-                    id="gw-api-key"
-                    required
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="Masukkan API Key provider"
-                    value={apiKey}
-                    onChange={(e) => setApiKey(e.target.value)}
-                    className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 font-mono text-xs text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label htmlFor="gw-webhook-secret" className="block text-xs font-semibold text-[var(--text)]">
-                    Webhook Verification Secret *
-                  </label>
-                  <input
-                    id="gw-webhook-secret"
-                    required
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="Masukkan Webhook Secret"
-                    value={webhookSecret}
-                    onChange={(e) => setWebhookSecret(e.target.value)}
-                    className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 font-mono text-xs text-[var(--text)] focus:border-[var(--primary)] focus:outline-none"
-                  />
-                </div>
-              </div>
-              <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 px-3.5 py-2.5">
-                <input
-                  type="checkbox"
-                  checked={isEnabled}
-                  onChange={(e) => setIsEnabled(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--primary)]"
-                />
-                <div>
-                  <span className="block text-sm font-semibold text-[var(--text)]">Aktifkan Gateway Otomatis</span>
-                  <span className="block text-[11px] text-[var(--text-muted)]">
-                    Aktifkan pembayaran QRIS dinamis, Virtual Account, dan E-Wallet di toko online.
-                  </span>
-                </div>
-              </label>
-              <div className="flex justify-end">
-                <ActionButton type="submit" disabled={saveMutation.isPending} className="min-h-10 px-6">
-                  {saveMutation.isPending ? "Menyimpan..." : "Simpan Konfigurasi"}
-                </ActionButton>
-              </div>
-            </form>
-          </SurfaceCard>
+          <GatewayStatusSidebar
+            overview={overviewQ.data.data}
+            slot={activeSlot}
+            draft={draft}
+            dirty={dirty}
+            saving={saveMut.isPending}
+            pinging={pingMut.isPending}
+            rotating={rotateMut.isPending}
+            lastPing={lastPing}
+            onceResult={onceResult}
+            apiOrigin={apiOrigin}
+            copiedKey={copiedKey}
+            onSelectSlot={handleSelectSlot}
+            onSave={handleSaveClick}
+            onPing={() => pingMut.mutate()}
+            onRotate={() => setConfirmRotate(true)}
+            onCopy={handleCopy}
+          />
         </div>
-
-        <GatewayOnceSidebar
-          onceResult={onceResult}
-          fullWebhookUrl={fullWebhookUrl}
-          copiedField={copiedField}
-          onCopy={copyText}
-        />
-      </div>
+      )}
 
       <ConfirmDialog
-        open={Boolean(confirmRotateProvider)}
-        title={`Rotasi Token ${confirmRotateProvider ? getProviderLabel(confirmRotateProvider) : ""}?`}
-        description="URL dan token webhook lama untuk provider ini akan langsung tidak berlaku setelah rotasi."
-        confirmLabel={rotateMutation.isPending ? "Merotasi..." : "Rotasi Sekarang"}
-        onCancel={() => setConfirmRotateProvider(null)}
-        onConfirm={() => {
-          if (confirmRotateProvider) rotateMutation.mutate(confirmRotateProvider);
-        }}
+        open={confirmProdSave}
+        title={`Simpan Konfigurasi PRODUCTION (${PROVIDER_META[selectedProvider].name})?`}
+        description="Perubahan pada slot Production akan memengaruhi transaksi dana asli. Pastikan prefix kunci dan Callback URL sudah terverifikasi."
+        confirmLabel={saveMut.isPending ? "Menyimpan..." : "Ya, Simpan Production"}
+        danger
+        onCancel={() => setConfirmProdSave(false)}
+        onConfirm={() => saveMut.mutate()}
       />
 
       <ConfirmDialog
-        open={Boolean(confirmDeleteProvider)}
-        title={`Putus ${confirmDeleteProvider ? getProviderLabel(confirmDeleteProvider) : ""}?`}
-        description="Konfigurasi provider ini akan dinonaktifkan dan diarsipkan. Anda dapat menghubungkannya kembali kapan saja."
-        confirmLabel={deleteMutation.isPending ? "Memutuskan..." : "Putus Provider"}
-        onCancel={() => setConfirmDeleteProvider(null)}
-        onConfirm={() => {
-          if (confirmDeleteProvider) deleteMutation.mutate(confirmDeleteProvider);
-        }}
+        open={confirmRotate}
+        title={`Rotasi Token Webhook ${PROVIDER_META[selectedProvider].name} (${selectedEnv})?`}
+        description="URL callback lama untuk slot ini langsung tidak berlaku. Slot provider/environment lain tidak terpengaruh."
+        confirmLabel={rotateMut.isPending ? "Merotasi..." : "Rotasi Sekarang"}
+        onCancel={() => setConfirmRotate(false)}
+        onConfirm={() => rotateMut.mutate()}
       />
     </section>
   );

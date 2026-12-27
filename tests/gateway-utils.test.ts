@@ -5,6 +5,10 @@ import {
   getProviderLabel,
   validateGatewayForm,
 } from "../src/features/settings/gateway-config";
+import {
+  checkKeyPrefixWarning,
+  previewGrossUpFee,
+} from "../src/features/settings/gateway/types";
 
 describe("gateway-config helpers", () => {
   it("maps provider labels and PG16 KYC statuses to plain Indonesian", () => {
@@ -57,5 +61,28 @@ describe("gateway-config helpers", () => {
     expect(buildFullWebhookUrl("", "/api/v1/webhooks/tenants/abc/xendit")).toBe(
       "/api/v1/webhooks/tenants/abc/xendit",
     );
+  });
+
+  it("mirrors craftelist-core gross-up fee rounding vectors exactly", () => {
+    expect(
+      previewGrossUpFee(500000, { fee_mode: "PERCENT", flat_fee_amount: "0", percent_fee_rate: "0.7", include_ppn: false }, 11),
+    ).toBe(3525);
+    expect(
+      previewGrossUpFee(500000, { fee_mode: "PERCENT", flat_fee_amount: "0", percent_fee_rate: "2.0", include_ppn: true }, 11),
+    ).toBe(11353);
+    expect(
+      previewGrossUpFee(500000, { fee_mode: "FLAT", flat_fee_amount: "4000", percent_fee_rate: "0", include_ppn: true }, 11),
+    ).toBe(4440);
+    expect(
+      previewGrossUpFee(500000, { fee_mode: "MIXED", flat_fee_amount: "2000", percent_fee_rate: "2.9", include_ppn: true }, 11),
+    ).toBe(18925);
+  });
+
+  it("validates sandbox vs production key prefixes strictly", () => {
+    expect(checkKeyPrefixWarning("MIDTRANS", "SANDBOX", "client_key", "Mid-client-abc")).not.toBeNull();
+    expect(checkKeyPrefixWarning("MIDTRANS", "SANDBOX", "client_key", "SB-Mid-client-abc")).toBeNull();
+    expect(checkKeyPrefixWarning("MIDTRANS", "PRODUCTION", "api_key", "SB-Mid-server-abc")).not.toBeNull();
+    expect(checkKeyPrefixWarning("XENDIT", "PRODUCTION", "api_key", "xnd_development_abc")).not.toBeNull();
+    expect(checkKeyPrefixWarning("XENDIT", "PRODUCTION", "api_key", "xnd_production_abc")).toBeNull();
   });
 });
