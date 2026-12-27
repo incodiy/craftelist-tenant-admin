@@ -558,6 +558,285 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hr/leave-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List leave types (HR FULL) */
+        get: operations["listHrLeaveTypes"];
+        put?: never;
+        /** Create leave type */
+        post: operations["createHrLeaveType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/leave-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List leave requests */
+        get: operations["listHrLeaveRequests"];
+        put?: never;
+        /** Create leave request */
+        post: operations["createHrLeaveRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/leave-requests/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve, reject, or cancel leave request (409 on illegal FSM jump) */
+        post: operations["decideHrLeaveRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/overtime-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List overtime requests */
+        get: operations["listHrOvertimeRequests"];
+        put?: never;
+        /** Create overtime request */
+        post: operations["createHrOvertimeRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/overtime-requests/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or reject overtime request */
+        post: operations["decideHrOvertimeRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/cash-advances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List employee cash advances (Kasbon) */
+        get: operations["listHrCashAdvances"];
+        put?: never;
+        /** Create cash advance request */
+        post: operations["createHrCashAdvance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/cash-advances/{id}/disburse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disburse cash advance as receivable (EMPLOYEE_CASH_ADVANCE) */
+        post: operations["disburseHrCashAdvance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/payroll-components": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List configurable BPJS and salary components */
+        get: operations["listHrPayrollComponents"];
+        put?: never;
+        /** Create payroll component */
+        post: operations["createHrPayrollComponent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/payroll-components/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update payroll component (anti-silent-reset) */
+        patch: operations["updateHrPayrollComponent"];
+        trace?: never;
+    };
+    "/hr/tax-ter-brackets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List PP 58/2023 TER brackets (national + tenant overrides) */
+        get: operations["listHrTaxTerBrackets"];
+        put?: never;
+        /** Create tenant custom TER bracket */
+        post: operations["createHrTaxTerBracket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/payroll-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List payroll runs */
+        get: operations["listHrPayrollRuns"];
+        put?: never;
+        /** Calculate and create DRAFT payroll run */
+        post: operations["createHrPayrollRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/payroll-runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get payroll run detail and line items */
+        get: operations["getHrPayrollRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/payroll-runs/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve DRAFT payroll run and freeze posting_mode_snapshot */
+        post: operations["approveHrPayrollRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/payroll-runs/{id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pay APPROVED payroll run (append-only, deducts cash advances) */
+        post: operations["payHrPayrollRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/payroll-runs/{id}/adjustment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create ADJUSTMENT run referencing a PAID payroll run */
+        post: operations["createHrAdjustmentRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/payroll-items/{id}/payslip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download PDF 1.4 payslip for one payroll item */
+        get: operations["downloadHrPayslipPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/feature-modules": {
         parameters: {
             query?: never;
@@ -6898,6 +7177,329 @@ export interface components {
                 id: string;
             };
         };
+        LeaveTypeDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            is_paid: boolean;
+            annual_quota_days: number;
+            is_active: boolean;
+        };
+        CreateLeaveTypeRequest: {
+            code: string;
+            name: string;
+            is_paid?: boolean;
+            annual_quota_days?: number;
+        };
+        LeaveRequestDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            employee_id: string;
+            employee_code: string;
+            employee_name: string;
+            /** Format: uuid */
+            leave_type_id: string;
+            leave_type_name: string;
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+            total_days: string;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+            reason?: string | null;
+            /** Format: uuid */
+            attachment_asset_id?: string | null;
+            /** Format: date-time */
+            approved_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        CreateLeaveRequest: {
+            /** Format: uuid */
+            employee_id: string;
+            /** Format: uuid */
+            leave_type_id: string;
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+            total_days: string;
+            reason?: string | null;
+            /** Format: uuid */
+            attachment_asset_id?: string | null;
+        };
+        RequestDecisionInput: {
+            status: string;
+            notes?: string | null;
+        };
+        OvertimeRequestDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            employee_id: string;
+            employee_code: string;
+            employee_name: string;
+            /** Format: date */
+            work_date: string;
+            hours: string;
+            multiplier: string;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED";
+            notes?: string | null;
+            /** Format: date-time */
+            approved_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        CreateOvertimeRequest: {
+            /** Format: uuid */
+            employee_id: string;
+            /** Format: date */
+            work_date: string;
+            hours: string;
+            multiplier?: string | null;
+            notes?: string | null;
+        };
+        CashAdvanceDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            employee_id: string;
+            employee_code: string;
+            employee_name: string;
+            /** Format: uuid */
+            outlet_id?: string | null;
+            amount: string;
+            remaining_balance: string;
+            installment_amount: string;
+            /** Format: date */
+            disbursed_at?: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "DISBURSED" | "REPAID" | "CANCELLED";
+            notes?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        CreateCashAdvanceRequest: {
+            /** Format: uuid */
+            employee_id: string;
+            /** Format: uuid */
+            outlet_id?: string | null;
+            amount: string;
+            installment_amount: string;
+            notes?: string | null;
+            idempotency_key: string;
+        };
+        PayrollComponentDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            component_type: "EARNING" | "DEDUCTION" | "COMPANY_CONTRIBUTION";
+            is_taxable: boolean;
+            is_jht_or_jp_deduction: boolean;
+            rate_percent?: string | null;
+            fixed_amount?: string | null;
+            wage_cap_amount?: string | null;
+            /** Format: date */
+            effective_from: string;
+            /** Format: date */
+            effective_to?: string | null;
+            is_active: boolean;
+        };
+        CreatePayrollComponentRequest: {
+            code: string;
+            name: string;
+            component_type: string;
+            is_taxable?: boolean;
+            is_jht_or_jp_deduction?: boolean;
+            rate_percent?: string | null;
+            fixed_amount?: string | null;
+            wage_cap_amount?: string | null;
+            /** Format: date */
+            effective_from: string;
+            /** Format: date */
+            effective_to?: string | null;
+        };
+        UpdatePayrollComponentRequest: {
+            name?: string | null;
+            is_taxable?: boolean | null;
+            is_jht_or_jp_deduction?: boolean | null;
+            rate_percent?: string | null;
+            fixed_amount?: string | null;
+            wage_cap_amount?: string | null;
+            /** Format: date */
+            effective_to?: string | null;
+            is_active?: boolean | null;
+        };
+        TaxTerBracketDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenant_id?: string | null;
+            /** @enum {string} */
+            ter_category: "A" | "B" | "C";
+            gross_min: string;
+            gross_max?: string | null;
+            rate_percent: string;
+            /** Format: date */
+            effective_from: string;
+            /** Format: date */
+            effective_to?: string | null;
+        };
+        CreateTaxTerBracketRequest: {
+            ter_category: string;
+            gross_min: string;
+            gross_max?: string | null;
+            rate_percent: string;
+            /** Format: date */
+            effective_from: string;
+            /** Format: date */
+            effective_to?: string | null;
+        };
+        PayrollRunDto: {
+            /** Format: uuid */
+            id: string;
+            period_year: number;
+            period_month: number;
+            /** @enum {string} */
+            run_kind: "REGULAR" | "ADJUSTMENT";
+            /** Format: uuid */
+            adjustment_of_run_id?: string | null;
+            /** @enum {string} */
+            status: "DRAFT" | "APPROVED" | "PAID";
+            /** @enum {string} */
+            posting_mode_snapshot: "NONE" | "CASH_LEDGER" | "DOUBLE_ENTRY_GL";
+            total_gross: string;
+            total_deductions: string;
+            total_company_contributions: string;
+            total_net_pay: string;
+            notes?: string | null;
+            /** Format: date-time */
+            approved_at?: string | null;
+            /** Format: date-time */
+            paid_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        PayrollItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            payroll_run_id: string;
+            /** Format: uuid */
+            employee_id: string;
+            employee_code: string;
+            employee_name: string;
+            /** Format: uuid */
+            cost_center_outlet_id?: string | null;
+            base_salary_snapshot: string;
+            overtime_pay: string;
+            other_earnings: string;
+            gross_pay: string;
+            bpjs_company: string;
+            bpjs_employee: string;
+            pph21_ter: string;
+            cash_advance_deduction: string;
+            other_deductions: string;
+            net_pay: string;
+            is_true_up_period: boolean;
+            tax_method: string;
+            applied_ter_rate: string;
+            breakdown_json: {
+                [key: string]: unknown;
+            }[];
+        };
+        PayrollRunDetailDto: {
+            run: components["schemas"]["PayrollRunDto"];
+            items: components["schemas"]["PayrollItemDto"][];
+        };
+        CreatePayrollRunRequest: {
+            period_year: number;
+            period_month: number;
+            notes?: string | null;
+            idempotency_key: string;
+        };
+        CreateAdjustmentRunRequest: {
+            notes: string;
+            idempotency_key: string;
+        };
+        LeaveTypeEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["LeaveTypeDto"];
+        };
+        LeaveTypeListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["LeaveTypeDto"][];
+        };
+        LeaveRequestListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["LeaveRequestDto"][];
+        };
+        OvertimeRequestListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["OvertimeRequestDto"][];
+        };
+        CashAdvanceListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["CashAdvanceDto"][];
+        };
+        PayrollComponentEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PayrollComponentDto"];
+        };
+        PayrollComponentListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PayrollComponentDto"][];
+        };
+        TaxTerBracketEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["TaxTerBracketDto"];
+        };
+        TaxTerBracketListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["TaxTerBracketDto"][];
+        };
+        PayrollRunEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PayrollRunDto"];
+        };
+        PayrollRunListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PayrollRunDto"][];
+        };
+        PayrollRunDetailEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PayrollRunDetailDto"];
+        };
     };
     responses: {
         /** @description Sesi aktif */
@@ -7913,6 +8515,502 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KioskClockResultEnvelope"];
+                };
+            };
+        };
+    };
+    listHrLeaveTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Leave types */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveTypeListEnvelope"];
+                };
+            };
+        };
+    };
+    createHrLeaveType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLeaveTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description Leave type created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveTypeEnvelope"];
+                };
+            };
+        };
+    };
+    listHrLeaveRequests: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Leave requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveRequestListEnvelope"];
+                };
+            };
+        };
+    };
+    createHrLeaveRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLeaveRequest"];
+            };
+        };
+        responses: {
+            /** @description Leave request created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrIdEnvelope"];
+                };
+            };
+        };
+    };
+    decideHrLeaveRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestDecisionInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    listHrOvertimeRequests: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overtime requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OvertimeRequestListEnvelope"];
+                };
+            };
+        };
+    };
+    createHrOvertimeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOvertimeRequest"];
+            };
+        };
+        responses: {
+            /** @description Overtime request created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrIdEnvelope"];
+                };
+            };
+        };
+    };
+    decideHrOvertimeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestDecisionInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    listHrCashAdvances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cash advances */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashAdvanceListEnvelope"];
+                };
+            };
+        };
+    };
+    createHrCashAdvance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCashAdvanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Cash advance created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrIdEnvelope"];
+                };
+            };
+        };
+    };
+    disburseHrCashAdvance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    listHrPayrollComponents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Payroll components */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollComponentListEnvelope"];
+                };
+            };
+        };
+    };
+    createHrPayrollComponent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePayrollComponentRequest"];
+            };
+        };
+        responses: {
+            /** @description Component created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollComponentEnvelope"];
+                };
+            };
+        };
+    };
+    updateHrPayrollComponent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePayrollComponentRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    listHrTaxTerBrackets: {
+        parameters: {
+            query?: {
+                category?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description TER brackets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxTerBracketListEnvelope"];
+                };
+            };
+        };
+    };
+    createHrTaxTerBracket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTaxTerBracketRequest"];
+            };
+        };
+        responses: {
+            /** @description TER bracket created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxTerBracketEnvelope"];
+                };
+            };
+        };
+    };
+    listHrPayrollRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Payroll runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollRunListEnvelope"];
+                };
+            };
+        };
+    };
+    createHrPayrollRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePayrollRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Payroll draft calculated */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollRunDetailEnvelope"];
+                };
+            };
+        };
+    };
+    getHrPayrollRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Payroll run detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollRunDetailEnvelope"];
+                };
+            };
+        };
+    };
+    approveHrPayrollRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Payroll run approved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollRunEnvelope"];
+                };
+            };
+        };
+    };
+    payHrPayrollRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Payroll run paid */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollRunEnvelope"];
+                };
+            };
+        };
+    };
+    createHrAdjustmentRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAdjustmentRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Adjustment run created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollRunEnvelope"];
+                };
+            };
+        };
+    };
+    downloadHrPayslipPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF payslip binary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };

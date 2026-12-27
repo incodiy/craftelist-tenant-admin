@@ -73,8 +73,19 @@ describe("Wave A2 dynamic navigation & entitlements", () => {
       "/finance/payables-ar",
       "/finance/capex",
     ]);
-    // Wave B HR LITE routes are live; Wave C items (leaves/payroll) stay hidden
+    // Wave B & C HR FULL routes are live
     const hrGroup = ownerGroups.find((g) => g.title === "SDM & Karyawan");
+    expect(hrGroup?.items.map((i) => i.href)).toEqual([
+      "/hr/employees",
+      "/hr/attendance",
+      "/hr/leaves",
+      "/hr/payroll",
+    ]);
+  });
+
+  it("hides FULL-only HR tabs when hr module is LITE without FULL archive", () => {
+    const ents = [makeEnt("hr", "LITE", [])];
+    const hrGroup = filterNavGroups(NAV_GROUPS, ents, "OWNER").find((g) => g.title === "SDM & Karyawan");
     expect(hrGroup?.items.map((i) => i.href)).toEqual([
       "/hr/employees",
       "/hr/attendance",

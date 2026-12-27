@@ -163,7 +163,6 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: "M12 8v4l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
         moduleCode: "hr",
         minTier: "FULL",
-        implemented: false,
       },
       {
         href: "/hr/payroll",
@@ -171,7 +170,6 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: "M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8V7m0 1v8m0 0v1",
         moduleCode: "hr",
         minTier: "FULL",
-        implemented: false,
       },
     ],
   },

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Calendar, Users } from "@craftelist/ui/primitives";
+import { Calendar, Clock, Users, Wallet } from "@craftelist/ui/primitives";
 import { ArchiveReadOnlyBanner } from "@/components/ArchiveReadOnlyBanner";
 import { EntitlementLockedCard } from "@/components/EntitlementLockedCard";
 import { ModuleSubNav, type ModuleSubNavItem } from "@/components/ModuleSubNav";
@@ -20,23 +20,38 @@ const HR_TABS: readonly ModuleSubNavItem[] = [
     hint: "Roster, log & perangkat kiosk",
     Icon: Calendar,
   },
+  {
+    href: "/hr/leaves",
+    label: "Cuti & Lembur",
+    hint: "Approval cuti & lembur 1/173",
+    Icon: Clock,
+  },
+  {
+    href: "/hr/payroll",
+    label: "Kasbon & Payroll",
+    hint: "BPJS, PPh 21 TER & slip PDF",
+    Icon: Wallet,
+  },
 ];
 
 export function HrPageShell({
   title,
   subtitle,
+  requiredTier = "LITE",
   action,
   children,
 }: {
   title: string;
   subtitle: string;
+  requiredTier?: "LITE" | "FULL";
   action?: ReactNode;
   children: ReactNode;
 }) {
-  const { getModule, isLoading, isArchivedReadOnly, isVisible } = useEntitlements();
+  const { getModule, isLoading, isArchivedReadOnly, hasTier } = useEntitlements();
   const ent = getModule("hr");
-  const archived = isArchivedReadOnly("hr", "LITE");
-  const locked = !isLoading && Boolean(ent) && !isVisible("hr");
+  const archived = isArchivedReadOnly("hr", requiredTier);
+  const allowed = hasTier("hr", requiredTier) || archived;
+  const locked = !isLoading && Boolean(ent) && !allowed;
 
   return (
     <div className="space-y-5">
@@ -61,7 +76,7 @@ export function HrPageShell({
       {locked ? (
         <EntitlementLockedCard
           moduleName={ent?.module_name ?? "SDM & Karyawan"}
-          requiredTier="LITE"
+          requiredTier={requiredTier}
           activeTier={ent?.active_tier ?? "OFF"}
         />
       ) : (
