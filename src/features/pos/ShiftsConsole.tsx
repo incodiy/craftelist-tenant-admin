@@ -13,6 +13,7 @@ import {
   StatCard,
   StatusBadge,
 } from "@craftelist/ui/primitives";
+import { PageHeader } from "@/components/PageHeader";
 import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { tenantRequest } from "@/lib/api-client";
@@ -153,29 +154,27 @@ export function ShiftsConsole() {
   const closedCount = shifts.length - openShifts.length;
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-[var(--text)]">Shift Kasir</h1>
-            {openShifts.length > 0 ? (
-              <StatusBadge label={`${openShifts.length} Shift Aktif`} tone="success" dot />
-            ) : (
-              <StatusBadge label="Belum Ada Shift Terbuka" tone="warning" dot />
-            )}
-          </div>
-          <p className="text-sm text-[var(--text-muted)]">
-            Buka shift sebelum transaksi kasir dan rekonsiliasi uang fisik saat menutup shift.
-          </p>
-        </div>
-        <ActionButton
-          type="button"
-          onClick={() => setOpenModalVisible(true)}
-          className="min-h-10 shrink-0"
-        >
-          + Buka Shift
-        </ActionButton>
-      </header>
+    <section className="space-y-5">
+      <PageHeader
+        title="Shift Kasir"
+        subtitle="Buka shift sebelum transaksi kasir dan rekonsiliasi uang fisik saat menutup shift."
+        scopeBadge={
+          openShifts.length > 0 ? (
+            <StatusBadge label={`${openShifts.length} Shift Aktif`} tone="success" dot />
+          ) : (
+            <StatusBadge label="Belum Ada Shift Terbuka" tone="warning" dot />
+          )
+        }
+        actions={
+          <ActionButton
+            type="button"
+            onClick={() => setOpenModalVisible(true)}
+            className="min-h-10 shrink-0"
+          >
+            + Buka Shift
+          </ActionButton>
+        }
+      />
 
       <SplitSidebarLayout
         sidebar={
@@ -461,6 +460,6 @@ export function ShiftsConsole() {
           </form>
         ) : null}
       </DetailDrawer>
-    </div>
+    </section>
   );
 }

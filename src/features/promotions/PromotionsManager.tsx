@@ -18,6 +18,7 @@ import {
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { PageHeader } from "@/components/PageHeader";
 import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import {
@@ -250,24 +251,22 @@ export function PromotionsManager() {
   ];
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-[var(--text)]">Promo, Voucher &amp; Paket Bundling</h1>
-            <StatusBadge
-              label={activeOutlet ? `Cakupan: ${activeOutlet.name}` : "Semua Cabang"}
-              tone={activeOutlet ? "info" : "neutral"}
-            />
-          </div>
-          <p className="text-sm text-[var(--text-muted)]">
-            Kelola kode diskon global maupun khusus cabang dengan penguncian kuota otomatis di server.
-          </p>
-        </div>
-        <ActionButton type="button" onClick={openCreateModal} className="min-h-10 shrink-0">
-          + Buat Promo
-        </ActionButton>
-      </header>
+    <section className="space-y-5">
+      <PageHeader
+        title="Promo, Voucher & Paket Bundling"
+        subtitle="Kelola kode diskon global maupun khusus cabang dengan penguncian kuota otomatis di server."
+        scopeBadge={
+          <StatusBadge
+            label={activeOutlet ? `Cakupan: ${activeOutlet.name}` : "Semua Cabang"}
+            tone={activeOutlet ? "info" : "neutral"}
+          />
+        }
+        actions={
+          <ActionButton type="button" onClick={openCreateModal} className="min-h-10 shrink-0">
+            + Buat Promo
+          </ActionButton>
+        }
+      />
 
       <SplitSidebarLayout
         sidebar={
@@ -469,6 +468,6 @@ export function PromotionsManager() {
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => deleteTarget && deleteMut.mutate(deleteTarget.id)}
       />
-    </div>
+    </section>
   );
 }

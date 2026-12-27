@@ -4,7 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ActionButton, CraftSlidingTabs, SurfaceCard } from "@craftelist/ui/primitives";
+import { ActionButton, CraftSlidingTabs, EmptyState, SurfaceCard } from "@craftelist/ui/primitives";
+import { PageHeader } from "@/components/PageHeader";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { AlertsTab } from "./AlertsTab";
 import { InventoryLotsTab } from "./InventoryLotsTab";
@@ -68,14 +69,17 @@ export function InventoryHub() {
 
   if (!accessToken || !activeTenantId) {
     return (
-      <SurfaceCard>
-        <p className="text-sm">
-          Silakan{" "}
-          <Link href="/login" className="font-semibold text-[var(--primary)] underline">
-            masuk terlebih dahulu
-          </Link>{" "}
-          untuk mengelola pembelian, hutang supplier, lot FEFO, opname, transfer, dan peringatan persediaan.
-        </p>
+      <SurfaceCard className="mx-auto max-w-lg p-6">
+        <EmptyState
+          title="Sesi tenant belum aktif"
+          description="Masuk terlebih dahulu untuk mengelola pembelian, hutang supplier, lot FEFO, opname, transfer, dan peringatan persediaan."
+        />
+        <Link
+          href="/login"
+          className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)]"
+        >
+          Masuk ke Craftelist →
+        </Link>
       </SurfaceCard>
     );
   }
@@ -123,18 +127,12 @@ export function InventoryHub() {
   })();
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-[var(--text)]">
-            Pembelian, Lot FEFO, Opname &amp; Transfer
-          </h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Kelola pembelian bahan aktual, hutang jatuh tempo supplier, lot FEFO, stock opname &amp; analitik waste, transfer antar-outlet, dan peringatan persediaan.
-          </p>
-        </div>
-        {headerAction}
-      </div>
+    <section className="space-y-5">
+      <PageHeader
+        title="Pembelian, Lot FEFO, Opname & Transfer"
+        subtitle="Kelola pembelian bahan aktual, hutang jatuh tempo supplier, lot FEFO, stock opname & analitik waste, transfer antar-outlet, dan peringatan persediaan."
+        actions={headerAction}
+      />
       <CraftSlidingTabs
         tabs={TABS}
         activeId={tab}
@@ -149,6 +147,6 @@ export function InventoryHub() {
         {tab === "transfers" ? <StockTransfersTab /> : null}
         {tab === "alerts" ? <AlertsTab auth={auth} onNavigateTab={selectTab} /> : null}
       </div>
-    </div>
+    </section>
   );
 }

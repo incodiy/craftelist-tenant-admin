@@ -12,12 +12,14 @@ import {
   CraftSlidingTabs,
   EmptyState,
   ErrorState,
+  FeedbackBanner,
   Plus,
   RotateCcw,
   RowActions,
   StatCard,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { PageHeader } from "@/components/PageHeader";
 import { TenantScopeBadge } from "@/components/TenantScopeBadge";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { InventoryTabLayout } from "@/features/inventory/InventoryTabLayout";
@@ -163,34 +165,31 @@ export function MastersHub() {
   }
 
   return (
-    <div className="space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-[var(--text)]">Master Data</h1>
-            {!isOutletScopedTab ? <TenantScopeBadge /> : null}
-          </div>
-          <p className="text-sm text-[var(--text-muted)]">
-            Kelola seluruh entitas referensi bisnis dinamis yang terhubung ke katalog, persediaan, POS, dan keuangan.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void listQuery.refetch()}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50 hover:bg-[var(--surface-elevated)]"
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            Muat Ulang
-          </button>
-          {canManage ? (
-            <ActionButton onClick={handleCreate} className="min-h-10">
-              <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Tambah {meta.singular}
+    <section className="space-y-5">
+      <PageHeader
+        title="Master Data"
+        subtitle="Kelola seluruh entitas referensi bisnis dinamis yang terhubung ke katalog, persediaan, POS, dan keuangan."
+        scopeBadge={!isOutletScopedTab ? <TenantScopeBadge /> : undefined}
+        actions={
+          <>
+            <ActionButton
+              type="button"
+              variant="secondary"
+              onClick={() => void listQuery.refetch()}
+              className="min-h-10 gap-1.5"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Muat Ulang
             </ActionButton>
-          ) : null}
-        </div>
-      </header>
+            {canManage ? (
+              <ActionButton onClick={handleCreate} className="min-h-10 gap-1.5">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Tambah {meta.singular}
+              </ActionButton>
+            ) : null}
+          </>
+        }
+      />
 
       <CraftSlidingTabs
         tabs={MASTER_TAB_LIST.map((t) => ({ id: t.slug, label: t.label }))}
@@ -198,25 +197,7 @@ export function MastersHub() {
         onChange={handleSelectTab}
       />
 
-      {feedback ? (
-        <div
-          role={feedback.kind === "error" ? "alert" : "status"}
-          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-medium ${
-            feedback.kind === "error"
-              ? "border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-              : "border-[var(--success)]/40 bg-[var(--success-bg)] text-[var(--success-fg)]"
-          }`}
-        >
-          <span>{feedback.text}</span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="text-[11px] font-bold opacity-80 hover:opacity-100"
-          >
-            Tutup
-          </button>
-        </div>
-      ) : null}
+      <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
       <InventoryTabLayout
         sidebar={
@@ -313,6 +294,6 @@ export function MastersHub() {
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget)}
       />
-    </div>
+    </section>
   );
 }

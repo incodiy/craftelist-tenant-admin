@@ -174,7 +174,7 @@ export function SupplierFormPage({
         </div>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-1.5 text-xs font-semibold text-[var(--text)]">
@@ -204,7 +204,7 @@ export function SupplierFormPage({
           </div>
         </section>
 
-        <aside className="space-y-4 lg:sticky lg:top-[76px] lg:self-start">
+        <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 text-sm font-bold text-[var(--text)]">

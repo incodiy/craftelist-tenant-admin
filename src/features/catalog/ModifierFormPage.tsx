@@ -170,7 +170,7 @@ export function ModifierFormPage({
           setFeedback(null);
           saveMut.mutate();
         }}
-        className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]"
+        className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]"
       >
         <SurfaceCard className="space-y-4">
           <h2 className="text-sm font-bold text-[var(--text)]">Detail Opsi Modifier</h2>

@@ -13,6 +13,7 @@ import {
   RotateCcw,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { PageHeader } from "@/components/PageHeader";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { tenantRequest } from "@/lib/api-client";
 import { getLocalTodayIso } from "@/lib/date-utils";
@@ -180,55 +181,50 @@ export function OrdersHub() {
       : null);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-[var(--text)]">
-            Pesanan &amp; Pre-Order
-          </h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Verifikasi bukti transfer manual, kelola antrean produksi PO, dan pantau sisa piutang
-            pelanggan.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {kpiFilter !== "all" || activeOutletId ? (
+    <section className="space-y-5">
+      <PageHeader
+        title="Pesanan & Pre-Order"
+        subtitle="Verifikasi bukti transfer manual, kelola antrean produksi PO, dan pantau sisa piutang pelanggan."
+        actions={
+          <>
+            {kpiFilter !== "all" || activeOutletId ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setKpiFilter("all");
+                  setActiveOutlet(null);
+                }}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Reset
+              </button>
+            ) : null}
             <button
               type="button"
-              onClick={() => {
-                setKpiFilter("all");
-                setActiveOutlet(null);
-              }}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50"
+              onClick={() => setGuideOpen(true)}
+              aria-label="Buka panduan pesanan"
+              title="Panduan Pesanan & Verifikasi"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--surface-elevated)] hover:text-[var(--text)]"
             >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Reset
+              <HelpCircle className="h-4 w-4" aria-hidden="true" />
+              Panduan
             </button>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => setGuideOpen(true)}
-            aria-label="Buka panduan pesanan"
-            title="Panduan Pesanan & Verifikasi"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--surface-elevated)] hover:text-[var(--text)]"
-          >
-            <HelpCircle className="h-4 w-4" aria-hidden="true" />
-            Panduan
-          </button>
-          <Link
-            href="/orders/po-quotas"
-            className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--text)] shadow-sm transition hover:bg-[var(--surface-elevated)]"
-          >
-            Atur Kuota PO
-          </Link>
-          <Link
-            href="/pos"
-            className="inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-xs font-semibold text-[var(--primary-fg)] shadow-sm transition hover:bg-[var(--primary-hover)]"
-          >
-            + Pesanan Baru
-          </Link>
-        </div>
-      </div>
+            <Link
+              href="/orders/po-quotas"
+              className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--text)] shadow-sm transition hover:bg-[var(--surface-elevated)]"
+            >
+              Atur Kuota PO
+            </Link>
+            <Link
+              href="/pos"
+              className="inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-xs font-semibold text-[var(--primary-fg)] shadow-sm transition hover:bg-[var(--primary-hover)]"
+            >
+              + Pesanan Baru
+            </Link>
+          </>
+        }
+      />
 
       <OrderSummaryStrip
         orders={orders}
@@ -400,6 +396,6 @@ export function OrdersHub() {
           onClose={() => setProofTarget(null)}
         />
       ) : null}
-    </div>
+    </section>
   );
 }

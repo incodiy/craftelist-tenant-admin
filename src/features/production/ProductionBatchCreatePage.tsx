@@ -262,7 +262,7 @@ export function ProductionBatchCreatePage() {
         </p>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-4">
           <SurfaceCard className="space-y-4">
             <h2 className="text-base font-bold text-[var(--text)]">Informasi Utama Batch</h2>
@@ -357,7 +357,7 @@ export function ProductionBatchCreatePage() {
           />
         </div>
 
-        <aside className="space-y-3 xl:sticky xl:top-[76px] xl:self-start">
+        <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <SurfaceCard className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-[var(--text)]">Ringkasan Batch</h2>

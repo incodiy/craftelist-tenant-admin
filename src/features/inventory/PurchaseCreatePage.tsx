@@ -337,7 +337,7 @@ export function PurchaseCreatePage() {
         </div>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-5">
           <PurchaseHeaderCard
             loading={refLoading}
@@ -412,7 +412,7 @@ export function PurchaseCreatePage() {
           </SurfaceCard>
         </div>
 
-        <div className="lg:sticky lg:top-6 lg:self-start">
+        <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <SurfaceCard className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold text-[var(--text)]">Ringkasan Pembelian</h2>
@@ -462,7 +462,7 @@ export function PurchaseCreatePage() {
               </Link>
             </div>
           </SurfaceCard>
-        </div>
+        </aside>
       </div>
     </form>
   );

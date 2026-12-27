@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { openPosExternalView, saveQueueUrl } from "./pos-utils";
 import {
-  AlertTriangle,
   CraftSelect,
   EmptyState,
   ErrorState,
   ExternalLink,
+  FeedbackBanner,
   HelpCircle,
   Monitor,
   StatusBadge,
@@ -177,23 +177,7 @@ export function PosTerminal() {
       </header>
 
       {s.loadError ? <ErrorState message={s.loadError} onRetry={() => void s.loadMetadata()} /> : null}
-      {s.feedback ? (
-        <div
-          className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium ${
-            s.feedback.kind === "success"
-              ? "border-[var(--success)]/40 bg-[var(--success-bg)] text-[var(--success-fg)]"
-              : "border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            {s.feedback.kind === "error" ? <AlertTriangle className="h-4 w-4 shrink-0" /> : null}
-            {s.feedback.text}
-          </span>
-          <button type="button" onClick={() => s.setFeedback(null)} className="text-[11px] font-bold underline">
-            Tutup
-          </button>
-        </div>
-      ) : null}
+      <FeedbackBanner feedback={s.feedback} onDismiss={() => s.setFeedback(null)} />
 
       <div className="grid gap-5 lg:grid-cols-[1.65fr_1fr]">
         <PosCatalogGrid

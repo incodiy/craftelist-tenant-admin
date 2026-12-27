@@ -11,6 +11,7 @@ import {
   Copy,
   EmptyState,
   ErrorState,
+  FeedbackBanner,
   MapPin,
   Plus,
   Power,
@@ -20,6 +21,7 @@ import {
   SurfaceCard,
   type RowOverflowItem,
 } from "@craftelist/ui/primitives";
+import { PageHeader } from "@/components/PageHeader";
 import { InventoryTabLayout } from "@/features/inventory/InventoryTabLayout";
 import { formatIndoDateShort } from "@/lib/date-utils";
 import {
@@ -194,51 +196,32 @@ export function OutletsManager() {
   }
 
   return (
-    <div className="space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-[var(--text)]">Outlet &amp; Lokasi GPS</h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Kelola cabang bakery, titik GPS interaktif, jam operasional, aturan PO, dan token QR.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={refreshAll}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50 hover:bg-[var(--surface-elevated)]"
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            Muat Ulang
-          </button>
-          {canManage ? (
-            <ActionButton onClick={() => router.push("/outlets/create")} className="min-h-10">
-              <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Tambah Outlet
+    <section className="space-y-5">
+      <PageHeader
+        title="Outlet & Lokasi GPS"
+        subtitle="Kelola cabang bakery, titik GPS interaktif, jam operasional, aturan PO, dan token QR."
+        actions={
+          <>
+            <ActionButton
+              type="button"
+              variant="secondary"
+              onClick={refreshAll}
+              className="min-h-10 gap-1.5"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Muat Ulang
             </ActionButton>
-          ) : null}
-        </div>
-      </header>
+            {canManage ? (
+              <ActionButton onClick={() => router.push("/outlets/create")} className="min-h-10 gap-1.5">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Tambah Outlet
+              </ActionButton>
+            ) : null}
+          </>
+        }
+      />
 
-      {feedback ? (
-        <div
-          role={feedback.kind === "error" ? "alert" : "status"}
-          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-medium ${
-            feedback.kind === "error"
-              ? "border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-              : "border-[var(--success)]/40 bg-[var(--success-bg)] text-[var(--success-fg)]"
-          }`}
-        >
-          <span>{feedback.text}</span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="text-[11px] font-bold opacity-80 hover:opacity-100"
-          >
-            Tutup
-          </button>
-        </div>
-      ) : null}
+      <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
       <InventoryTabLayout
         sidebar={
@@ -441,6 +424,6 @@ export function OutletsManager() {
         onCancel={() => setRotateTarget(null)}
         onConfirm={() => rotateTarget && rotateMutation.mutate(rotateTarget)}
       />
-    </div>
+    </section>
   );
 }

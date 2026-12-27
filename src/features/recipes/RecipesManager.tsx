@@ -13,11 +13,13 @@ import {
   DetailDrawer,
   EmptyState,
   ErrorState,
+  FeedbackBanner,
   RowActions,
   StatCard,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { PageHeader } from "@/components/PageHeader";
 import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
 import { TenantScopeBadge } from "@/components/TenantScopeBadge";
 import {
@@ -117,23 +119,19 @@ export function RecipesManager() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-[var(--text)]">Resep &amp; BOM</h1>
-            <TenantScopeBadge />
-          </div>
-          <p className="text-sm text-[var(--text-muted)]">
-            Kelola komposisi resep, sub-resep 1 level, parameter overhead HPP, dan duplikasi varian secara aman.
-          </p>
-        </div>
-        <Link
-          href="/recipes/create"
-          className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] shadow-sm transition hover:bg-[var(--primary-hover)]"
-        >
-          + Buat Resep
-        </Link>
-      </div>
+      <PageHeader
+        title="Resep & BOM"
+        subtitle="Kelola komposisi resep, sub-resep 1 level, parameter overhead HPP, dan duplikasi varian secara aman."
+        scopeBadge={<TenantScopeBadge />}
+        actions={
+          <Link
+            href="/recipes/create"
+            className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] shadow-sm transition hover:bg-[var(--primary-hover)]"
+          >
+            + Buat Resep
+          </Link>
+        }
+      />
 
       <SplitSidebarLayout
         sidebar={
@@ -164,17 +162,7 @@ export function RecipesManager() {
         }
       >
 
-      {feedback ? (
-        <div
-          className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
-            feedback.kind === "error"
-              ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/60 text-[var(--danger-fg)]"
-              : "border-[var(--success)]/40 bg-[var(--success-bg)]/60 text-[var(--success-fg)]"
-          }`}
-        >
-          {feedback.text}
-        </div>
-      ) : null}
+      <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
       {recipesQuery.isError ? <ErrorState message={recipesQuery.error.message} onRetry={() => void recipesQuery.refetch()} /> : null}
       {itemsQuery.isError ? <ErrorState message={itemsQuery.error.message} onRetry={() => void itemsQuery.refetch()} /> : null}

@@ -9,9 +9,10 @@ import {
   ContextualGuideBanner,
   CraftSlidingTabs,
   EmptyState,
+  FeedbackBanner,
   StatCard,
-  X,
 } from "@craftelist/ui/primitives";
+import { PageHeader } from "@/components/PageHeader";
 import { InventoryTabLayout } from "@/features/inventory/InventoryTabLayout";
 import {
   commitImportJob,
@@ -236,13 +237,11 @@ export function ImportWizard() {
   const committedCount = historyItems.filter((i) => i.status === "COMMITTED").length;
 
   return (
-    <div className="space-y-4">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold text-[var(--text)]">Impor Data Massal (CSV)</h1>
-        <p className="text-sm text-[var(--text-muted)]">
-          Unggah file CSV tervalidasi untuk bahan baku, produk, resep BOM, dan saldo awal lot FEFO.
-        </p>
-      </header>
+    <section className="space-y-5">
+      <PageHeader
+        title="Impor Data Massal (CSV)"
+        subtitle="Unggah file CSV tervalidasi untuk bahan baku, produk, resep BOM, dan saldo awal lot FEFO."
+      />
 
       <CraftSlidingTabs
         tabs={[
@@ -254,21 +253,7 @@ export function ImportWizard() {
         onChange={handleSelectTab}
       />
 
-      {feedback ? (
-        <div
-          role={feedback.kind === "error" ? "alert" : "status"}
-          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-medium ${
-            feedback.kind === "error"
-              ? "border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-              : "border-[var(--success)]/40 bg-[var(--success-bg)] text-[var(--success-fg)]"
-          }`}
-        >
-          <span>{feedback.text}</span>
-          <button type="button" onClick={() => setFeedback(null)} className="cursor-pointer opacity-80 hover:opacity-100">
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      ) : null}
+      <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
       <InventoryTabLayout
         sidebar={
@@ -409,6 +394,6 @@ export function ImportWizard() {
         }}
         onCancel={() => setDeleteTarget(null)}
       />
-    </div>
+    </section>
   );
 }

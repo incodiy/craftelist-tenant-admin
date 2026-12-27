@@ -108,7 +108,7 @@ export function TenantAuthPanel() {
         <SurfaceCard className="space-y-4">
           <header className="space-y-1">
             <StatusBadge label="Pilih Toko" tone="info" />
-            <h1 className="text-xl font-bold">Pilih Tenant / Bakery</h1>
+            <h1 className="text-xl font-bold tracking-tight text-[var(--text)]">Pilih Tenant / Bakery</h1>
             <p className="text-xs text-[var(--text-muted)]">
               Akun {pendingChoice.userEmail} terhubung ke lebih dari satu bakery.
             </p>
@@ -119,7 +119,7 @@ export function TenantAuthPanel() {
                 key={m.tenant_id}
                 type="button"
                 onClick={() => handleSelectTenant(m.tenant_id)}
-                className="flex w-full items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3 text-left text-sm hover:border-[var(--accent-primary)]"
+                className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left text-sm transition hover:border-[var(--primary)]"
               >
                 <div>
                   <div className="font-semibold">{m.business_name}</div>
@@ -146,7 +146,7 @@ export function TenantAuthPanel() {
       <SurfaceCard className="space-y-4">
         <header className="space-y-1">
           <StatusBadge label="Tenant Backoffice" tone="success" />
-          <h1 className="text-2xl font-bold">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
             {mode === "login" ? "Masuk ke Craftelist" : "Daftar Bakery Baru"}
           </h1>
           <p className="text-xs text-[var(--text-muted)]">
@@ -167,13 +167,13 @@ export function TenantAuthPanel() {
         <form onSubmit={onSubmit} className="space-y-3 text-sm">
           {mode === "register" ? (
             <>
-              <input required placeholder="Nama Lengkap" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2" />
-              <input required placeholder="Nama Usaha Bakery" value={businessName} onChange={(e) => setBusinessName(e.target.value)} className="w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2" />
-              <input required placeholder="Slug Toko (contoh: oven-ibu)" value={businessSlug} onChange={(e) => setBusinessSlug(e.target.value)} className="w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2" />
+              <input required placeholder="Nama Lengkap" value={fullName} onChange={(e) => setFullName(e.target.value)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text)]" />
+              <input required placeholder="Nama Usaha Bakery" value={businessName} onChange={(e) => setBusinessName(e.target.value)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text)]" />
+              <input required placeholder="Slug Toko (contoh: oven-ibu)" value={businessSlug} onChange={(e) => setBusinessSlug(e.target.value)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text)]" />
             </>
           ) : null}
-          <input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2" />
-          <input required type="password" placeholder="Kata Sandi" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2" />
+          <input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text)]" />
+          <input required type="password" placeholder="Kata Sandi" value={password} onChange={(e) => setPassword(e.target.value)} className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text)]" />
           {mode === "register" ? (
             <label className="flex items-start gap-2 text-xs text-[var(--text-muted)]">
               <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />

@@ -186,7 +186,7 @@ export function TenantShell({
 
   if (isDisplayStandalone) {
     return (
-      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <div className="min-h-screen bg-[var(--canvas)] text-[var(--text)]">
         <div className="fixed bottom-4 right-4 z-40 print:hidden">
           <ThemeToggle
             compact

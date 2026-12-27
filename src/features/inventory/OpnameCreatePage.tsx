@@ -314,7 +314,7 @@ export function OpnameCreatePage() {
           </SurfaceCard>
         </div>
 
-        <div className="lg:sticky lg:top-6 lg:self-start">
+        <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <SurfaceCard className="space-y-4">
             <h2 className="text-base font-bold text-[var(--text)]">Ringkasan Sesi Opname</h2>
             <div className="space-y-2 border-y border-[var(--border)] py-3 text-sm">
@@ -346,7 +346,7 @@ export function OpnameCreatePage() {
               </Link>
             </div>
           </SurfaceCard>
-        </div>
+        </aside>
       </div>
 
       <CraftBarcodeScannerModal

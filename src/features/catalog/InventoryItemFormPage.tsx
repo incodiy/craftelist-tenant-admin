@@ -219,7 +219,7 @@ export function InventoryItemFormPage({
           setFeedback(null);
           saveMut.mutate();
         }}
-        className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]"
+        className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]"
       >
         <div className="space-y-4">
           <SurfaceCard className="space-y-4">

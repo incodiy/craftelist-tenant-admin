@@ -24,6 +24,7 @@ import {
   simulateRecipeHpp,
   type HppSimulatePayload,
 } from "@/lib/f3-api";
+import { PageHeader } from "@/components/PageHeader";
 import { TenantScopeBadge } from "@/components/TenantScopeBadge";
 import { useTenantContextStore } from "@/stores/tenant-context";
 
@@ -178,36 +179,32 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
   return (
     <CraftInspector accentColor="var(--primary)" showBadges pulseAnimation>
       <div className="space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold">Kalkulator HPP Interaktif 1-Layar</h1>
-              <TenantScopeBadge />
-            </div>
-            <p className="text-sm text-[var(--text-muted)]">
-              Seluruh kalkulasi dihitung otomatis secara presisi oleh server. Arahkan kursor pada input untuk menyorot metrik terdampak.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {hasOverrides ? (
-              <button
-                type="button"
-                onClick={resetSimulation}
-                className="inline-flex min-h-9 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] transition hover:bg-[var(--surface-elevated)]"
-              >
-                Reset Simulasi
-              </button>
-            ) : null}
-            {activeRecipe ? (
-              <Link
-                href={`/recipes/${activeRecipe.id}/edit`}
-                className="inline-flex min-h-9 items-center rounded-xl border border-[var(--primary)]/40 bg-[var(--primary)]/10 px-3 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)]/20"
-              >
-                Edit Resep
-              </Link>
-            ) : null}
-          </div>
-        </div>
+        <PageHeader
+          title="Kalkulator HPP Interaktif 1-Layar"
+          subtitle="Seluruh kalkulasi dihitung otomatis secara presisi oleh server. Arahkan kursor pada input untuk menyorot metrik terdampak."
+          scopeBadge={<TenantScopeBadge />}
+          actions={
+            <>
+              {hasOverrides ? (
+                <button
+                  type="button"
+                  onClick={resetSimulation}
+                  className="inline-flex min-h-9 cursor-pointer items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] transition hover:bg-[var(--surface-elevated)]"
+                >
+                  Reset Simulasi
+                </button>
+              ) : null}
+              {activeRecipe ? (
+                <Link
+                  href={`/recipes/${activeRecipe.id}/edit`}
+                  className="inline-flex min-h-9 items-center rounded-xl border border-[var(--primary)]/40 bg-[var(--primary)]/10 px-3 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)]/20"
+                >
+                  Edit Resep
+                </Link>
+              ) : null}
+            </>
+          }
+        />
 
         <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
           <SurfaceCard className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">

@@ -263,7 +263,7 @@ export function OutletFormPage({
         <ErrorState message={`Gagal memuat kuota langganan: ${quotaQ.error.message}`} onRetry={() => void quotaQ.refetch()} />
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-5">
           <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
             <h2 className="text-sm font-bold text-[var(--text)]">Identitas &amp; Alamat Cabang</h2>
@@ -432,24 +432,26 @@ export function OutletFormPage({
           />
         </div>
 
-        <OutletFormSidebar
-          mode={mode}
-          values={values}
-          existing={detailQ.data?.data ?? null}
-          quota={quotaQ.data?.data ?? null}
-          submitting={saveMut.isPending}
-          canSubmit={isAllowed}
-          onCancel={() => router.push("/outlets")}
-          qrCopied={qrCopied}
-          onCopyQr={() => {
-            const tok = detailQ.data?.data.qr_token;
-            if (!tok || typeof navigator === "undefined") return;
-            void navigator.clipboard.writeText(tok).then(() => {
-              setQrCopied(true);
-              window.setTimeout(() => setQrCopied(false), 1800);
-            });
-          }}
-        />
+        <aside className="space-y-4 lg:sticky lg:top-20">
+          <OutletFormSidebar
+            mode={mode}
+            values={values}
+            existing={detailQ.data?.data ?? null}
+            quota={quotaQ.data?.data ?? null}
+            submitting={saveMut.isPending}
+            canSubmit={isAllowed}
+            onCancel={() => router.push("/outlets")}
+            qrCopied={qrCopied}
+            onCopyQr={() => {
+              const tok = detailQ.data?.data.qr_token;
+              if (!tok || typeof navigator === "undefined") return;
+              void navigator.clipboard.writeText(tok).then(() => {
+                setQrCopied(true);
+                window.setTimeout(() => setQrCopied(false), 1800);
+              });
+            }}
+          />
+        </aside>
       </div>
     </form>
   );

@@ -135,7 +135,7 @@ export function ShiftTemplateFormPage({ shiftId }: { shiftId?: string }) {
       ) : isEdit && !existing ? (
         <ErrorState message="Template shift tidak ditemukan." onRetry={() => void listQ.refetch()} />
       ) : (
-        <form onSubmit={onSubmit} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <form onSubmit={onSubmit} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <SurfaceCard className="space-y-4">
             <h2 className="text-sm font-bold uppercase tracking-wide">Pengaturan Jam Kerja</h2>
             <div className="grid gap-4 sm:grid-cols-2">

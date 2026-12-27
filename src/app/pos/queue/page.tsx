@@ -3,7 +3,7 @@ import { QueueBoardView } from "@/features/pos/QueueBoardView";
 
 export default function QueueBoardPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[var(--bg)] p-6" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[var(--canvas)] p-6" />}>
       <QueueBoardView />
     </Suspense>
   );

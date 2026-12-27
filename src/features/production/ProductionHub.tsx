@@ -4,7 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ActionButton, CraftSlidingTabs, SurfaceCard } from "@craftelist/ui/primitives";
+import { ActionButton, CraftSlidingTabs, EmptyState, SurfaceCard } from "@craftelist/ui/primitives";
+import { PageHeader } from "@/components/PageHeader";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { ProductionBatchesTab } from "./ProductionBatchesTab";
 import { ShortageBoardTab } from "./ShortageBoardTab";
@@ -53,14 +54,17 @@ export function ProductionHub() {
 
   if (!accessToken || !activeTenantId) {
     return (
-      <SurfaceCard>
-        <p className="text-sm">
-          Silakan{" "}
-          <Link href="/login" className="font-semibold text-[var(--primary)] underline">
-            masuk terlebih dahulu
-          </Link>{" "}
-          untuk mengelola produksi batch dan shortage PO.
-        </p>
+      <SurfaceCard className="mx-auto max-w-lg p-6">
+        <EmptyState
+          title="Sesi tenant belum aktif"
+          description="Masuk terlebih dahulu untuk mengelola produksi batch dan shortage PO."
+        />
+        <Link
+          href="/login"
+          className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)]"
+        >
+          Masuk ke Craftelist →
+        </Link>
       </SurfaceCard>
     );
   }
@@ -70,31 +74,27 @@ export function ProductionHub() {
     "inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] shadow-sm transition hover:opacity-90";
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-[var(--text)]">
-            Produksi Batch &amp; Shortage Board
-          </h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Kelola siklus batch produksi FEFO, pencatatan gagal produksi (Actual Yield = 0), dan proyeksi bahan baku Pre-Order.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ActionButton
-            variant="secondary"
-            onClick={() => {
-              void qc.invalidateQueries({ queryKey: ["tenant", "production-batches"] });
-              void qc.invalidateQueries({ queryKey: ["tenant", "material-shortages"] });
-            }}
-          >
-            Muat Ulang
-          </ActionButton>
-          <Link href="/production/batches/create" className={primaryLinkClass}>
-            + Jadwalkan Batch
-          </Link>
-        </div>
-      </div>
+    <section className="space-y-5">
+      <PageHeader
+        title="Produksi Batch & Shortage Board"
+        subtitle="Kelola siklus batch produksi FEFO, pencatatan gagal produksi (Actual Yield = 0), dan proyeksi bahan baku Pre-Order."
+        actions={
+          <>
+            <ActionButton
+              variant="secondary"
+              onClick={() => {
+                void qc.invalidateQueries({ queryKey: ["tenant", "production-batches"] });
+                void qc.invalidateQueries({ queryKey: ["tenant", "material-shortages"] });
+              }}
+            >
+              Muat Ulang
+            </ActionButton>
+            <Link href="/production/batches/create" className={primaryLinkClass}>
+              + Jadwalkan Batch
+            </Link>
+          </>
+        }
+      />
 
       <UpcomingPoScheduleStrip auth={auth} />
 
@@ -109,6 +109,6 @@ export function ProductionHub() {
         {tab === "batches" ? <ProductionBatchesTab auth={auth} /> : null}
         {tab === "shortages" ? <ShortageBoardTab auth={auth} /> : null}
       </div>
-    </div>
+    </section>
   );
 }

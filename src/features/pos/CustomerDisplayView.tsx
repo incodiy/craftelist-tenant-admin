@@ -56,7 +56,7 @@ export function CustomerDisplayView() {
   const qrisFailed = Boolean(snap?.staticQrisUrl && qrisBrokenUrl === snap.staticQrisUrl);
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] p-6 text-[var(--text)]">
+    <div className="min-h-screen bg-[var(--canvas)] p-6 text-[var(--text)]">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-6 py-4 shadow-sm">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">

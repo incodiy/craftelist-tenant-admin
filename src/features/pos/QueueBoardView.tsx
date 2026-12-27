@@ -142,7 +142,7 @@ export function QueueBoardView() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] p-6 text-[var(--text)]">
+    <div className="min-h-screen bg-[var(--canvas)] p-6 text-[var(--text)]">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-6 py-4 shadow-sm">
         <div className="flex items-center gap-3">
           <Tv className="h-8 w-8 text-[var(--primary)]" />

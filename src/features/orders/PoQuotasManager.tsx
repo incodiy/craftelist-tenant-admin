@@ -16,6 +16,7 @@ import {
   StatCard,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { PageHeader } from "@/components/PageHeader";
 import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
 import { tenantRequest } from "@/lib/api-client";
@@ -118,22 +119,14 @@ export function PoQuotasManager() {
   }
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-[var(--text)]">Kuota Harian Pre-Order (Berbobot)</h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Atur kapasitas unit atau loyang harian per outlet untuk mencegah kelebihan pemesanan PO.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/orders"
-            className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-elevated)]"
-          >
-            ← Kembali ke Pesanan
-          </Link>
-          {isOwnerOrAdmin ? (
+    <section className="space-y-5">
+      <PageHeader
+        title="Kuota Harian Pre-Order (Berbobot)"
+        subtitle="Atur kapasitas unit atau loyang harian per outlet untuk mencegah kelebihan pemesanan PO."
+        backHref="/orders"
+        backLabel="Kembali ke Pesanan"
+        actions={
+          isOwnerOrAdmin ? (
             <ActionButton
               type="button"
               onClick={() => {
@@ -146,9 +139,9 @@ export function PoQuotasManager() {
             >
               + Atur Kuota PO
             </ActionButton>
-          ) : null}
-        </div>
-      </header>
+          ) : null
+        }
+      />
 
       <SplitSidebarLayout
         sidebar={
@@ -297,6 +290,6 @@ export function PoQuotasManager() {
           </div>
         </form>
       </DetailDrawer>
-    </div>
+    </section>
   );
 }

@@ -18,6 +18,7 @@ import {
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { PageHeader } from "@/components/PageHeader";
 import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
 import { TenantScopeBadge } from "@/components/TenantScopeBadge";
 import {
@@ -247,21 +248,17 @@ export function MediaLibraryPage() {
   };
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-[var(--text)]">Galeri Media</h1>
-            <TenantScopeBadge />
-          </div>
-          <p className="text-sm text-[var(--text-muted)]">
-            Kelola foto publik, SVG vektor, video, audio, &amp; dokumen brand. Tekan Ctrl+V untuk tempel file cepat.
-          </p>
-        </div>
-        <ActionButton type="button" onClick={() => setUploadOpen(true)} className="min-h-10 shrink-0">
-          + Unggah Media
-        </ActionButton>
-      </header>
+    <section className="space-y-5">
+      <PageHeader
+        title="Galeri Media"
+        subtitle="Kelola foto publik, SVG vektor, video, audio, & dokumen brand. Tekan Ctrl+V untuk tempel file cepat."
+        scopeBadge={<TenantScopeBadge />}
+        actions={
+          <ActionButton type="button" onClick={() => setUploadOpen(true)} className="min-h-10 shrink-0">
+            + Unggah Media
+          </ActionButton>
+        }
+      />
 
       <SplitSidebarLayout
         sidebar={
@@ -465,6 +462,6 @@ export function MediaLibraryPage() {
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => deleteTarget && deleteMut.mutate(deleteTarget.id)}
       />
-    </div>
+    </section>
   );
 }

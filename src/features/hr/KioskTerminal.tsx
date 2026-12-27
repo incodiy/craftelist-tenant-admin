@@ -6,6 +6,7 @@ import { CraftSingleImageUpload, type CraftMediaUploadResult } from "@craftelist
 import {
   ActionButton,
   ErrorState,
+  FeedbackBanner,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
@@ -159,14 +160,14 @@ export function KioskTerminal() {
 
   if (!hydrated) {
     return (
-      <div className="min-h-screen bg-[var(--bg)] p-6 text-sm text-[var(--text-muted)]">
+      <div className="min-h-screen bg-[var(--canvas)] p-6 text-sm text-[var(--text-muted)]">
         Menyiapkan terminal kiosk...
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] px-4 py-6 text-[var(--text)] sm:px-8">
+    <div className="min-h-screen bg-[var(--canvas)] px-4 py-6 text-[var(--text)] sm:px-8">
       <div className="mx-auto max-w-5xl space-y-5">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
           <div>
@@ -187,18 +188,7 @@ export function KioskTerminal() {
           ) : null}
         </header>
 
-        {feedback ? (
-          <div
-            role={feedback.kind === "error" ? "alert" : "status"}
-            className={`rounded-xl border px-4 py-3 text-sm font-medium ${
-              feedback.kind === "error"
-                ? "border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-                : "border-[var(--success)]/40 bg-[var(--success-bg)] text-[var(--success-fg)]"
-            }`}
-          >
-            {feedback.text}
-          </div>
-        ) : null}
+        <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
         {!token ? (
           <SurfaceCard className="mx-auto max-w-lg space-y-4">
