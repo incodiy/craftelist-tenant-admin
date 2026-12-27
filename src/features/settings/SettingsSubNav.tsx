@@ -8,7 +8,10 @@ import {
   ShieldCheck,
   User,
   Users,
+  X,
 } from "@craftelist/ui/primitives";
+
+export type SettingsFeedbackState = { kind: "success" | "error"; text: string } | null;
 
 const SETTINGS_TABS = [
   {
@@ -56,6 +59,7 @@ export function SettingsSubNav() {
           <Link
             key={href}
             href={href}
+            aria-current={active ? "page" : undefined}
             className={`group flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 transition ${
               active
                 ? "border-[var(--primary)] bg-[var(--primary)]/10 shadow-sm"
@@ -79,5 +83,37 @@ export function SettingsSubNav() {
         );
       })}
     </nav>
+  );
+}
+
+export function SettingsFeedbackBanner({
+  feedback,
+  onDismiss,
+}: {
+  feedback: SettingsFeedbackState;
+  onDismiss?: () => void;
+}) {
+  if (!feedback) return null;
+  return (
+    <div
+      role={feedback.kind === "error" ? "alert" : "status"}
+      className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-medium ${
+        feedback.kind === "error"
+          ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/50 text-[var(--danger-fg)]"
+          : "border-[var(--success)]/40 bg-[var(--success-bg)]/50 text-[var(--success-fg)]"
+      }`}
+    >
+      <span>{feedback.text}</span>
+      {onDismiss ? (
+        <button
+          type="button"
+          aria-label="Tutup pesan"
+          onClick={onDismiss}
+          className="cursor-pointer opacity-75 transition hover:opacity-100"
+        >
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      ) : null}
+    </div>
   );
 }

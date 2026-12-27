@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CraftTable } from "@craftelist/ui/table";
+import { TenantScopeBadge } from "@/components/TenantScopeBadge";
 import {
   ActionButton,
   ConfirmDialog,
@@ -12,24 +13,27 @@ import {
   Download,
   EmptyState,
   ErrorState,
+  FileText,
   ShieldCheck,
-  SkeletonBlock,
-  StatCard,
   StatusBadge,
   SurfaceCard,
   Trash2,
   XCircle,
 } from "@craftelist/ui/primitives";
-import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
 import { buildTenantHeaders, tenantRequest } from "@/lib/api-client";
 import { readApiBaseUrl } from "@/lib/env";
 import { useTenantContextStore } from "@/stores/tenant-context";
+import { PrivacyConsentsCard, type PrivacyConsent } from "./PrivacyConsentsCard";
+import {
+  SettingsFeedbackBanner,
+  SettingsSubNav,
+  type SettingsFeedbackState,
+} from "./SettingsSubNav";
 import {
   canCancelPrivacyRequest,
   canDownloadPrivacyExport,
   formatPrivacyDateTime,
   formatShortTicketId,
-  getControllerScopeLabel,
   getRequestStatusMeta,
   getRequestTypeLabel,
   getSourceChannelLabel,
@@ -47,16 +51,7 @@ interface PrivacyTicket {
   updated_at: string;
 }
 
-interface PrivacyConsent {
-  id: string;
-  tenant_id?: string | null;
-  controller_scope: string;
-  policy_version: string;
-  consented_at: string;
-}
-
 type TicketRow = PrivacyTicket & Record<string, unknown>;
-type FeedbackState = { kind: "success" | "error"; text: string } | null;
 
 export function PrivacyPanel() {
   const qc = useQueryClient();
@@ -66,12 +61,13 @@ export function PrivacyPanel() {
   }, [hydrate]);
   const auth = { token: accessToken, tenantId: activeTenantId };
 
+  const [subTab, setSubTab] = useState<"requests" | "consents">("requests");
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteReason, setDeleteReason] = useState("");
   const [confirmCancel, setConfirmCancel] = useState<PrivacyTicket | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<FeedbackState>(null);
+  const [feedback, setFeedback] = useState<SettingsFeedbackState>(null);
 
   const requestsQuery = useQuery({
     queryKey: ["auth", "privacy-requests", accessToken],
@@ -94,6 +90,7 @@ export function PrivacyPanel() {
         auth,
       ),
     onSuccess: (res) => {
+      setSubTab("requests");
       setFeedback({
         kind: "success",
         text: res.message || "Permintaan ekspor data UU PDP telah dicatat.",
@@ -124,6 +121,7 @@ export function PrivacyPanel() {
       setConfirmDelete(false);
       setDeleteModalOpen(false);
       setDeleteReason("");
+      setSubTab("requests");
       setFeedback({
         kind: "success",
         text: res.message || "Permintaan penghapusan akun UU PDP telah dicatat.",
@@ -217,183 +215,214 @@ export function PrivacyPanel() {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold text-[var(--text)]">Privasi &amp; Data (UU PDP)</h1>
-            <StatusBadge label="UU PDP Ready" tone="success" dot />
+            <TenantScopeBadge
+              label="Akun Pribadi (Global)"
+              description="Hak data pribadi UU PDP berlaku untuk akun login Anda di seluruh tenant sehingga filter outlet di header dinonaktifkan sementara."
+            />
           </div>
           <p className="text-sm text-[var(--text-muted)]">
             Tinjau bukti persetujuan, unduh salinan data pribadi JSON, atau ajukan penghapusan akun mandiri.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={deleteMutation.isPending}
-            onClick={() => setDeleteModalOpen(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--danger)]/50 bg-[var(--danger-bg)]/40 px-4 text-xs font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]/70 disabled:opacity-50"
-          >
-            <Trash2 className="h-4 w-4" />
-            Ajukan Hapus Akun
-          </button>
-          <ActionButton
-            disabled={exportMutation.isPending}
-            onClick={() => exportMutation.mutate()}
-            className="min-h-10"
-          >
-            <Download className="mr-1.5 h-4 w-4" />
-            {exportMutation.isPending ? "Membuat Tiket..." : "Minta Ekspor Data"}
-          </ActionButton>
-        </div>
+        <StatusBadge label="UU PDP Ready" tone="success" dot />
       </header>
 
-      <SplitSidebarLayout
-        sidebar={
-          <>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:grid-cols-1">
-              <StatCard label="Bukti Persetujuan" value={consents.length} tone="success" loading={consentsQuery.isLoading} />
-              <StatCard label="Permintaan Aktif" value={pendingCount} tone="warning" loading={requestsQuery.isLoading} />
-              <StatCard label="Total Riwayat Tiket" value={tickets.length} tone="neutral" loading={requestsQuery.isLoading} />
-            </div>
+      <SettingsSubNav />
 
-            <ContextualGuideBanner
-              storageKey="tenant-privacy-uupdp"
-              compact
-              defaultOpen
-              title="Pemisahan Peran UU PDP (Dual-Role Controller)"
-              summary="Craftelist menjadi Data Controller untuk akun global pengguna, sedangkan setiap bakery menjadi Data Controller untuk data operasional pesanan, resep, dan pelanggan."
-              items={[
-                { term: "Ekspor Data Pribadi", description: "Snapshot JSON hanya memuat profil & persetujuan milik Anda sendiri (tanpa password hash atau kredensial rahasia)." },
-                { term: "Penghapusan Akun", description: "Anonimisasi PII menjaga integritas histori transaksi & laporan keuangan tetap utuh (append-only)." },
-              ]}
-            />
-          </>
-        }
-      >
-
-      {feedback ? (
-        <div
-          role={feedback.kind === "error" ? "alert" : "status"}
-          className={`rounded-xl border px-4 py-3 text-xs font-medium ${feedback.kind === "error"
-              ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/40 text-[var(--danger-fg)]"
-              : "border-[var(--success)]/40 bg-[var(--success-bg)]/40 text-[var(--success-fg)]"
+      <div className="inline-flex flex-wrap rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1">
+        {([
+          { id: "requests", label: `Permintaan Data (${tickets.length})`, Icon: FileText },
+          { id: "consents", label: `Bukti Persetujuan (${consents.length})`, Icon: ShieldCheck },
+        ] as Array<{ id: "requests" | "consents"; label: string; Icon: typeof FileText }>).map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSubTab(id)}
+            className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition ${
+              subTab === id
+                ? "bg-[var(--primary)] text-[var(--primary-fg)] shadow-sm"
+                : "text-[var(--text-muted)] hover:text-[var(--text)]"
             }`}
-        >
-          {feedback.text}
-        </div>
-      ) : null}
-
-      <div className="space-y-3">
-        <h2 className="text-base font-bold text-[var(--text)]">Riwayat Permintaan Data (UU PDP)</h2>
-        {requestsQuery.isError ? (
-          <ErrorState message={requestsQuery.error.message} onRetry={() => void requestsQuery.refetch()} />
-        ) : null}
-        <CraftTable<TicketRow>
-          tableId="tenant-privacy-requests-table"
-          tier="enterprise"
-          language="id"
-          data={tickets as TicketRow[]}
-          isLoading={requestsQuery.isLoading}
-          searchPlaceholder="Cari ID tiket, jenis, atau status..."
-          emptyMessage="Belum ada permintaan ekspor atau penghapusan data."
-          enableColumnToggle
-          onRefresh={() => void requestsQuery.refetch()}
-          columns={[
-            {
-              key: "id",
-              label_id: "ID Tiket",
-              label_en: "Ticket ID",
-              render: (v) => <span className="font-mono text-xs text-[var(--text)]">{formatShortTicketId(String(v))}</span>,
-            },
-            {
-              key: "request_type",
-              label_id: "Jenis Permintaan",
-              label_en: "Type",
-              sortable: true,
-              filterType: "select",
-              render: (v, row) => (
-                <div className="space-y-0.5">
-                  <p className="text-xs font-semibold text-[var(--text)]">{getRequestTypeLabel(String(v))}</p>
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    {getSourceChannelLabel(row.source_channel)}
-                    {row.reason ? ` · ${row.reason}` : ""}
-                  </p>
-                </div>
-              ),
-            },
-            {
-              key: "status",
-              label_id: "Status",
-              label_en: "Status",
-              sortable: true,
-              filterType: "select",
-              render: (v) => {
-                const meta = getRequestStatusMeta(String(v));
-                return <StatusBadge label={meta.label} tone={meta.tone} dot />;
-              },
-            },
-            {
-              key: "created_at",
-              label_id: "Diajukan",
-              label_en: "Submitted",
-              sortable: true,
-              render: (v) => <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">{formatPrivacyDateTime(String(v))}</span>,
-            },
-          ]}
-          actions={(row) => (
-            <div className="flex items-center justify-end gap-1.5">
-              {canDownloadPrivacyExport(row.request_type, row.status) ? (
-                <button
-                  type="button"
-                  disabled={downloadingId === row.id}
-                  onClick={() => void handleDownload(row)}
-                  aria-label="Unduh snapshot JSON"
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50 hover:bg-[var(--surface-elevated)] disabled:opacity-50"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  {downloadingId === row.id ? "..." : "Unduh"}
-                </button>
-              ) : null}
-              {canCancelPrivacyRequest(row.status) ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmCancel(row)}
-                  aria-label="Batalkan permintaan"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--danger)]/40 text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]/40"
-                >
-                  <XCircle className="h-3.5 w-3.5" />
-                </button>
-              ) : null}
-            </div>
-          )}
-        />
+          >
+            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+            {label}
+          </button>
+        ))}
       </div>
 
-      <SurfaceCard className="space-y-3">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-[var(--success-fg)]" />
-          <h2 className="text-base font-bold text-[var(--text)]">Bukti Persetujuan Privasi</h2>
-        </div>
-        {consentsQuery.isLoading ? (
-          <SkeletonBlock className="h-16 w-full rounded-xl" />
-        ) : consentsQuery.isError ? (
-          <ErrorState message={consentsQuery.error.message} onRetry={() => void consentsQuery.refetch()} />
-        ) : consents.length === 0 ? (
-          <p className="text-xs text-[var(--text-muted)]">Belum ada catatan persetujuan kebijakan privasi.</p>
-        ) : (
-          <div className="divide-y divide-[var(--border)]/70 rounded-xl border border-[var(--border)]">
-            {consents.map((c) => (
-              <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
-                <div>
-                  <p className="font-semibold text-[var(--text)]">{getControllerScopeLabel(c.controller_scope)}</p>
-                  <p className="font-mono text-[11px] text-[var(--text-muted)]">Versi Kebijakan: v{c.policy_version}</p>
-                </div>
-                <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-                  {formatPrivacyDateTime(c.consented_at)}
-                </span>
+      <SettingsFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-4">
+          {subTab === "requests" ? (
+            <SurfaceCard className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--text)]">
+                  Riwayat Permintaan Data (UU PDP)
+                </h2>
+                <StatusBadge label={`${pendingCount} Aktif`} tone={pendingCount > 0 ? "warning" : "neutral"} dot />
               </div>
-            ))}
-          </div>
-        )}
-      </SurfaceCard>
-      </SplitSidebarLayout>
+              {requestsQuery.isError ? (
+                <ErrorState message={requestsQuery.error.message} onRetry={() => void requestsQuery.refetch()} />
+              ) : null}
+              <CraftTable<TicketRow>
+                tableId="tenant-privacy-requests-table"
+                tier="enterprise"
+                language="id"
+                data={tickets as TicketRow[]}
+                isLoading={requestsQuery.isLoading}
+                searchPlaceholder="Cari ID tiket, jenis, atau status..."
+                emptyMessage="Belum ada permintaan ekspor atau penghapusan data."
+                enableColumnToggle
+                onRefresh={() => void requestsQuery.refetch()}
+                columns={[
+                  {
+                    key: "id",
+                    label_id: "ID Tiket",
+                    label_en: "Ticket ID",
+                    render: (v) => <span className="font-mono text-xs text-[var(--text)]">{formatShortTicketId(String(v))}</span>,
+                  },
+                  {
+                    key: "request_type",
+                    label_id: "Jenis Permintaan",
+                    label_en: "Type",
+                    sortable: true,
+                    filterType: "select",
+                    render: (v, row) => (
+                      <div className="space-y-0.5">
+                        <p className="text-xs font-semibold text-[var(--text)]">{getRequestTypeLabel(String(v))}</p>
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          {getSourceChannelLabel(row.source_channel)}
+                          {row.reason ? ` · ${row.reason}` : ""}
+                        </p>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "status",
+                    label_id: "Status",
+                    label_en: "Status",
+                    sortable: true,
+                    filterType: "select",
+                    render: (v) => {
+                      const meta = getRequestStatusMeta(String(v));
+                      return <StatusBadge label={meta.label} tone={meta.tone} dot />;
+                    },
+                  },
+                  {
+                    key: "created_at",
+                    label_id: "Diajukan",
+                    label_en: "Submitted",
+                    sortable: true,
+                    render: (v) => (
+                      <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                        {formatPrivacyDateTime(String(v))}
+                      </span>
+                    ),
+                  },
+                ]}
+                actions={(row) => (
+                  <div className="flex items-center justify-end gap-1.5">
+                    {canDownloadPrivacyExport(row.request_type, row.status) ? (
+                      <button
+                        type="button"
+                        disabled={downloadingId === row.id}
+                        onClick={() => void handleDownload(row)}
+                        aria-label="Unduh snapshot JSON"
+                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)]/50 hover:bg-[var(--surface-elevated)] disabled:opacity-50"
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        {downloadingId === row.id ? "..." : "Unduh"}
+                      </button>
+                    ) : null}
+                    {canCancelPrivacyRequest(row.status) ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmCancel(row)}
+                        aria-label="Batalkan permintaan"
+                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--danger)]/40 text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]/40"
+                      >
+                        <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    ) : null}
+                  </div>
+                )}
+              />
+            </SurfaceCard>
+          ) : (
+            <PrivacyConsentsCard
+              consents={consents}
+              isLoading={consentsQuery.isLoading}
+              isError={consentsQuery.isError}
+              errorMessage={consentsQuery.error?.message}
+              onRetry={() => void consentsQuery.refetch()}
+            />
+          )}
+        </div>
+
+        <aside className="space-y-4 lg:sticky lg:top-20">
+          <SurfaceCard className="space-y-4">
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
+              <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+                Status &amp; Aksi Data Pribadi
+              </h2>
+              <StatusBadge label="Dual-Role" tone="info" />
+            </div>
+
+            <dl className="space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--text-muted)]">Bukti Persetujuan</dt>
+                <dd className="font-mono font-bold tabular-nums text-[var(--success-fg)]">{consents.length}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--text-muted)]">Permintaan Aktif</dt>
+                <dd className="font-mono font-bold tabular-nums text-[var(--warning-fg)]">{pendingCount}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[var(--text-muted)]">Total Riwayat Tiket</dt>
+                <dd className="font-mono font-bold tabular-nums text-[var(--text)]">{tickets.length}</dd>
+              </div>
+            </dl>
+
+            <div className="space-y-2 border-t border-[var(--border)]/70 pt-3">
+              <ActionButton
+                disabled={exportMutation.isPending}
+                onClick={() => exportMutation.mutate()}
+                className="min-h-10 w-full justify-center gap-1.5"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                {exportMutation.isPending ? "Membuat Tiket..." : "Minta Ekspor Data"}
+              </ActionButton>
+              <button
+                type="button"
+                disabled={deleteMutation.isPending}
+                onClick={() => setDeleteModalOpen(true)}
+                className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--danger)]/50 bg-[var(--danger-bg)]/40 px-4 text-xs font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]/70 disabled:opacity-50"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                Ajukan Hapus Akun
+              </button>
+            </div>
+          </SurfaceCard>
+
+          <ContextualGuideBanner
+            storageKey="tenant-privacy-uupdp"
+            compact
+            title="Pemisahan Peran UU PDP"
+            summary="Craftelist menjadi Data Controller akun global pengguna, sedangkan setiap bakery menjadi Data Controller data operasional pesanan, resep, dan pelanggan."
+            items={[
+              {
+                term: "Ekspor Data Pribadi",
+                description: "Snapshot JSON hanya memuat profil & persetujuan milik Anda sendiri (tanpa password hash atau kredensial rahasia).",
+              },
+              {
+                term: "Penghapusan Akun",
+                description: "Anonimisasi PII menjaga integritas histori transaksi & laporan keuangan tetap utuh (append-only).",
+              },
+            ]}
+          />
+        </aside>
+      </div>
 
       <DetailDrawer
         open={deleteModalOpen}
@@ -430,9 +459,9 @@ export function PrivacyPanel() {
                 setDeleteModalOpen(false);
                 setConfirmDelete(true);
               }}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--danger)]/50 bg-[var(--danger-bg)]/60 px-4 text-xs font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)] disabled:opacity-50"
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--danger)]/50 bg-[var(--danger-bg)]/60 px-4 text-xs font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)] disabled:opacity-50"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               Lanjutkan
             </button>
           </div>

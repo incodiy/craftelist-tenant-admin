@@ -82,7 +82,7 @@ export function BillingPlansGrid({
       </div>
 
       {isLoading ? (
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2">
           <SkeletonBlock className="h-48 w-full rounded-2xl" />
           <SkeletonBlock className="h-48 w-full rounded-2xl" />
           <SkeletonBlock className="h-48 w-full rounded-2xl" />
@@ -93,7 +93,7 @@ export function BillingPlansGrid({
       ) : plans.length === 0 ? (
         <EmptyState title="Belum ada paket komersial" description="Hubungi administrator platform." />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2">
           {plans.map((plan) => {
             const isCurrent = currentPlanId === plan.id;
             const savings = annualSavingsPct(plan.monthly_price, plan.annual_price);
@@ -101,7 +101,9 @@ export function BillingPlansGrid({
             return (
               <SurfaceCard
                 key={plan.id}
-                className={`flex flex-col justify-between gap-4 ${isCurrent ? "border-[var(--primary)]/60" : ""}`}
+                className={`flex flex-col justify-between gap-4 ${
+                  isCurrent ? "border-[var(--primary)] bg-[var(--primary)]/8 ring-1 ring-[var(--primary)]/40" : ""
+                }`}
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
