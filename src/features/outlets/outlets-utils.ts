@@ -29,6 +29,7 @@ export interface OutletFormValues {
   address: string;
   city: string;
   district: string;
+  whatsapp_number: string;
   latitude: string;
   longitude: string;
   production_source_warehouse_id: string;
@@ -152,6 +153,10 @@ export function validateOutletForm(v: OutletFormValues): string | null {
   if (v.po_cutoff_time.trim() && !/^\d{2}:\d{2}$/.test(v.po_cutoff_time.trim())) {
     return "Format jam cut-off PO wajib JJ:MM (contoh 15:00).";
   }
+  const waDigits = v.whatsapp_number.replace(/[^\d]/g, "");
+  if (v.whatsapp_number.trim() && (waDigits.length < 8 || waDigits.length > 16)) {
+    return "Nomor WhatsApp outlet tidak valid (gunakan 8–16 digit angka).";
+  }
   return null;
 }
 
@@ -164,6 +169,7 @@ export function buildCreateOutletPayload(v: OutletFormValues): CreateOutletPaylo
     address: v.address.trim(),
     city: v.city.trim(),
     district: v.district.trim() || null,
+    whatsapp_number: v.whatsapp_number.trim() || null,
     latitude: lat || null,
     longitude: lng || null,
     operating_hours_json: serializeOperatingHours(v.hours),
@@ -202,6 +208,8 @@ export function buildPartialOutletPatch(
   if (addr !== initial.address) patch.address = addr;
   if (city !== initial.city) patch.city = city;
   if (dist !== (initial.district ?? "")) patch.district = dist;
+  const wa = next.whatsapp_number.trim();
+  if (wa !== (initial.whatsapp_number ?? "")) patch.whatsapp_number = wa;
 
   const initLat = initial.latitude ?? "";
   const initLng = initial.longitude ?? "";
@@ -250,6 +258,7 @@ export function outletToFormValues(outlet: OutletDto): OutletFormValues {
     address: outlet.address,
     city: outlet.city,
     district: outlet.district ?? "",
+    whatsapp_number: outlet.whatsapp_number ?? "",
     latitude: outlet.latitude ?? "",
     longitude: outlet.longitude ?? "",
     production_source_warehouse_id: outlet.production_source_warehouse_id ?? "",
@@ -269,6 +278,7 @@ export function createEmptyOutletFormValues(): OutletFormValues {
     address: "",
     city: "",
     district: "",
+    whatsapp_number: "",
     latitude: "",
     longitude: "",
     production_source_warehouse_id: "",

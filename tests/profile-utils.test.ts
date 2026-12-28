@@ -31,7 +31,7 @@ describe("profile-config helpers", () => {
     expect(toneForTenantStatus("SUSPENDED")).toBe("danger");
   });
 
-  it("validates business name, timezone, tax, and service charge bounds", () => {
+  it("validates business name, timezone, tax, service charge, and storefront branding bounds", () => {
     const base = {
       business_name: "Oven Ibu Bakery",
       timezone: "Asia/Jakarta",
@@ -39,15 +39,25 @@ describe("profile-config helpers", () => {
       tax_rate_pct: "10",
       service_charge_pct: "5",
       logo_asset_id: null,
+      hero_banner_asset_id: null,
+      tagline: "Roti hangat setiap pagi.",
+      story_html: "<p>Kisah kami.</p>",
+      brand_primary_color: "#A95335",
+      display_font_key: "FRAUNCES",
+      whatsapp_number: "6281220001122",
+      instagram_handle: "ovenibubakery",
     };
     expect(validateProfileForm(base)).toBeNull();
     expect(validateProfileForm({ ...base, business_name: "   " })).toMatch(/wajib diisi/);
     expect(validateProfileForm({ ...base, timezone: "Mars/Olympus" })).toMatch(/IANA/);
     expect(validateProfileForm({ ...base, tax_rate_pct: "101" })).toMatch(/0 dan 100/);
     expect(validateProfileForm({ ...base, service_charge_pct: "-1" })).toMatch(/0 dan 100/);
+    expect(validateProfileForm({ ...base, brand_primary_color: "red" })).toMatch(/hex/);
+    expect(validateProfileForm({ ...base, whatsapp_number: "123" })).toMatch(/WhatsApp/);
+    expect(validateProfileForm({ ...base, instagram_handle: "bad handle!" })).toMatch(/Instagram/);
   });
 
-  it("computes minimal partial patch diffs including explicit clear_logo", () => {
+  it("computes minimal partial patch diffs including explicit clear_logo and clear_hero_banner", () => {
     const initial = {
       business_name: "Oven Ibu Bakery",
       timezone: "Asia/Jakarta",
@@ -55,6 +65,13 @@ describe("profile-config helpers", () => {
       tax_rate_pct: "0",
       service_charge_pct: "0",
       logo_asset_id: "asset-1",
+      hero_banner_asset_id: "banner-1",
+      tagline: "Tagline awal",
+      story_html: "<p>Awal</p>",
+      brand_primary_color: "#A95335",
+      display_font_key: "FRAUNCES",
+      whatsapp_number: "6281220001122",
+      instagram_handle: "ovenibubakery",
     };
     expect(diffProfilePatch(initial, { ...initial })).toEqual({});
     expect(diffProfilePatch(initial, { ...initial, business_name: "Oven Ibu Baru" })).toEqual({
@@ -65,6 +82,12 @@ describe("profile-config helpers", () => {
     });
     expect(diffProfilePatch(initial, { ...initial, logo_asset_id: "asset-2" })).toEqual({
       logo_asset_id: "asset-2",
+    });
+    expect(diffProfilePatch(initial, { ...initial, hero_banner_asset_id: null })).toEqual({
+      clear_hero_banner: true,
+    });
+    expect(diffProfilePatch(initial, { ...initial, brand_primary_color: "#6b4423" })).toEqual({
+      brand_primary_color: "#6B4423",
     });
   });
 });

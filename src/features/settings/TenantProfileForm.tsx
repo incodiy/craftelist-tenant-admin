@@ -24,14 +24,11 @@ import {
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { StorefrontBrandingPreview } from "@/features/settings/StorefrontBrandingPreview";
+import { StorefrontBrandingSection } from "@/features/settings/StorefrontBrandingSection";
 import { tenantRequest } from "@/lib/api-client";
 import { uploadPublicImage } from "@/lib/media-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
-import {
-  SettingsFeedbackBanner,
-  SettingsSubNav,
-  type SettingsFeedbackState,
-} from "./SettingsSubNav";
+import { SettingsSubNav, type SettingsFeedbackState } from "./SettingsSubNav";
 import {
   canEditProfile,
   diffProfilePatch,
@@ -54,6 +51,14 @@ interface TenantProfileDto {
   white_label_enabled: boolean;
   logo_asset_id?: string | null;
   logo_public_url?: string | null;
+  hero_banner_asset_id?: string | null;
+  hero_banner_public_url?: string | null;
+  tagline?: string | null;
+  story_html?: string | null;
+  brand_primary_color?: string | null;
+  display_font_key?: string | null;
+  whatsapp_number?: string | null;
+  instagram_handle?: string | null;
 }
 
 export function TenantProfileForm() {
@@ -81,6 +86,14 @@ export function TenantProfileForm() {
   const [servicePct, setServicePct] = useState("0");
   const [logoAssetId, setLogoAssetId] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [heroBannerAssetId, setHeroBannerAssetId] = useState<string | null>(null);
+  const [heroBannerUrl, setHeroBannerUrl] = useState<string | null>(null);
+  const [tagline, setTagline] = useState("");
+  const [storyHtml, setStoryHtml] = useState("");
+  const [brandPrimaryColor, setBrandPrimaryColor] = useState("#A95335");
+  const [displayFontKey, setDisplayFontKey] = useState("PLUS_JAKARTA");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [instagramHandle, setInstagramHandle] = useState("");
   const [feedback, setFeedback] = useState<SettingsFeedbackState>(null);
 
   useEffect(() => {
@@ -93,6 +106,13 @@ export function TenantProfileForm() {
       tax_rate_pct: p.tax_rate_pct,
       service_charge_pct: p.service_charge_pct,
       logo_asset_id: p.logo_asset_id ?? null,
+      hero_banner_asset_id: p.hero_banner_asset_id ?? null,
+      tagline: p.tagline ?? "",
+      story_html: p.story_html ?? "",
+      brand_primary_color: p.brand_primary_color ?? "#A95335",
+      display_font_key: p.display_font_key ?? "PLUS_JAKARTA",
+      whatsapp_number: p.whatsapp_number ?? "",
+      instagram_handle: p.instagram_handle ?? "",
     };
     setInitialValues(vals);
     setBusinessName(vals.business_name);
@@ -102,6 +122,14 @@ export function TenantProfileForm() {
     setServicePct(vals.service_charge_pct);
     setLogoAssetId(vals.logo_asset_id);
     setLogoUrl(p.logo_public_url ?? null);
+    setHeroBannerAssetId(vals.hero_banner_asset_id);
+    setHeroBannerUrl(p.hero_banner_public_url ?? null);
+    setTagline(vals.tagline);
+    setStoryHtml(vals.story_html);
+    setBrandPrimaryColor(vals.brand_primary_color);
+    setDisplayFontKey(vals.display_font_key);
+    setWhatsappNumber(vals.whatsapp_number);
+    setInstagramHandle(vals.instagram_handle);
   }, [query.data]);
 
   const currentValues: TenantProfileFormValues = {
@@ -111,6 +139,13 @@ export function TenantProfileForm() {
     tax_rate_pct: taxRate,
     service_charge_pct: servicePct,
     logo_asset_id: logoAssetId,
+    hero_banner_asset_id: heroBannerAssetId,
+    tagline,
+    story_html: storyHtml,
+    brand_primary_color: brandPrimaryColor,
+    display_font_key: displayFontKey,
+    whatsapp_number: whatsappNumber,
+    instagram_handle: instagramHandle,
   };
   const isDirty = initialValues ? Object.keys(diffProfilePatch(initialValues, currentValues)).length > 0 : false;
   useUnsavedChangesGuard(isDirty);
@@ -270,6 +305,9 @@ export function TenantProfileForm() {
                     slug={profile?.slug}
                     timezone={timezone}
                     logoPublicUrl={logoUrl}
+                    heroBannerPublicUrl={heroBannerUrl}
+                    tagline={tagline}
+                    brandPrimaryColor={brandPrimaryColor}
                     taxEnabled={taxEnabled}
                     taxRatePct={taxRate}
                     serviceChargePct={servicePct}
@@ -420,6 +458,30 @@ export function TenantProfileForm() {
                   </div>
                 </div>
               </SectionCard>
+
+              <StorefrontBrandingSection
+                auth={auth}
+                disabled={!isEditable}
+                storyEditorKey={profile?.id ?? "loading"}
+                heroBannerAssetId={heroBannerAssetId}
+                heroBannerUrl={heroBannerUrl}
+                tagline={tagline}
+                storyHtml={storyHtml}
+                brandPrimaryColor={brandPrimaryColor}
+                displayFontKey={displayFontKey}
+                whatsappNumber={whatsappNumber}
+                instagramHandle={instagramHandle}
+                onChangeHeroBanner={(id, url) => {
+                  setHeroBannerAssetId(id);
+                  setHeroBannerUrl(url);
+                }}
+                onChangeTagline={setTagline}
+                onChangeStoryHtml={setStoryHtml}
+                onChangeBrandColor={setBrandPrimaryColor}
+                onChangeDisplayFont={setDisplayFontKey}
+                onChangeWhatsapp={setWhatsappNumber}
+                onChangeInstagram={setInstagramHandle}
+              />
             </StickyFormLayout>
           </form>
         )}

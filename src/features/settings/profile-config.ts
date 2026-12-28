@@ -1,3 +1,5 @@
+import { isValidHexColor } from "@craftelist/ui/primitives";
+
 export const TIMEZONE_OPTIONS = [
   { value: "Asia/Jakarta", label: "WIB — Asia/Jakarta (UTC+7)", description: "Sumatera, Jawa, Kalbar, Kalteng" },
   { value: "Asia/Makassar", label: "WITA — Asia/Makassar (UTC+8)", description: "Bali, NTT, NTB, Sulawesi, Kaltim, Kalsel" },
@@ -15,6 +17,13 @@ export interface TenantProfileFormValues {
   tax_rate_pct: string;
   service_charge_pct: string;
   logo_asset_id: string | null;
+  hero_banner_asset_id: string | null;
+  tagline: string;
+  story_html: string;
+  brand_primary_color: string;
+  display_font_key: string;
+  whatsapp_number: string;
+  instagram_handle: string;
 }
 
 export function canEditProfile(role: string | null | undefined): boolean {
@@ -65,6 +74,20 @@ export function validateProfileForm(v: TenantProfileFormValues): string | null {
   if (!Number.isFinite(svc) || svc < 0 || svc > 100) {
     return "Biaya layanan (service charge) harus berupa angka antara 0 dan 100.";
   }
+  if (v.tagline.trim().length > 180) {
+    return "Tagline storefront maksimal 180 karakter.";
+  }
+  if (v.brand_primary_color.trim() && !isValidHexColor(v.brand_primary_color)) {
+    return "Warna utama brand wajib berformat hex #RRGGBB (contoh: #A95335).";
+  }
+  const waDigits = v.whatsapp_number.replace(/[^\d]/g, "");
+  if (v.whatsapp_number.trim() && (waDigits.length < 8 || waDigits.length > 16)) {
+    return "Nomor WhatsApp tidak valid (gunakan 8–16 digit angka).";
+  }
+  const igClean = v.instagram_handle.trim().replace(/^@+/, "");
+  if (igClean && !/^[A-Za-z0-9._]{1,60}$/.test(igClean)) {
+    return "Username Instagram hanya boleh huruf, angka, titik, dan garis bawah.";
+  }
   return null;
 }
 
@@ -97,6 +120,31 @@ export function diffProfilePatch(
     } else {
       patch.logo_asset_id = next.logo_asset_id;
     }
+  }
+  if (initial.hero_banner_asset_id !== next.hero_banner_asset_id) {
+    if (next.hero_banner_asset_id === null) {
+      patch.clear_hero_banner = true;
+    } else {
+      patch.hero_banner_asset_id = next.hero_banner_asset_id;
+    }
+  }
+  if (initial.tagline.trim() !== next.tagline.trim()) {
+    patch.tagline = next.tagline.trim();
+  }
+  if (initial.story_html.trim() !== next.story_html.trim()) {
+    patch.story_html = next.story_html.trim();
+  }
+  if (initial.brand_primary_color.trim().toUpperCase() !== next.brand_primary_color.trim().toUpperCase()) {
+    patch.brand_primary_color = next.brand_primary_color.trim().toUpperCase();
+  }
+  if (initial.display_font_key !== next.display_font_key) {
+    patch.display_font_key = next.display_font_key;
+  }
+  if (initial.whatsapp_number.trim() !== next.whatsapp_number.trim()) {
+    patch.whatsapp_number = next.whatsapp_number.trim();
+  }
+  if (initial.instagram_handle.trim() !== next.instagram_handle.trim()) {
+    patch.instagram_handle = next.instagram_handle.trim();
   }
   return patch;
 }

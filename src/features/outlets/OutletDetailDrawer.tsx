@@ -164,6 +164,11 @@ export function OutletDetailDrawer({
                   Lokasi &amp; GPS
                 </div>
                 <p className="text-xs text-[var(--text)]">{d.address || "Alamat belum diisi."}</p>
+                {d.whatsapp_number ? (
+                  <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                    WA Cabang: {d.whatsapp_number}
+                  </p>
+                ) : null}
                 <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                   {coords ? coords : "Koordinat GPS belum diatur"}
                 </p>

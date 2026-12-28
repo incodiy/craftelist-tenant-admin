@@ -309,6 +309,10 @@ export function OutletFormPage({
                 <span>Kecamatan</span>
                 <input placeholder="mis. Coblong" value={values.district} onChange={(e) => setValues((p) => ({ ...p, district: e.target.value }))} className={inputCls} />
               </label>
+              <label className="space-y-1.5 text-xs font-semibold text-[var(--text)] sm:col-span-2">
+                <span>Nomor WhatsApp Cabang (opsional)</span>
+                <input type="tel" maxLength={24} placeholder="mis. 6281220001122 (dipakai tombol hubungi cabang di Storefront)" value={values.whatsapp_number} onChange={(e) => setValues((p) => ({ ...p, whatsapp_number: e.target.value }))} className={`${inputCls} font-mono tabular-nums`} />
+              </label>
             </div>
           </section>
 

@@ -12,6 +12,7 @@ export interface OutletDto {
   longitude?: string | null;
   is_open: boolean;
   operating_hours_json?: Record<string, unknown> | null;
+  whatsapp_number?: string | null;
   directory_opt_in: boolean;
   production_source_warehouse_id?: string | null;
   production_source_warehouse_name?: string | null;
@@ -44,6 +45,7 @@ export interface CreateOutletPayload {
   latitude?: string | null;
   longitude?: string | null;
   operating_hours_json?: Record<string, unknown> | null;
+  whatsapp_number?: string | null;
   directory_opt_in?: boolean;
   production_source_warehouse_id?: string | null;
   strict_po_material_check?: boolean;

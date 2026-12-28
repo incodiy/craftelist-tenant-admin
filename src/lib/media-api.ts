@@ -4,6 +4,7 @@ import { tenantRequest, type TenantAuthOptions } from "./api-client";
 export type PublicMediaKind =
   | "PRODUCT_IMAGE"
   | "TENANT_LOGO"
+  | "STOREFRONT_BANNER"
   | "STATIC_QRIS"
   | "BRAND_VIDEO"
   | "BRAND_AUDIO"
@@ -19,6 +20,7 @@ export const ALLOWED_PUBLIC_IMAGE_MIMES = [
 export const ALLOWED_MEDIA_MIMES_BY_KIND: Record<PublicMediaKind, readonly string[]> = {
   PRODUCT_IMAGE: ["image/jpeg", "image/png", "image/webp"],
   TENANT_LOGO: ["image/jpeg", "image/png", "image/webp"],
+  STOREFRONT_BANNER: ["image/jpeg", "image/png", "image/webp"],
   STATIC_QRIS: ["image/jpeg", "image/png", "image/webp"],
   VECTOR_SVG: ["image/svg+xml"],
   BRAND_VIDEO: ["video/mp4", "video/webm"],
@@ -32,6 +34,7 @@ export const ALLOWED_MEDIA_MIMES_BY_KIND: Record<PublicMediaKind, readonly strin
 export const PUBLIC_MEDIA_KIND_LABELS: Record<PublicMediaKind, string> = {
   PRODUCT_IMAGE: "Produk & Bahan",
   TENANT_LOGO: "Logo Brand",
+  STOREFRONT_BANNER: "Banner Toko",
   STATIC_QRIS: "QRIS Statis",
   VECTOR_SVG: "SVG Vektor",
   BRAND_VIDEO: "Video",
@@ -343,7 +346,7 @@ export async function uploadPublicMediaFile(
   meta?: { title?: string; category?: string },
 ): Promise<CraftMediaUploadResult> {
   const kind = mediaKind ?? inferPublicMediaKind(rawFile.type, rawFile.name);
-  if (kind === "PRODUCT_IMAGE" || kind === "TENANT_LOGO" || kind === "STATIC_QRIS") {
+  if (kind === "PRODUCT_IMAGE" || kind === "TENANT_LOGO" || kind === "STOREFRONT_BANNER" || kind === "STATIC_QRIS") {
     return uploadPublicImage(auth, rawFile, kind, onProgress, meta);
   }
   const ext = mimeToPublicMediaExt(rawFile.type, rawFile.name);

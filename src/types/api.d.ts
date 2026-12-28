@@ -3541,8 +3541,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Katalog publik produk, modifier & sisa kuota PO tenant (Public DTO Projection) */
+        /** Katalog publik produk, kategori, best-seller, modifier & sisa kuota PO tenant (Public DTO Projection) */
         get: operations["listPublicProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/tenants/{slug}/po-slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jadwal ketersediaan slot Pre-Order multi-hari berdasarkan timezone & kuota aktual outlet */
+        get: operations["getPublicPoSlots"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4396,6 +4413,16 @@ export interface components {
             /** Format: uuid */
             logo_asset_id?: string | null;
             logo_public_url?: string | null;
+            /** Format: uuid */
+            hero_banner_asset_id?: string | null;
+            hero_banner_public_url?: string | null;
+            tagline?: string | null;
+            story_html?: string | null;
+            brand_primary_color?: string | null;
+            /** @enum {string|null} */
+            display_font_key?: "PLUS_JAKARTA" | "PLAYFAIR" | "FRAUNCES" | "LORA" | "DM_SERIF" | null;
+            whatsapp_number?: string | null;
+            instagram_handle?: string | null;
         };
         UpdateTenantProfileRequest: {
             business_name?: string;
@@ -4406,6 +4433,15 @@ export interface components {
             /** Format: uuid */
             logo_asset_id?: string | null;
             clear_logo?: boolean | null;
+            /** Format: uuid */
+            hero_banner_asset_id?: string | null;
+            clear_hero_banner?: boolean | null;
+            tagline?: string | null;
+            story_html?: string | null;
+            brand_primary_color?: string | null;
+            display_font_key?: string | null;
+            whatsapp_number?: string | null;
+            instagram_handle?: string | null;
         };
         TenantProfileEnvelope: {
             /** @constant */
@@ -4484,6 +4520,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             directory_opt_in?: boolean;
+            whatsapp_number?: string | null;
             /** Format: uuid */
             production_source_warehouse_id?: string | null;
             strict_po_material_check?: boolean;
@@ -4504,6 +4541,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             directory_opt_in?: boolean;
+            whatsapp_number?: string | null;
             /** Format: uuid */
             production_source_warehouse_id?: string | null;
             clear_warehouse?: boolean;
@@ -4539,6 +4577,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             directory_opt_in: boolean;
+            whatsapp_number?: string | null;
             /** Format: uuid */
             production_source_warehouse_id?: string | null;
             production_source_warehouse_name?: string | null;
@@ -6272,6 +6311,7 @@ export interface components {
             delivery_address?: string;
             notes?: string;
             promo_code?: string;
+            privacy_consent_accepted?: boolean | null;
             items: components["schemas"]["OrderItemInput"][];
         };
         OrderDto: {
@@ -6885,27 +6925,86 @@ export interface components {
             data: {
                 slug: string;
                 business_name: string;
-                logo_public_url?: string;
-                outlets: components["schemas"]["PublicDirectoryOutletDto"][];
+                timezone?: string;
+                white_label_enabled?: boolean;
+                tax_enabled?: boolean;
+                tax_rate_pct?: components["schemas"]["DecimalString"];
+                service_charge_pct?: components["schemas"]["DecimalString"];
+                logo_public_url?: string | null;
+                hero_banner_public_url?: string | null;
+                tagline?: string | null;
+                story_html?: string | null;
+                brand_primary_color?: string | null;
+                display_font_key?: string | null;
+                whatsapp_number?: string | null;
+                instagram_handle?: string | null;
+                outlets: components["schemas"]["PublicOutletDto"][];
                 payment_methods: components["schemas"]["PublicPaymentMethodDto"][];
                 delivery_zones: components["schemas"]["PublicDeliveryZoneDto"][];
             };
         };
+        PublicOutletDto: {
+            /** Format: uuid */
+            outlet_id: string;
+            tenant_slug: string;
+            business_name: string;
+            outlet_name: string;
+            city: string;
+            district?: string | null;
+            address?: string | null;
+            latitude?: components["schemas"]["DecimalString"];
+            longitude?: components["schemas"]["DecimalString"];
+            is_open: boolean;
+            /** @enum {string} */
+            availability_status: "OPEN" | "PO_ONLY" | "CLOSED";
+            operating_hours_json?: {
+                [key: string]: unknown;
+            } | null;
+            whatsapp_number?: string | null;
+            daily_po_quota: number;
+            po_cutoff_time?: string | null;
+            po_reservation_ttl_minutes: number;
+        };
+        PoSlotDayDto: {
+            /** Format: date */
+            date: string;
+            quota_limit: number;
+            quota_remaining: number;
+            /** @enum {string} */
+            status: "AVAILABLE" | "FULL" | "CUTOFF_PASSED";
+            cutoff_time?: string | null;
+        };
+        PoSlotDayListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PoSlotDayDto"][];
+        };
         PublicProductDto: {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            category_id?: string | null;
+            category_name?: string | null;
             name: string;
             slug: string;
-            description?: string;
-            image_public_url?: string;
+            description?: string | null;
+            image_public_url?: string | null;
+            gallery_images?: string[];
             is_preorder_enabled: boolean;
             is_ready_stock_enabled: boolean;
+            is_best_seller: boolean;
+            remaining_po_quota?: number | null;
             modifier_groups: components["schemas"]["PublicModifierGroupDto"][];
             variants: {
                 /** Format: uuid */
                 id: string;
                 name: string;
+                sku_code: string;
                 selling_price: components["schemas"]["DecimalString"];
+                po_quota_weight: number;
+                prep_time_minutes: number;
+                po_lead_time_hours: number;
                 available: boolean;
             }[];
         };
@@ -6932,6 +7031,7 @@ export interface components {
             customer_name: string;
             customer_phone: string;
             promo_code?: string;
+            privacy_consent_accepted?: boolean | null;
             items: components["schemas"]["OrderItemInput"][];
         };
         GuestPaymentProofUploadUrlRequest: {
@@ -7022,8 +7122,16 @@ export interface components {
             latitude?: components["schemas"]["DecimalString"];
             longitude?: components["schemas"]["DecimalString"];
             is_open: boolean;
+            operating_hours_json?: {
+                [key: string]: unknown;
+            } | null;
             qr_token: string;
             distance_km?: string | null;
+            tagline?: string | null;
+            brand_primary_color?: string | null;
+            logo_public_url?: string | null;
+            banner_public_url?: string | null;
+            published_products_count?: number;
         };
         PublicDirectoryListEnvelope: {
             /** @constant */
@@ -7064,7 +7172,7 @@ export interface components {
         };
         PublicMediaUploadRequest: {
             /** @enum {string} */
-            media_kind: "PRODUCT_IMAGE" | "TENANT_LOGO" | "STATIC_QRIS" | "BRAND_VIDEO" | "BRAND_AUDIO" | "BRAND_DOCUMENT" | "VECTOR_SVG";
+            media_kind: "PRODUCT_IMAGE" | "TENANT_LOGO" | "STATIC_QRIS" | "STOREFRONT_BANNER" | "BRAND_VIDEO" | "BRAND_AUDIO" | "BRAND_DOCUMENT" | "VECTOR_SVG";
             ext: string;
             mime_type: string;
             size_bytes?: number;
@@ -7076,7 +7184,7 @@ export interface components {
             /** Format: uri */
             url: string;
             /** @enum {string} */
-            media_kind?: "PRODUCT_IMAGE" | "TENANT_LOGO" | "STATIC_QRIS" | "BRAND_VIDEO" | "BRAND_AUDIO" | "BRAND_DOCUMENT" | "VECTOR_SVG";
+            media_kind?: "PRODUCT_IMAGE" | "TENANT_LOGO" | "STATIC_QRIS" | "STOREFRONT_BANNER" | "BRAND_VIDEO" | "BRAND_AUDIO" | "BRAND_DOCUMENT" | "VECTOR_SVG";
             title?: string;
             category?: string;
         };
@@ -15590,6 +15698,12 @@ export interface operations {
     listPublicProducts: {
         parameters: {
             query?: {
+                outlet_id?: string;
+                pickup_date?: string;
+                category_id?: string;
+                fulfillment?: "READY" | "PO";
+                search?: string;
+                sort?: "price_asc" | "price_desc" | "prep_asc" | "name_asc";
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
             };
@@ -15610,6 +15724,32 @@ export interface operations {
                     "application/json": components["schemas"]["PublicProductListEnvelope"];
                 };
             };
+        };
+    };
+    getPublicPoSlots: {
+        parameters: {
+            query: {
+                outlet_id: string;
+                days?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoSlotDayListEnvelope"];
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     createPublicOrder: {
