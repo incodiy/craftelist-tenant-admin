@@ -38,6 +38,7 @@ interface StudioCanvasSidebarProps {
   auth: TenantAuthOptions;
   planName: string;
   planCode: string;
+  imageUrl?: string | null;
   categoryLabel: string;
   unitLabel: string;
   fulfillmentMode: string;
@@ -65,6 +66,7 @@ export function StudioCanvasSidebar({
   auth,
   planName,
   planCode,
+  imageUrl,
   categoryLabel,
   unitLabel,
   fulfillmentMode,
@@ -160,9 +162,17 @@ export function StudioCanvasSidebar({
       <div className="relative bg-gradient-to-br from-[var(--primary)]/20 via-[var(--primary)]/8 to-transparent p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface)] text-[var(--primary)] shadow-sm">
-              <Package className="h-5 w-5" aria-hidden="true" />
-            </span>
+            {imageUrl ? (
+              <img
+                src={imageUrl}
+                alt={planName.trim() || "Foto produk"}
+                className="h-12 w-12 shrink-0 rounded-2xl border border-[var(--primary)]/30 object-cover shadow-sm"
+              />
+            ) : (
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface)] text-[var(--primary)] shadow-sm">
+                <Package className="h-5 w-5" aria-hidden="true" />
+              </span>
+            )}
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-[var(--text)]">
                 {planName.trim() || "Nama Produk Baru"}
@@ -187,7 +197,9 @@ export function StudioCanvasSidebar({
           </span>
         </div>
         <p className="mt-2 text-[10px] text-[var(--text-muted)]">
-          Pratinjau kartu katalog (foto produk dapat diunggah saat klik Luncurkan ke Katalog).
+          {imageUrl
+            ? "Pratinjau kartu katalog aktif (foto otomatis ikut saat diluncurkan)."
+            : "Pratinjau kartu katalog (unggah foto di Tab 1 atau saat Luncurkan ke Katalog)."}
         </p>
       </div>
     </SurfaceCard>

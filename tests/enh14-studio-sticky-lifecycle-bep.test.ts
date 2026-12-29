@@ -12,6 +12,7 @@ import {
   formatIdrInputDisplay,
   parseIdrInputValue,
 } from "../src/features/plans/studio-enh14-helpers";
+import { shouldConstrainSidebarHeight } from "../src/features/plans/useSyncedSidebarHeight";
 
 const simStub = {
   active_hpp_batch_high: "10075",
@@ -136,5 +137,29 @@ describe("Enh-14 Product Studio UX, lifecycle, formatting, and BEP helpers", () 
     expect(formulas.layer1).toContain("1 unit");
     expect(formulas.layer2).toContain("26 hari");
     expect(formulas.layer3).toContain("+ BEP Ops (236) = 1760 unit");
+  });
+
+  it("constrains sidebar height only on desktop when sidebar is taller than left column", () => {
+    expect(shouldConstrainSidebarHeight(true, 820, 1450)).toBe(true);
+    expect(shouldConstrainSidebarHeight(true, 1800, 1450)).toBe(false);
+    expect(shouldConstrainSidebarHeight(false, 820, 1450)).toBe(false);
+    expect(shouldConstrainSidebarHeight(true, 0, 1450)).toBe(false);
+    expect(shouldConstrainSidebarHeight(true, 1000, 1005)).toBe(false);
+  });
+
+  it("marks studio dirty when draft photo asset changes", () => {
+    const base = {
+      planCode: "RND-1",
+      planName: "Kue",
+      categoryId: "c1",
+      outputUnitId: "u1",
+      estPrepMinutes: "30",
+      planNotes: "",
+      scenario: defaultScenarioForm(),
+      bepConfig: defaultBepConfigState(),
+    };
+    expect(buildStudioDirtySnapshot({ ...base, imageAssetId: null })).not.toBe(
+      buildStudioDirtySnapshot({ ...base, imageAssetId: "img-uuid-1" }),
+    );
   });
 });

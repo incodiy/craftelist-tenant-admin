@@ -82,6 +82,8 @@ export interface ProductPlanSummaryDto {
   output_unit_code: string;
   status: ProductPlanStatus;
   estimated_prep_minutes: number;
+  image_asset_id?: string | null;
+  image_url?: string | null;
   scenario_count: number;
   launched_product_id?: string | null;
   launched_variant_id?: string | null;

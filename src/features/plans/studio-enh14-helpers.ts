@@ -159,6 +159,7 @@ export function buildStudioDirtySnapshot(params: {
   outputUnitId: string;
   estPrepMinutes: string;
   planNotes: string;
+  imageAssetId?: string | null;
   scenario: PlanScenarioFormState;
   bepConfig: BepConfigFormState;
 }): string {
@@ -169,6 +170,7 @@ export function buildStudioDirtySnapshot(params: {
     outputUnitId: params.outputUnitId,
     estPrepMinutes: params.estPrepMinutes.trim(),
     notes: params.planNotes.trim(),
+    imageAssetId: params.imageAssetId ?? null,
     scenario: params.scenario,
     bepConfig: params.bepConfig,
   });

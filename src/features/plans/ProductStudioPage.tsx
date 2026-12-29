@@ -23,6 +23,7 @@ import {
   formToScenarioPatch, PLAN_STATUS_META, scenarioToForm, type PlanScenarioFormState,
 } from "./plan-helpers";
 import { PlanCompareDrawer } from "./PlanCompareDrawer";
+import { PlanImageCard } from "./PlanImageCard";
 import { PlanOverheadChannelTab } from "./PlanOverheadChannelTab";
 import { PlanPromoteModal } from "./PlanPromoteModal";
 import { PlanRecipeLinesTab } from "./PlanRecipeLinesTab";
@@ -37,6 +38,7 @@ import { StudioStickyHeader } from "./StudioStickyHeader";
 import { StudioTabFooterNav } from "./StudioTabFooterNav";
 import { useInventoryItemLookup } from "./useInventoryItemLookup";
 import { useStudioCodeCheck, useStudioFullscreen, useStudioSimulation } from "./useProductStudioState";
+import { useSyncedSidebarHeight } from "./useSyncedSidebarHeight";
 
 type FeedbackState = { kind: "success" | "error"; text: string } | null;
 type StudioTabKey = "target" | "lines" | "overhead";
@@ -63,6 +65,9 @@ export function ProductStudioPage({ mode, planId }: { mode: "create" | "edit"; p
   const [estPrepMinutes, setEstPrepMinutes] = useState("0");
   const [planNotes, setPlanNotes] = useState("");
   const [notesManual, setNotesManual] = useState(mode === "edit");
+  const [imageAssetId, setImageAssetId] = useState<string | null>(null);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [clearImage, setClearImage] = useState(false);
   const [activeScenId, setActiveScenId] = useState("");
   const [scenForm, setScenForm] = useState<PlanScenarioFormState>(defaultScenarioForm());
   const [bepConfig, setBepConfig] = useState<BepConfigFormState>(defaultBepConfigState());
@@ -79,6 +84,7 @@ export function ProductStudioPage({ mode, planId }: { mode: "create" | "edit"; p
 
   const { isFullscreen, toggleFullscreen } = useStudioFullscreen();
   const scrollContainerRef = useRef<HTMLElement | null>(null);
+  const { leftRef, asideContentRef, asideStyle, asideScrollCls } = useSyncedSidebarHeight(`${tab}:${mode}:${isFullscreen}`);
   const handleSelectTab = useCallback((next: StudioTabKey) => {
     setTab(next);
     if (next === "overhead") setVisitedOverhead(true);
@@ -96,11 +102,11 @@ export function ProductStudioPage({ mode, planId }: { mode: "create" | "edit"; p
   const isLaunched = plan?.status === "LAUNCHED";
 
   const currentSnapshot = useMemo(
-    () => buildStudioDirtySnapshot({ planCode, planName, categoryId, outputUnitId, estPrepMinutes, planNotes, scenario: scenForm, bepConfig }),
-    [planCode, planName, categoryId, outputUnitId, estPrepMinutes, planNotes, scenForm, bepConfig],
+    () => buildStudioDirtySnapshot({ planCode, planName, categoryId, outputUnitId, estPrepMinutes, planNotes, imageAssetId, scenario: scenForm, bepConfig }),
+    [planCode, planName, categoryId, outputUnitId, estPrepMinutes, planNotes, imageAssetId, scenForm, bepConfig],
   );
   const isDirty = mode === "create"
-    ? Boolean(planName.trim() || categoryId || outputUnitId || scenForm.lines.length > 0)
+    ? Boolean(planName.trim() || categoryId || outputUnitId || imageAssetId || scenForm.lines.length > 0)
     : Boolean(savedSnapshot && currentSnapshot !== savedSnapshot);
   useUnsavedChangesGuard(isDirty && !isLaunched);
 
@@ -113,13 +119,16 @@ export function ProductStudioPage({ mode, planId }: { mode: "create" | "edit"; p
     const nextCode = plan.code ?? "";
     const nextNotes = plan.notes ?? "";
     const nextPrep = String(plan.estimated_prep_minutes ?? 0);
+    const nextImgId = plan.image_asset_id ?? null;
+    const nextImgUrl = plan.image_url ?? null;
     const nextScen = scenarioToForm(chosen);
     const nextBep = bepDtoToForm(chosen.bep_config_json);
     setPlanCode(nextCode); setCodeManual(Boolean(nextCode)); setPlanName(plan.name);
     setCategoryId(plan.category_id); setOutputUnitId(plan.output_unit_id);
     setEstPrepMinutes(nextPrep); setPlanNotes(nextNotes); setNotesManual(Boolean(nextNotes.trim()));
+    setImageAssetId(nextImgId); setImageUrl(nextImgUrl); setClearImage(false);
     setActiveScenId(chosen.id); setScenForm(nextScen); setBepConfig(nextBep);
-    setSavedSnapshot(buildStudioDirtySnapshot({ planCode: nextCode, planName: plan.name, categoryId: plan.category_id, outputUnitId: plan.output_unit_id, estPrepMinutes: nextPrep, planNotes: nextNotes, scenario: nextScen, bepConfig: nextBep }));
+    setSavedSnapshot(buildStudioDirtySnapshot({ planCode: nextCode, planName: plan.name, categoryId: plan.category_id, outputUnitId: plan.output_unit_id, estPrepMinutes: nextPrep, planNotes: nextNotes, imageAssetId: nextImgId, scenario: nextScen, bepConfig: nextBep }));
     setLastSavedAt(new Date(plan.updated_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }));
     setHydratedKey(nextKey);
   }, [plan, activeScenId, hydratedKey]);
@@ -142,6 +151,7 @@ export function ProductStudioPage({ mode, planId }: { mode: "create" | "edit"; p
         const res = await createProductPlan(auth, {
           code: planCode.trim() || undefined, name: planName.trim(), category_id: categoryId, output_unit_id: outputUnitId,
           estimated_prep_minutes: Math.max(0, Math.floor(Number(estPrepMinutes) || 0)),
+          image_asset_id: clearImage ? null : imageAssetId,
           notes: planNotes.trim() || undefined, initial_scenario_name: scenForm.name.trim() || "Standar",
           initial_scenario: scenPatch, lines: formLinesToPayload(scenForm.lines),
         });
@@ -150,6 +160,7 @@ export function ProductStudioPage({ mode, planId }: { mode: "create" | "edit"; p
       await updateProductPlan(auth, planId!, {
         code: planCode.trim() || undefined, name: planName.trim(), category_id: categoryId, output_unit_id: outputUnitId,
         estimated_prep_minutes: Math.max(0, Math.floor(Number(estPrepMinutes) || 0)),
+        image_asset_id: clearImage ? null : imageAssetId, clear_image: clearImage,
         notes: planNotes.trim() || undefined, clear_notes: planNotes.trim() === "",
       });
       const res = await updatePlanScenario(auth, planId!, activeScenId, scenPatch);
@@ -307,7 +318,7 @@ export function ProductStudioPage({ mode, planId }: { mode: "create" | "edit"; p
         ) : null}
 
         <div className={`grid items-start gap-5 ${isFullscreen ? "lg:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_460px]" : "lg:grid-cols-[minmax(0,1fr)_400px]"}`}>
-          <div className="min-w-0 space-y-4">
+          <div ref={leftRef} className="min-w-0 space-y-4">
             {tab === "target" ? (
               <>
                 <PlanTargetTab
@@ -325,6 +336,11 @@ export function ProductStudioPage({ mode, planId }: { mode: "create" | "edit"; p
                     if (p.notes !== undefined) { setPlanNotes(p.notes); setNotesManual(true); }
                   }}
                   onScenarioChange={(p) => setScenForm((prev) => ({ ...prev, ...p }))}
+                />
+                <PlanImageCard
+                  auth={auth} planName={planName} imageAssetId={imageAssetId} imageUrl={imageUrl} disabled={isLaunched}
+                  onUploaded={(res) => { setImageAssetId(res.id); setImageUrl(res.url); setClearImage(false); setFeedback({ kind: "success", text: "Foto terunggah. Klik Simpan untuk menerapkan ke rencana produk." }); }}
+                  onRemove={() => { setImageAssetId(null); setImageUrl(null); setClearImage(true); }}
                 />
                 <StudioTabFooterNav hint="Langkah 1 dari 3 — lanjut pilih bahan & kemasan." nextLabel="Lanjut ke 2. Komposisi & Harga" onNext={() => handleSelectTab("lines")} />
               </>
@@ -353,15 +369,17 @@ export function ProductStudioPage({ mode, planId }: { mode: "create" | "edit"; p
             ) : null}
           </div>
 
-          <aside className={`lg:sticky lg:self-start transition-[top] duration-200 ${asideTopCls}`}>
-            <StudioCanvasSidebar
-              auth={auth} planName={planName} planCode={planCode} categoryLabel={catLabel} unitLabel={unitLabel}
-              fulfillmentMode={scenForm.fulfillment_mode} estPrepMinutes={estPrepMinutes}
-              scenario={scenForm} bepConfig={bepConfig} onChangeBepConfig={(p) => setBepConfig((prev) => ({ ...prev, ...p }))}
-              simulation={simData} prevHppUnitLow={prevHppLow} isLoading={simLoading} error={simError}
-              hasLines={validLineCount > 0} disabled={isLaunched}
-              onRetry={() => setScenForm((p) => ({ ...p }))} onGoToTab={handleSelectTab} onApplySuggestedPrice={applySuggested}
-            />
+          <aside style={asideStyle} className={`lg:sticky lg:self-start transition-[top] duration-200 ${asideTopCls} ${asideScrollCls}`}>
+            <div ref={asideContentRef}>
+              <StudioCanvasSidebar
+                auth={auth} planName={planName} planCode={planCode} imageUrl={imageUrl} categoryLabel={catLabel} unitLabel={unitLabel}
+                fulfillmentMode={scenForm.fulfillment_mode} estPrepMinutes={estPrepMinutes}
+                scenario={scenForm} bepConfig={bepConfig} onChangeBepConfig={(p) => setBepConfig((prev) => ({ ...prev, ...p }))}
+                simulation={simData} prevHppUnitLow={prevHppLow} isLoading={simLoading} error={simError}
+                hasLines={validLineCount > 0} disabled={isLaunched}
+                onRetry={() => setScenForm((p) => ({ ...p }))} onGoToTab={handleSelectTab} onApplySuggestedPrice={applySuggested}
+              />
+            </div>
           </aside>
         </div>
 
@@ -382,6 +400,7 @@ export function ProductStudioPage({ mode, planId }: { mode: "create" | "edit"; p
             <PlanPromoteModal
               open={promoteOpen} planId={plan.id} planName={plan.name} scenarioId={activeScenId} scenarioName={scenForm.name}
               suggestedPrice={scenForm.selling_price_low !== "0" ? scenForm.selling_price_low : simData?.benchmark_price_unit ?? "0"}
+              initialImageAssetId={clearImage ? null : imageAssetId} initialImageUrl={imageUrl}
               auth={auth} onClose={() => setPromoteOpen(false)}
               onPromoted={(res) => { setFeedback({ kind: "success", text: `Berhasil diluncurkan ke katalog aktif (resep ID: ${res.launched_recipe_id.slice(0, 8)}…).` }); void qc.invalidateQueries({ queryKey: ["tenant", "product-plans"] }); void qc.invalidateQueries({ queryKey: ["tenant", "product-plan-detail"] }); }}
             />

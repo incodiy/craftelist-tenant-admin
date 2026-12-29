@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ActionButton,
   CraftSelect,
@@ -32,6 +32,8 @@ interface PlanPromoteModalProps {
   scenarioId: string;
   scenarioName: string;
   suggestedPrice: string;
+  initialImageAssetId?: string | null;
+  initialImageUrl?: string | null;
   auth: TenantAuthOptions;
   onClose: () => void;
   onPromoted: (res: PromotePlanResponseDto) => void;
@@ -44,6 +46,8 @@ export function PlanPromoteModal({
   scenarioId,
   scenarioName,
   suggestedPrice,
+  initialImageAssetId = null,
+  initialImageUrl = null,
   auth,
   onClose,
   onPromoted,
@@ -57,9 +61,15 @@ export function PlanPromoteModal({
   const [skuCode, setSkuCode] = useState("");
   const [chosenPrice, setChosenPrice] = useState(suggestedPrice);
   const [isPublished, setIsPublished] = useState(false);
-  const [imageAssetId, setImageAssetId] = useState<string | null>(null);
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageAssetId, setImageAssetId] = useState<string | null>(initialImageAssetId);
+  const [imageUrl, setImageUrl] = useState<string | null>(initialImageUrl);
   const [errMsg, setErrMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setImageAssetId(initialImageAssetId ?? null);
+    setImageUrl(initialImageUrl ?? null);
+  }, [open, initialImageAssetId, initialImageUrl]);
 
   const productsQ = useQuery({
     queryKey: ["tenant", "products", auth.tenantId, "all"],
