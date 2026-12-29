@@ -135,12 +135,35 @@ export interface BepCapexAssetOptionDto {
   target_payback_months?: number | null;
 }
 
+export interface BepRecurringItemDto {
+  id: string;
+  name: string;
+  raw_amount: string;
+  cadence: string;
+  monthly_amount: string;
+}
+
+export interface BepScenarioConfigDto {
+  monthly_fixed_cost_override?: string | null;
+  expense_share_pct?: string | null;
+  capital_mode?: "capex" | "manual" | null;
+  selected_capex_ids?: string[] | null;
+  manual_capital?: string | null;
+  capital_share_pct?: string | null;
+  days_per_month?: number | null;
+  daily_target_units?: string | null;
+  target_payback_months?: string | null;
+  payback_after_fixed_bep?: boolean | null;
+}
+
 export interface BepDefaultsDto {
   capex_assets: BepCapexAssetOptionDto[];
   total_capex_cost: string;
   recurring_available: boolean;
   recurring_expenses_monthly: string;
+  recurring_items: BepRecurringItemDto[];
   recurring_unavailable_reason?: string | null;
+  active_product_count: number;
   default_expense_share_pct: string;
   default_capital_share_pct: string;
 }
@@ -156,9 +179,13 @@ export interface BepPreviewRequest {
   capital_share_pct?: string;
   daily_target_units?: string | null;
   target_payback_months?: string | null;
+  days_per_month?: number;
+  payback_after_fixed_bep?: boolean;
 }
 
 export interface BepProjectionOutputDto {
+  days_per_month_used: number;
+  payback_after_fixed_bep_used: boolean;
   batch_status: BepLayerStatus;
   bep_batch_units?: number | null;
   batch_revenue_at_bep?: string | null;

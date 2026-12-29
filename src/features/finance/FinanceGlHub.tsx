@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ActionButton,
@@ -60,12 +60,28 @@ type MapRow = AccountMappingRuleDto & Record<string, unknown>;
 type DepRow = AssetDepreciationRunDto & Record<string, unknown>;
 type RecRow = RecurringExpenseDto & Record<string, unknown>;
 
+const GL_TABS = new Set(["tb", "journals", "coa", "cutover", "assets"]);
+type GlTabKey = "tb" | "journals" | "coa" | "cutover" | "assets";
+
 export function FinanceGlHub() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const qc = useQueryClient();
   const { accessToken, activeTenantId, activeRole, hydrate } = useTenantContextStore();
-  const [tab, setTab] = useState<"tb" | "journals" | "coa" | "cutover" | "assets">("tb");
+  const initialTabRaw = searchParams.get("tab") ?? "";
+  const initialTab: GlTabKey = GL_TABS.has(initialTabRaw) ? (initialTabRaw as GlTabKey) : "tb";
+  const [tab, setTab] = useState<GlTabKey>(initialTab);
   const [feedback, setFeedback] = useState<SettingsFeedbackState>(null);
+
+  useEffect(() => {
+    const q = searchParams.get("tab") ?? "";
+    if (GL_TABS.has(q) && q !== tab) setTab(q as GlTabKey);
+  }, [searchParams, tab]);
+
+  const handleSelectGlTab = (next: GlTabKey) => {
+    setTab(next);
+    router.replace(next === "tb" ? "/finance/gl" : `/finance/gl?tab=${next}`, { scroll: false });
+  };
 
   const [jDate, setJDate] = useState(() => getLocalTodayIso());
   const [jDesc, setJDesc] = useState("");
@@ -259,7 +275,7 @@ export function FinanceGlHub() {
             ]}
             activeId={tab}
             ariaLabel="Tab Akuntansi GL"
-            onChange={setTab}
+            onChange={handleSelectGlTab}
           />
 
           {tab === "tb" ? (

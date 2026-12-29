@@ -28,6 +28,7 @@ import {
 } from "./plan-helpers";
 import { StudioBepPanel } from "./StudioBepPanel";
 import { StudioCostChart } from "./StudioCostChart";
+import type { BepConfigFormState } from "./studio-enh14-helpers";
 import {
   resolveInitialExplorePrice,
   StudioPriceExplorer,
@@ -42,6 +43,8 @@ interface StudioCanvasSidebarProps {
   fulfillmentMode: string;
   estPrepMinutes: string;
   scenario: PlanScenarioFormState;
+  bepConfig: BepConfigFormState;
+  onChangeBepConfig: (patch: Partial<BepConfigFormState>) => void;
   simulation?: PlanSimulationOutputDto | null;
   prevHppUnitLow: number | null;
   isLoading: boolean;
@@ -67,6 +70,8 @@ export function StudioCanvasSidebar({
   fulfillmentMode,
   estPrepMinutes,
   scenario,
+  bepConfig,
+  onChangeBepConfig,
   simulation,
   prevHppUnitLow,
   isLoading,
@@ -288,7 +293,13 @@ export function StudioCanvasSidebar({
           onApplySuggestedPrice={onApplySuggestedPrice}
         />
 
-        <StudioBepPanel auth={auth} simulation={simulation} explorePrice={explorePrice} />
+        <StudioBepPanel
+          auth={auth}
+          simulation={simulation}
+          explorePrice={explorePrice}
+          bepConfig={bepConfig}
+          onChangeBepConfig={onChangeBepConfig}
+        />
 
         <CraftInspectTarget id="cockpit-profit" label="Profit Aktif">
           <div className="space-y-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-3 text-xs">

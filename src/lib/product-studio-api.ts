@@ -4,6 +4,7 @@ import type {
   BepDefaultsDto,
   BepPreviewRequest,
   BepProjectionOutputDto,
+  BepScenarioConfigDto,
   ItemPriceIntelligenceDto,
   ProductPlanStatus,
   SubstitutionGroupDto,
@@ -66,6 +67,7 @@ export interface ProductPlanScenarioDto {
   po_quota_weight: number;
   fulfillment_mode: "MADE_TO_STOCK" | "MADE_TO_ORDER_PO" | "HYBRID";
   avg_order_qty: number;
+  bep_config_json?: BepScenarioConfigDto | null;
   notes?: string | null;
   lines: ProductPlanLineDto[];
 }

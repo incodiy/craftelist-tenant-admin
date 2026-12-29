@@ -124,10 +124,13 @@ export function buildBepPreviewPayload(params: {
   capitalSharePct: string;
   dailyTargetUnits: string;
   targetPaybackMonths: string;
+  daysPerMonth?: string;
+  paybackAfterFixedBep?: boolean;
 }): BepPreviewRequest {
   const yieldQty = Math.max(Number(params.simulation.effective_yield_qty) || 1, 0.0001);
   const directCogs = Number(params.simulation.direct_cogs_batch) || 0;
   const variableCostUnit = directCogs / yieldQty;
+  const days = Math.min(31, Math.max(1, Math.floor(Number(params.daysPerMonth) || 30)));
   return {
     selling_price_unit: String(Math.max(0, Math.round(params.sellingPriceUnit))),
     hpp_batch_high: params.simulation.active_hpp_batch_high,
@@ -139,6 +142,8 @@ export function buildBepPreviewPayload(params: {
     capital_share_pct: params.capitalSharePct.trim() || "20",
     daily_target_units: params.dailyTargetUnits.trim() || null,
     target_payback_months: params.targetPaybackMonths.trim() || null,
+    days_per_month: days,
+    payback_after_fixed_bep: Boolean(params.paybackAfterFixedBep),
   };
 }
 

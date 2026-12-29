@@ -9,6 +9,7 @@ import {
   SurfaceCard,
   XCircle,
 } from "@craftelist/ui/primitives";
+import { FormattedNumberInput } from "@/components/FormattedNumberInput";
 import type { MasterRefItem } from "@/lib/f3-api";
 import type { CodeSuggestionDto, PlanSimulationOutputDto } from "@/lib/product-studio-api";
 import {
@@ -401,13 +402,11 @@ export function PlanTargetTab({
                 guide={STUDIO_FIELD_GUIDES.sellLow}
                 align="left"
               />
-              <input
+              <FormattedNumberInput
                 id="scen-sell-lo"
-                inputMode="decimal"
                 disabled={disabled}
                 value={scenario.selling_price_low}
-                {...zeroSelectInputProps}
-                onChange={(e) => onScenarioChange({ selling_price_low: sanitizeDecimalInput(e.target.value) })}
+                onValueChange={(raw) => onScenarioChange({ selling_price_low: raw })}
                 className={NUM_INPUT_CLS}
               />
               <p className="text-[10.5px] text-[var(--text-muted)]">
@@ -434,13 +433,11 @@ export function PlanTargetTab({
                   ) : null
                 }
               />
-              <input
+              <FormattedNumberInput
                 id="scen-sell-hi"
-                inputMode="decimal"
                 disabled={disabled}
                 value={scenario.selling_price_high}
-                {...zeroSelectInputProps}
-                onChange={(e) => onScenarioChange({ selling_price_high: sanitizeDecimalInput(e.target.value) })}
+                onValueChange={(raw) => onScenarioChange({ selling_price_high: raw })}
                 className={NUM_INPUT_CLS}
               />
               <p className={`text-[10.5px] ${Number(scenario.selling_price_high || 0) < sellLo ? "font-semibold text-[var(--danger-fg)]" : "text-[var(--text-muted)]"}`}>
