@@ -4142,6 +4142,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/product-plans/code-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rekomendasi kode unik RND-<INISIAL>-NN dan cek ketersediaan DB (OWNER only) */
+        get: operations["suggestProductPlanCode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/product-plans/simulate": {
         parameters: {
             query?: never;
@@ -9070,6 +9087,14 @@ export interface components {
             launched_scenario_id?: string | null;
             /** Format: date-time */
             updated_at: string;
+        };
+        CodeSuggestionDto: {
+            suggested_code: string;
+            candidate_code: string;
+            is_available: boolean;
+            /** @enum {string|null} */
+            conflict_source?: "PRODUCT_PLAN" | "INVENTORY_ITEM" | "PRODUCT_VARIANT" | null;
+            conflict_label?: string | null;
         };
     };
     responses: {
@@ -17140,6 +17165,30 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    suggestProductPlanCode: {
+        parameters: {
+            query?: {
+                name?: string;
+                code?: string;
+                exclude_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

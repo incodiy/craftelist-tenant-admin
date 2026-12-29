@@ -22,7 +22,7 @@ import { tenantRequest } from "../lib/api-client";
 import { readApiBaseUrl } from "../lib/env";
 import { useTenantContextStore } from "../stores/tenant-context";
 import { getRoleMeta } from "@/features/settings/staff-config";
-import { findBreadcrumb, FOOTER_LINKS } from "./tenant-nav";
+import { findBreadcrumb, FOOTER_LINKS, isNavHrefActive } from "./tenant-nav";
 import { GlobalOutletSwitcher } from "./GlobalOutletSwitcher";
 import { NavIcon, TenantNavMenu } from "./TenantNavMenu";
 
@@ -229,8 +229,7 @@ export function TenantShell({
   const activeTenantLabel = businessName || tenants.find((t) => t.id === activeTenantId)?.name;
   const footerLabel = activeTenantLabel || displayName;
   const appVersion = process.env.NEXT_PUBLIC_APP_VERSION;
-  const isActive = (href: string) =>
-    pathname === href || (href !== "/pos" && href !== "/orders" && pathname.startsWith(`${href}/`));
+  const isActive = (href: string) => isNavHrefActive(pathname, href);
 
   const renderSidebar = (compact: boolean) => (
     <div className="flex h-full flex-col">

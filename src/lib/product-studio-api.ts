@@ -181,6 +181,38 @@ export interface PlanChannelPreviewDto {
   net_margin_pct_low_after_fee: string;
 }
 
+export type CostSourceKind =
+  | "OVERRIDE"
+  | "SELECTED_QUOTE"
+  | "PREFERRED_SUPPLIER_QUOTE"
+  | "REFERENCE"
+  | "SUB_RECIPE_EXPANDED";
+
+export type ChannelPreviewStatus =
+  | "READY"
+  | "USING_BENCHMARK"
+  | "PRICE_NOT_SET"
+  | "NO_ACTIVE_CHANNELS";
+
+export interface PlanLineCostSummaryDto {
+  item_code: string;
+  item_name: string;
+  kind: "RAW_MATERIAL" | "PACKAGING" | "SUB_RECIPE";
+  total_qty: string;
+  active_unit_cost: string;
+  active_source: CostSourceKind;
+  batch_cost: string;
+  share_pct: string;
+}
+
+export interface CodeSuggestionDto {
+  suggested_code: string;
+  candidate_code: string;
+  is_available: boolean;
+  conflict_source?: "PRODUCT_PLAN" | "INVENTORY_ITEM" | "PRODUCT_VARIANT" | null;
+  conflict_label?: string | null;
+}
+
 export interface PlanSimulationOutputDto {
   sku_code: string;
   active_recipe_multiplier: string;
@@ -203,6 +235,8 @@ export interface PlanSimulationOutputDto {
   worst_case_material_batch: string;
   best_case_hpp_unit_low: string;
   worst_case_hpp_unit_high: string;
+  best_case_reasons: string[];
+  worst_case_reasons: string[];
   recommended_price_unit_low: string;
   recommended_price_unit_high: string;
   benchmark_price_unit: string;
@@ -223,11 +257,16 @@ export interface PlanSimulationOutputDto {
   baked_weight_batch_grams: string;
   net_weight_grams_per_unit: string;
   cost_per_100g_active: string;
+  all_lines_packaging_warning: boolean;
   estimated_weight_items: string[];
   missing_cost_warnings: string[];
   skipped_candidate_warnings: string[];
   inactive_quote_items: string[];
+  line_costs: PlanLineCostSummaryDto[];
   cost_drivers: PlanCostDriverDto[];
+  active_channel_count: number;
+  channel_preview_status: ChannelPreviewStatus;
+  channel_preview_basis_price: string;
   channel_previews: PlanChannelPreviewDto[];
 }
 
@@ -352,6 +391,23 @@ export function simulateProductPlan(
   return tenantRequest<PlanSimulationOutputDto>(
     "/product-plans/simulate",
     { method: "POST", body: JSON.stringify(payload), signal },
+    auth,
+  );
+}
+
+export function suggestProductPlanCode(
+  auth: TenantAuthOptions,
+  params: { name?: string; code?: string; excludeId?: string },
+  signal?: AbortSignal,
+) {
+  const qs = new URLSearchParams();
+  if (params.name?.trim()) qs.set("name", params.name.trim());
+  if (params.code?.trim()) qs.set("code", params.code.trim());
+  if (params.excludeId?.trim()) qs.set("exclude_id", params.excludeId.trim());
+  const q = qs.toString();
+  return tenantRequest<CodeSuggestionDto>(
+    `/product-plans/code-suggestion${q ? `?${q}` : ""}`,
+    { method: "GET", signal },
     auth,
   );
 }

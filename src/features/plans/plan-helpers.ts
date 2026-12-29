@@ -1,4 +1,5 @@
 import type {
+  CostSourceKind,
   PlanLineInputPayload,
   ProductPlanScenarioDto,
   SimulatePlanPayload,
@@ -50,6 +51,12 @@ export const FULFILLMENT_OPTIONS = [
   { value: "MADE_TO_ORDER_PO", label: "Pre-Order (PO)" },
 ];
 
+export const FULFILLMENT_LABELS: Record<string, string> = {
+  HYBRID: "Hybrid (Ready + PO)",
+  MADE_TO_STOCK: "Ready Stock",
+  MADE_TO_ORDER_PO: "Pre-Order (PO)",
+};
+
 export const PLAN_STATUS_META: Record<
   string,
   { label: string; tone: "neutral" | "info" | "success" | "warning" }
@@ -58,6 +65,109 @@ export const PLAN_STATUS_META: Record<
   READY_FOR_LAUNCH: { label: "Siap Rilis", tone: "info" },
   LAUNCHED: { label: "Sudah Dirilis", tone: "success" },
   ARCHIVED: { label: "Diarsipkan", tone: "warning" },
+};
+
+export const COST_SOURCE_LABELS: Record<CostSourceKind, string> = {
+  OVERRIDE: "Harga Manual",
+  SELECTED_QUOTE: "Quote Supplier",
+  PREFERRED_SUPPLIER_QUOTE: "Pemasok Utama",
+  REFERENCE: "Referensi Katalog",
+  SUB_RECIPE_EXPANDED: "Sub-Resep Live",
+};
+
+export const STUDIO_FIELD_GUIDES: Record<string, { title: string; body: string }> = {
+  code: {
+    title: "Kode Produk / Rencana (SKU R&D)",
+    body: "Identitas unik produk selama di ruang R&D dan dipakai sebagai saran SKU saat diluncurkan ke katalog aktif. Klik Generate untuk membuat kode unik otomatis yang diverifikasi langsung ke database.",
+  },
+  category: {
+    title: "Kategori Produk",
+    body: "Diambil dari Master Data -> Kategori. Dipakai untuk mengelompokkan produk di POS, Storefront, dan laporan penjualan saat sudah dirilis.",
+  },
+  outputUnit: {
+    title: "Satuan Hasil",
+    body: "Diambil dari Master Data -> Satuan. Menentukan satuan jual per unit hasil batch (mis. pcs, loyang, box, atau cup).",
+  },
+  scenarioName: {
+    title: "Nama Skenario",
+    body: "Label versi resep untuk memudahkan perbandingan (mis. Premium, Standar, Ekonomis). Setelah tersimpan, Anda dapat mengkloning skenario untuk membandingkan biaya berdampingan.",
+  },
+  multiplier: {
+    title: "Skala Resep (×)",
+    body: "Pengali otomatis seluruh bahan yang dicentang 'Ikut Skala'. Contoh: 2× artinya bahan baku digandakan 2 kali lipat, tetapi kemasan tetap bila 'Ikut Skala' dimatikan.",
+  },
+  yield: {
+    title: "Hasil / Batch (Yield)",
+    body: "Jumlah produk jadi yang dihasilkan dari 1× resep dasar. HPP per unit = HPP Batch dibagi Hasil/Batch. Contoh: 1 loyang dipotong 8 potong -> isi 8.",
+  },
+  bakeLoss: {
+    title: "Susut Panggang (%)",
+    body: "Persentase bobot adonan yang hilang karena penguapan saat dipanggang/dikukus (umumnya 5–15% untuk kue/roti). Memengaruhi Berat Matang, Neto/Unit, dan Biaya per 100 g.",
+  },
+  prepTime: {
+    title: "Estimasi Produksi (menit)",
+    body: "Total waktu persiapan hingga matang dalam menit. Saat produk dirilis, nilai ini dipakai untuk estimasi antrian dapur & slot Pre-Order.",
+  },
+  fulfillment: {
+    title: "Mode Pemenuhan",
+    body: "Ready Stock = stok etalase siap jual. Pre-Order = dibuat saat dipesan & memakai kuota PO. Hybrid = bisa Ready Stock sekaligus menerima Pre-Order.",
+  },
+  sellLow: {
+    title: "Target Harga Jual Rendah (Rp)",
+    body: "Harga jual minimum (mis. harga promo/grosir/reseller). Sistem menguji apakah harga terendah ini masih aman di atas HPP Aktif agar tidak terjadi margin erosion.",
+  },
+  sellHigh: {
+    title: "Target Harga Jual Tinggi (Rp)",
+    body: "Harga jual maksimum (mis. harga eceran/bundling premium). Bersama harga rendah membentuk rentang proyeksi untung–rugi yang jujur.",
+  },
+  poWeight: {
+    title: "Bobot Kuota PO",
+    body: "Beban produksi per 1 unit pada kuota harian Pre-Order (bawaan 1). Contoh: kue tart besar butuh 3× waktu oven dibanding brownies -> isi 3.",
+  },
+  avgOrderQty: {
+    title: "Rata-rata Qty / Order",
+    body: "Asumsi jumlah unit yang dibeli pelanggan dalam 1 transaksi. Dipakai untuk membagi rata biaya flat payment gateway (mis. Rp 4.440 / 2 unit = Rp 2.220 beban per unit).",
+  },
+  qty: {
+    title: "Jumlah Bahan per Resep Dasar",
+    body: "Takaran bahan dalam satuan dasarnya (gr, ml, pcs, atau butir) untuk 1× resep dasar. Subtotal rupiah dihitung otomatis: Jumlah × Harga Satuan Aktif.",
+  },
+  subGroup: {
+    title: "Grup Substitusi",
+    body: "Diambil dari Master Data -> Grup Substitusi. Mengelompokkan bahan yang saling menggantikan (mis. Butter Anchor vs Margarin) untuk menghitung skenario Terbaik & Terburuk otomatis.",
+  },
+  overridePrice: {
+    title: "Harga Manual (Rp/satuan dasar)",
+    body: "Mengganti sementara harga bahan khusus untuk simulasi ini (bukan per kemasan/sak, melainkan per gr/ml/pcs). Prioritas harga: 1) Harga Manual -> 2) Quote Dipilih -> 3) Pemasok Utama -> 4) Referensi Katalog.",
+  },
+  isPackaging: {
+    title: "Kemasan (Non-Pangan)",
+    body: "Centang HANYA untuk box, dus, stiker, atau pita. Item kemasan tetap dihitung biayanya ke HPP, tetapi TIDAK masuk berat adonan/kue dan TIDAK kena susut panggang.",
+  },
+  scalesWithYield: {
+    title: "Ikut Skala Resep (×)",
+    body: "Bila dicentang, jumlah baris ikut dikalikan Skala Resep (×). Matikan jika jumlahnya tetap per batch (mis. 1 stiker brand atau 1 label batch).",
+  },
+  labor: {
+    title: "Tenaga Kerja (%)",
+    body: "Persentase estimasi biaya upah pembuat kue yang ditambahkan di atas total (Bahan + Kemasan). Rentang Rendah–Tinggi membentuk batas bawah & atas HPP.",
+  },
+  ops: {
+    title: "Operasional (%)",
+    body: "Persentase estimasi gas, listrik oven, air, dan sewa yang ditambahkan di atas total (Bahan + Kemasan).",
+  },
+  risk: {
+    title: "Cadangan Risiko (%)",
+    body: "Bantalan biaya untuk bahan terbuang, gosong, atau fluktuasi harga tak terduga (dihitung di atas total Bahan + Kemasan).",
+  },
+  profitTarget: {
+    title: "Target Profit (%)",
+    body: "Persentase markup yang diinginkan di atas HPP untuk membentuk rekomendasi harga jual (Rendah–Tinggi). Berbeda dengan Margin Benchmark yang dihitung dari harga jual.",
+  },
+  benchmarkMargin: {
+    title: "Margin Benchmark Override (%)",
+    body: "Kosongkan untuk mengikuti default di Pengaturan -> Profil & Pajak. Rumus Harga Saran: HPP Unit / (1 - Margin%). Contoh: HPP Rp 16.000 dengan margin 36% -> Rp 25.000.",
+  },
 };
 
 export function formatRp(raw: string | number | null | undefined): string {
@@ -70,6 +180,35 @@ export function formatPct(raw: string | number | null | undefined): string {
   const n = Number(raw ?? 0);
   if (!Number.isFinite(n)) return "0.0%";
   return `${n.toFixed(1)}%`;
+}
+
+export function formatQty(raw: string | number | null | undefined): string {
+  const n = Number(raw ?? 0);
+  if (!Number.isFinite(n)) return "0";
+  return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 }).format(n);
+}
+
+export function formatMinutesLabel(raw: string | number): string {
+  const m = Math.max(0, Math.round(Number(raw) || 0));
+  if (m === 0) return "Belum diisi";
+  if (m < 60) return `${m} menit`;
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return rem === 0 ? `${h} jam` : `${h} jam ${rem} mnt`;
+}
+
+export function computeDeltaBadge(
+  current: number,
+  previous: number | null,
+): { diff: number; label: string; tone: "danger" | "success" | "neutral" } | null {
+  if (previous === null || !Number.isFinite(current) || !Number.isFinite(previous)) return null;
+  const diff = Math.round(current - previous);
+  if (Math.abs(diff) < 1) return null;
+  return {
+    diff,
+    label: diff > 0 ? `↑ +${formatRp(diff)}` : `↓ -${formatRp(Math.abs(diff))}`,
+    tone: diff > 0 ? "danger" : "success",
+  };
 }
 
 export function makeEmptyLine(idx: number): PlanFormLine {

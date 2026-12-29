@@ -3,16 +3,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CraftInspector } from "@craftelist/ui";
 import {
   ActionButton,
   ArrowLeft,
   ConfirmDialog,
+  ContextualGuideBanner,
   CraftSlidingTabs,
   EmptyState,
   ErrorState,
   FeedbackBanner,
+  Maximize2,
+  Minimize2,
   Plus,
   Save,
   SkeletonBlock,
@@ -28,10 +31,8 @@ import {
   deletePlanScenario,
   getProductPlan,
   listSubstitutionGroups,
-  simulateProductPlan,
   updatePlanScenario,
   updateProductPlan,
-  type PlanSimulationOutputDto,
 } from "@/lib/product-studio-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { IngredientPriceDrawer } from "./IngredientPriceDrawer";
@@ -39,17 +40,23 @@ import {
   defaultScenarioForm,
   formLinesToPayload,
   formToScenarioPatch,
-  formToSimulatePayload,
+  formatRp,
   PLAN_STATUS_META,
   scenarioToForm,
   type PlanScenarioFormState,
 } from "./plan-helpers";
-import { PlanCockpitSidebar } from "./PlanCockpitSidebar";
 import { PlanCompareDrawer } from "./PlanCompareDrawer";
 import { PlanOverheadChannelTab } from "./PlanOverheadChannelTab";
 import { PlanPromoteModal } from "./PlanPromoteModal";
 import { PlanRecipeLinesTab } from "./PlanRecipeLinesTab";
 import { PlanTargetTab } from "./PlanTargetTab";
+import { StudioCanvasSidebar } from "./StudioCanvasSidebar";
+import { StudioStepperBar } from "./StudioStepperBar";
+import {
+  useStudioCodeCheck,
+  useStudioFullscreen,
+  useStudioSimulation,
+} from "./useProductStudioState";
 
 type FeedbackState = { kind: "success" | "error"; text: string } | null;
 
@@ -63,18 +70,18 @@ export function ProductStudioPage({
   const router = useRouter();
   const qc = useQueryClient();
   const { accessToken, activeTenantId, activeRole, hydrate } = useTenantContextStore();
-  useEffect(() => {
-    hydrate();
-  }, [hydrate]);
+  useEffect(() => { hydrate(); }, [hydrate]);
 
   const auth = useMemo(
     () => ({ token: accessToken, tenantId: activeTenantId }),
     [accessToken, activeTenantId],
   );
   const isOwner = !activeRole || activeRole.toUpperCase() === "OWNER";
+  const authedOwner = Boolean(accessToken && activeTenantId && isOwner);
 
   const [tab, setTab] = useState("target");
   const [planCode, setPlanCode] = useState("");
+  const [codeManual, setCodeManual] = useState(mode === "edit");
   const [planName, setPlanName] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [outputUnitId, setOutputUnitId] = useState("");
@@ -92,35 +99,32 @@ export function ProductStudioPage({
   const [promoteOpen, setPromoteOpen] = useState(false);
   const [delScenOpen, setDelScenOpen] = useState(false);
 
-  const [simData, setSimData] = useState<PlanSimulationOutputDto | null>(null);
-  const [simLoading, setSimLoading] = useState(false);
-  const [simError, setSimError] = useState<Error | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const { isFullscreen, toggleFullscreen } = useStudioFullscreen();
 
   const planQ = useQuery({
     queryKey: ["tenant", "product-plan-detail", activeTenantId, planId],
     queryFn: () => getProductPlan(auth, planId!),
-    enabled: mode === "edit" && Boolean(planId && accessToken && activeTenantId && isOwner),
+    enabled: mode === "edit" && Boolean(planId) && authedOwner,
   });
   const catsQ = useQuery({
     queryKey: ["tenant", "masters", "categories", activeTenantId],
     queryFn: () => tenantRequest<MasterRefItem[]>("/masters/categories?page=1&per_page=100", { method: "GET" }, auth),
-    enabled: Boolean(accessToken && activeTenantId && isOwner),
+    enabled: authedOwner,
   });
   const unitsQ = useQuery({
     queryKey: ["tenant", "masters", "units", activeTenantId],
     queryFn: () => tenantRequest<MasterRefItem[]>("/masters/units?page=1&per_page=100", { method: "GET" }, auth),
-    enabled: Boolean(accessToken && activeTenantId && isOwner),
+    enabled: authedOwner,
   });
   const itemsQ = useQuery({
     queryKey: ["tenant", "inventory-items", activeTenantId, "all"],
     queryFn: () => listInventoryItems(auth),
-    enabled: Boolean(accessToken && activeTenantId && isOwner),
+    enabled: authedOwner,
   });
   const sgQ = useQuery({
     queryKey: ["tenant", "substitution-groups", activeTenantId],
     queryFn: () => listSubstitutionGroups(auth),
-    enabled: Boolean(accessToken && activeTenantId && isOwner),
+    enabled: authedOwner,
   });
 
   const plan = mode === "edit" ? planQ.data?.data : undefined;
@@ -133,6 +137,7 @@ export function ProductStudioPage({
     const nextKey = `${plan.id}:${chosen.id}:${plan.updated_at}`;
     if (hydratedKey === nextKey) return;
     setPlanCode(plan.code ?? "");
+    setCodeManual(Boolean(plan.code));
     setPlanName(plan.name);
     setCategoryId(plan.category_id);
     setOutputUnitId(plan.output_unit_id);
@@ -143,38 +148,30 @@ export function ProductStudioPage({
     setHydratedKey(nextKey);
   }, [plan, activeScenId, hydratedKey]);
 
-  const validLineCount = formLinesToPayload(scenForm.lines).length;
+  const onAutoFillCode = useCallback((code: string) => setPlanCode(code), []);
+  const onManualGenCode = useCallback((code: string) => {
+    setPlanCode(code);
+    setCodeManual(true);
+  }, []);
 
-  useEffect(() => {
-    if (!accessToken || !activeTenantId || !isOwner || validLineCount === 0) {
-      setSimData(null);
-      setSimError(null);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      abortRef.current?.abort();
-      const ctrl = new AbortController();
-      abortRef.current = ctrl;
-      setSimLoading(true);
-      setSimError(null);
-      simulateProductPlan(auth, formToSimulatePayload(planCode, scenForm), ctrl.signal)
-        .then((res) => {
-          if (!ctrl.signal.aborted) {
-            setSimData(res.data);
-            setSimLoading(false);
-          }
-        })
-        .catch((err) => {
-          if (ctrl.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) return;
-          setSimError(err instanceof Error ? err : new Error("Gagal menghitung simulasi."));
-          setSimLoading(false);
-        });
-    }, 300);
-    return () => {
-      window.clearTimeout(timer);
-      abortRef.current?.abort();
-    };
-  }, [auth, accessToken, activeTenantId, isOwner, planCode, scenForm, validLineCount]);
+  const { codeCheck, codeChecking, handleGenerateCode } = useStudioCodeCheck({
+    enabled: authedOwner && !isLaunched,
+    mode,
+    planId,
+    planName,
+    planCode,
+    codeManual,
+    auth,
+    onAutoFill: onAutoFillCode,
+    onManualGenerate: onManualGenCode,
+  });
+
+  const { simData, prevHppLow, simLoading, simError, validLineCount } = useStudioSimulation({
+    enabled: authedOwner,
+    planCode,
+    scenForm,
+    auth,
+  });
 
   const saveMut = useMutation({
     mutationFn: async () => {
@@ -208,28 +205,18 @@ export function ProductStudioPage({
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ["tenant", "product-plans"] });
       void qc.invalidateQueries({ queryKey: ["tenant", "product-plan-detail"] });
-      if (res.kind === "created") {
-        router.push(`/catalog/plans/${res.data.id}`);
-      } else {
-        setFeedback({ kind: "success", text: "Rencana & skenario berhasil disimpan." });
-      }
+      if (res.kind === "created") router.push(`/catalog/plans/${res.data.id}`);
+      else setFeedback({ kind: "success", text: "Rencana & skenario berhasil disimpan." });
     },
-    onError: (err) => {
-      setFeedback({ kind: "error", text: err instanceof Error ? err.message : "Gagal menyimpan rencana." });
-    },
+    onError: (err) => setFeedback({ kind: "error", text: err instanceof Error ? err.message : "Gagal menyimpan rencana." }),
   });
 
   const cloneScenMut = useMutation({
-    mutationFn: () =>
-      clonePlanScenario(auth, planId!, activeScenId, `${scenForm.name.slice(0, 65)} (Varian)`),
+    mutationFn: () => clonePlanScenario(auth, planId!, activeScenId, `${scenForm.name.slice(0, 65)} (Varian)`),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ["tenant", "product-plan-detail"] });
       const newest = res.data.scenarios[res.data.scenarios.length - 1];
-      if (newest) {
-        setActiveScenId(newest.id);
-        setScenForm(scenarioToForm(newest));
-        setHydratedKey("");
-      }
+      if (newest) { setActiveScenId(newest.id); setScenForm(scenarioToForm(newest)); setHydratedKey(""); }
       setFeedback({ kind: "success", text: "Skenario baru berhasil dikloning." });
     },
     onError: (err) => setFeedback({ kind: "error", text: err instanceof Error ? err.message : "Gagal mengkloning skenario." }),
@@ -238,9 +225,7 @@ export function ProductStudioPage({
   const delScenMut = useMutation({
     mutationFn: () => deletePlanScenario(auth, planId!, activeScenId),
     onSuccess: () => {
-      setDelScenOpen(false);
-      setActiveScenId("");
-      setHydratedKey("");
+      setDelScenOpen(false); setActiveScenId(""); setHydratedKey("");
       void qc.invalidateQueries({ queryKey: ["tenant", "product-plan-detail"] });
       setFeedback({ kind: "success", text: "Skenario dihapus." });
     },
@@ -269,24 +254,50 @@ export function ProductStudioPage({
   if (mode === "edit" && planQ.isError) return <ErrorState message={planQ.error.message} onRetry={() => void planQ.refetch()} />;
 
   const statusMeta = PLAN_STATUS_META[plan?.status ?? "DRAFT"] ?? { label: "Draft R&D", tone: "neutral" as const };
+  const cats = catsQ.data?.data ?? [];
+  const units = unitsQ.data?.data ?? [];
+  const catLabel = cats.find((c) => c.id === categoryId)?.name ?? "";
+  const unitLabel = units.find((u) => u.id === outputUnitId)?.code ?? "";
+  const applySuggested = (price: number) =>
+    setScenForm((prev) => ({
+      ...prev,
+      selling_price_low: String(price),
+      selling_price_high: String(Math.max(price, Number(prev.selling_price_high) || price)),
+    }));
+
+  const rootCls = isFullscreen
+    ? "fixed inset-0 z-50 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6 space-y-4"
+    : "space-y-4";
 
   return (
     <CraftInspector accentColor="var(--primary)" showBadges>
-      <section className="space-y-4">
-        <header className="flex flex-wrap items-start justify-between gap-3">
+      <section className={rootCls}>
+        <header className={`flex flex-wrap items-start justify-between gap-3 ${isFullscreen ? "sticky top-0 z-20 -mx-4 border-b border-[var(--border)] bg-[var(--canvas)]/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6" : ""}`}>
           <div className="space-y-1">
-            <Link href="/catalog/plans" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--primary)]">
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Kembali ke Daftar Rencana Produk
-            </Link>
+            {!isFullscreen ? (
+              <Link href="/catalog/plans" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--primary)]">
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Kembali ke Daftar Rencana Produk
+              </Link>
+            ) : null}
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
+              <h1 className="text-xl font-bold tracking-tight text-[var(--text)] sm:text-2xl">
                 {mode === "create" ? "Product Studio Baru" : plan?.name ?? "Product Studio"}
               </h1>
               <StatusBadge label={statusMeta.label} tone={statusMeta.tone} dot />
+              {isFullscreen && simData ? (
+                <span className="rounded-lg border border-[var(--primary)]/35 bg-[var(--primary)]/10 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[var(--primary)]">
+                  HPP {formatRp(simData.active_hpp_unit_low)}/unit
+                </span>
+              ) : null}
             </div>
           </div>
+
           <div className="flex flex-wrap items-center gap-2">
+            <ActionButton type="button" variant="secondary" onClick={toggleFullscreen} title={isFullscreen ? "Keluar layar penuh (Esc)" : "Perluas ke mode layar penuh"} className="min-h-10 gap-1.5">
+              {isFullscreen ? <Minimize2 className="h-4 w-4" aria-hidden="true" /> : <Maximize2 className="h-4 w-4" aria-hidden="true" />}
+              <span className="hidden sm:inline">{isFullscreen ? "Keluar (Esc)" : "Layar Penuh"}</span>
+            </ActionButton>
             {mode === "edit" && (plan?.scenarios.length ?? 0) > 1 ? (
               <ActionButton type="button" variant="secondary" onClick={() => setCompareOpen(true)} className="min-h-10">
                 Bandingkan ({plan?.scenarios.length})
@@ -299,13 +310,7 @@ export function ProductStudioPage({
               </ActionButton>
             ) : null}
             {mode === "edit" && !isLaunched ? (
-              <ActionButton
-                type="button"
-                variant="secondary"
-                disabled={validLineCount === 0}
-                onClick={() => setPromoteOpen(true)}
-                className="min-h-10 border-[var(--success)]/50 bg-[var(--success-bg)]/60 text-[var(--success-fg)]"
-              >
+              <ActionButton type="button" variant="secondary" disabled={validLineCount === 0} onClick={() => setPromoteOpen(true)} className="min-h-10 border-[var(--success)]/50 bg-[var(--success-bg)]/60 text-[var(--success-fg)]">
                 Luncurkan ke Katalog
               </ActionButton>
             ) : null}
@@ -317,6 +322,29 @@ export function ProductStudioPage({
         {unitsQ.isError ? <ErrorState message={unitsQ.error.message} onRetry={() => void unitsQ.refetch()} /> : null}
         {itemsQ.isError ? <ErrorState message={itemsQ.error.message} onRetry={() => void itemsQ.refetch()} /> : null}
 
+        <StudioStepperBar
+          hasIdentity={Boolean(planName.trim() && categoryId && outputUnitId)}
+          hasLines={validLineCount > 0}
+          hasPrice={Number(scenForm.selling_price_low) > 0}
+          isHealthyMargin={Boolean(simData && !simData.price_not_set && !simData.is_margin_erosion)}
+          isLaunched={isLaunched}
+          activeTab={tab}
+          onSelectTab={setTab}
+        />
+
+        <ContextualGuideBanner
+          storageKey="product-studio-v2"
+          compact
+          defaultOpen={mode === "create"}
+          title="Panduan Cepat Product Studio (30 Detik)"
+          summary="Ruang simulasi R&D sebelum produk masuk POS/Storefront. Setiap perubahan langsung menghitung ulang HPP, berat matang, dan margin dari database."
+          items={[
+            { term: "1. Identitas & Kode", description: "Ketik nama produk — kode unik otomatis dibuat dan dicek ke katalog." },
+            { term: "2. Komposisi Bahan", description: "Tambah bahan, cek ikon Harga untuk bandingkan pemasok & bahan pengganti." },
+            { term: "3. Canvas Kanan", description: "Geser slider Harga Jual untuk langsung melihat laba/unit, margin %, dan komposisi biaya." },
+          ]}
+        />
+
         {mode === "edit" && plan ? (
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2.5">
             {plan.scenarios.map((sc) => (
@@ -324,33 +352,19 @@ export function ProductStudioPage({
                 key={sc.id}
                 type="button"
                 onClick={() => { setActiveScenId(sc.id); setScenForm(scenarioToForm(sc)); setHydratedKey(`${plan.id}:${sc.id}:${plan.updated_at}`); }}
-                className={`min-h-9 rounded-xl px-3 text-xs font-semibold transition ${
-                  sc.id === activeScenId
-                    ? "bg-[var(--primary)] text-[var(--primary-fg)]"
-                    : "border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text)] hover:border-[var(--primary)]/40"
-                }`}
+                className={`min-h-9 rounded-xl px-3 text-xs font-semibold transition ${sc.id === activeScenId ? "bg-[var(--primary)] text-[var(--primary-fg)]" : "border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text)] hover:border-[var(--primary)]/40"}`}
               >
                 {sc.name}
               </button>
             ))}
             {!isLaunched ? (
               <>
-                <button
-                  type="button"
-                  disabled={cloneScenMut.isPending}
-                  onClick={() => cloneScenMut.mutate()}
-                  className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-dashed border-[var(--border)] px-3 text-xs font-semibold text-[var(--text-muted)] hover:border-[var(--primary)] hover:text-[var(--primary)]"
-                >
+                <button type="button" disabled={cloneScenMut.isPending} onClick={() => cloneScenMut.mutate()} className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-dashed border-[var(--border)] px-3 text-xs font-semibold text-[var(--text-muted)] hover:border-[var(--primary)] hover:text-[var(--primary)]">
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   Kloning Skenario
                 </button>
                 {plan.scenarios.length > 1 ? (
-                  <button
-                    type="button"
-                    onClick={() => setDelScenOpen(true)}
-                    aria-label="Hapus skenario aktif"
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--danger)]/35 text-[var(--danger-fg)] hover:bg-[var(--danger-bg)]"
-                  >
+                  <button type="button" onClick={() => setDelScenOpen(true)} aria-label="Hapus skenario aktif" className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--danger)]/35 text-[var(--danger-fg)] hover:bg-[var(--danger-bg)]">
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 ) : null}
@@ -359,7 +373,7 @@ export function ProductStudioPage({
           </div>
         ) : null}
 
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className={`grid items-start gap-5 ${isFullscreen ? "lg:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_460px]" : "lg:grid-cols-[minmax(0,1fr)_400px]"}`}>
           <div className="min-w-0 space-y-4">
             <CraftSlidingTabs
               activeId={tab}
@@ -370,21 +384,14 @@ export function ProductStudioPage({
                 { id: "overhead", label: "Overhead & Fee Kanal" },
               ]}
             />
-
             {tab === "target" ? (
               <PlanTargetTab
-                planCode={planCode}
-                planName={planName}
-                categoryId={categoryId}
-                outputUnitId={outputUnitId}
-                estPrepMinutes={estPrepMinutes}
-                planNotes={planNotes}
-                categories={catsQ.data?.data ?? []}
-                units={unitsQ.data?.data ?? []}
-                scenario={scenForm}
-                disabled={isLaunched}
+                planCode={planCode} planName={planName} categoryId={categoryId} outputUnitId={outputUnitId}
+                estPrepMinutes={estPrepMinutes} planNotes={planNotes} categories={cats} units={units}
+                scenario={scenForm} simulation={simData} codeCheck={codeCheck} codeChecking={codeChecking}
+                disabled={isLaunched} onGenerateCode={handleGenerateCode}
                 onPlanChange={(p) => {
-                  if (p.code !== undefined) setPlanCode(p.code);
+                  if (p.code !== undefined) { setPlanCode(p.code); setCodeManual(true); }
                   if (p.name !== undefined) setPlanName(p.name);
                   if (p.categoryId !== undefined) setCategoryId(p.categoryId);
                   if (p.outputUnitId !== undefined) setOutputUnitId(p.outputUnitId);
@@ -394,85 +401,51 @@ export function ProductStudioPage({
                 onScenarioChange={(p) => setScenForm((prev) => ({ ...prev, ...p }))}
               />
             ) : null}
-
             {tab === "lines" ? (
               <PlanRecipeLinesTab
-                lines={scenForm.lines}
-                items={itemsQ.data?.data ?? []}
-                substitutionGroups={sgQ.data?.data ?? []}
-                simulation={simData}
-                disabled={isLaunched}
+                lines={scenForm.lines} items={itemsQ.data?.data ?? []}
+                substitutionGroups={sgQ.data?.data ?? []} simulation={simData} disabled={isLaunched}
                 onChangeLines={(next) => setScenForm((prev) => ({ ...prev, lines: next }))}
                 onOpenPriceDrawer={(lineIdx, itemId) => setPriceDrawer({ open: true, lineIdx, itemId })}
               />
             ) : null}
-
             {tab === "overhead" ? (
               <PlanOverheadChannelTab
-                scenario={scenForm}
-                simulation={simData}
-                disabled={isLaunched}
+                scenario={scenForm} simulation={simData} disabled={isLaunched}
                 onScenarioChange={(p) => setScenForm((prev) => ({ ...prev, ...p }))}
+                onApplySuggestedPrice={applySuggested}
               />
             ) : null}
           </div>
 
           <aside className="lg:sticky lg:top-20 lg:self-start">
-            <PlanCockpitSidebar
-              simulation={simData}
-              isLoading={simLoading}
-              error={simError}
-              hasLines={validLineCount > 0}
+            <StudioCanvasSidebar
+              planName={planName} planCode={planCode} categoryLabel={catLabel} unitLabel={unitLabel}
+              fulfillmentMode={scenForm.fulfillment_mode} estPrepMinutes={estPrepMinutes}
+              simulation={simData} prevHppUnitLow={prevHppLow} isLoading={simLoading} error={simError}
+              hasLines={validLineCount > 0} disabled={isLaunched}
               onRetry={() => setScenForm((p) => ({ ...p }))}
+              onGoToTab={setTab}
+              onApplySuggestedPrice={applySuggested}
             />
           </aside>
         </div>
 
         <IngredientPriceDrawer
-          open={priceDrawer.open}
-          itemId={priceDrawer.itemId}
-          auth={auth}
+          open={priceDrawer.open} itemId={priceDrawer.itemId} auth={auth}
           onClose={() => setPriceDrawer({ open: false, lineIdx: -1, itemId: null })}
-          onSelectQuote={(q) =>
-            setScenForm((prev) => ({
-              ...prev,
-              lines: prev.lines.map((l, i) =>
-                i === priceDrawer.lineIdx ? { ...l, selected_supplier_price_id: q.id, override_unit_cost: "" } : l,
-              ),
-            }))
-          }
-          onSwapItem={(newId, quoteId) =>
-            setScenForm((prev) => ({
-              ...prev,
-              lines: prev.lines.map((l, i) =>
-                i === priceDrawer.lineIdx
-                  ? { ...l, inventory_item_id: newId, selected_supplier_price_id: quoteId ?? "", override_unit_cost: "" }
-                  : l,
-              ),
-            }))
-          }
-          onUseReference={() =>
-            setScenForm((prev) => ({
-              ...prev,
-              lines: prev.lines.map((l, i) =>
-                i === priceDrawer.lineIdx ? { ...l, selected_supplier_price_id: "", override_unit_cost: "" } : l,
-              ),
-            }))
-          }
+          onSelectQuote={(q) => setScenForm((prev) => ({ ...prev, lines: prev.lines.map((l, i) => i === priceDrawer.lineIdx ? { ...l, selected_supplier_price_id: q.id, override_unit_cost: "" } : l) }))}
+          onSwapItem={(newId, quoteId) => setScenForm((prev) => ({ ...prev, lines: prev.lines.map((l, i) => i === priceDrawer.lineIdx ? { ...l, inventory_item_id: newId, selected_supplier_price_id: quoteId ?? "", override_unit_cost: "" } : l) }))}
+          onUseReference={() => setScenForm((prev) => ({ ...prev, lines: prev.lines.map((l, i) => i === priceDrawer.lineIdx ? { ...l, selected_supplier_price_id: "", override_unit_cost: "" } : l) }))}
         />
 
         {plan ? (
           <>
             <PlanCompareDrawer open={compareOpen} planCode={planCode} scenarios={plan.scenarios} auth={auth} onClose={() => setCompareOpen(false)} />
             <PlanPromoteModal
-              open={promoteOpen}
-              planId={plan.id}
-              planName={plan.name}
-              scenarioId={activeScenId}
-              scenarioName={scenForm.name}
+              open={promoteOpen} planId={plan.id} planName={plan.name} scenarioId={activeScenId} scenarioName={scenForm.name}
               suggestedPrice={scenForm.selling_price_low !== "0" ? scenForm.selling_price_low : simData?.benchmark_price_unit ?? "0"}
-              auth={auth}
-              onClose={() => setPromoteOpen(false)}
+              auth={auth} onClose={() => setPromoteOpen(false)}
               onPromoted={(res) => {
                 setFeedback({ kind: "success", text: `Berhasil diluncurkan ke katalog aktif (resep ID: ${res.launched_recipe_id.slice(0, 8)}…).` });
                 void qc.invalidateQueries({ queryKey: ["tenant", "product-plans"] });
@@ -483,12 +456,10 @@ export function ProductStudioPage({
         ) : null}
 
         <ConfirmDialog
-          open={delScenOpen}
-          title={`Hapus skenario "${scenForm.name}"?`}
+          open={delScenOpen} title={`Hapus skenario "${scenForm.name}"?`}
           description="Skenario lain pada rencana produk ini tetap aman."
           confirmLabel={delScenMut.isPending ? "Menghapus..." : "Hapus"}
-          onCancel={() => setDelScenOpen(false)}
-          onConfirm={() => delScenMut.mutate()}
+          onCancel={() => setDelScenOpen(false)} onConfirm={() => delScenMut.mutate()}
         />
       </section>
     </CraftInspector>

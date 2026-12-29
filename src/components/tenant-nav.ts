@@ -382,12 +382,34 @@ export function findBreadcrumb(pathname: string): { group: string; label: string
       if (pathname === item.href) return { group: g.title, label: item.label };
     }
   }
+  let best: { group: string; label: string; len: number } | null = null;
   for (const g of NAV_GROUPS) {
     for (const item of flattenNavItems(g.items)) {
       if (item.href !== "/" && pathname.startsWith(`${item.href}/`)) {
-        return { group: g.title, label: item.label };
+        if (!best || item.href.length > best.len) {
+          best = { group: g.title, label: item.label, len: item.href.length };
+        }
       }
     }
   }
-  return { group: "Ringkasan", label: "Owner Cockpit" };
+  return best ? { group: best.group, label: best.label } : { group: "Ringkasan", label: "Owner Cockpit" };
+}
+
+export function isNavHrefActive(pathname: string, href: string): boolean {
+  if (pathname === href) return true;
+  if (href === "/" || href === "/pos" || href === "/orders") return false;
+  if (!pathname.startsWith(`${href}/`)) return false;
+  // Longest-prefix guard: prevent `/catalog` from lighting up on `/catalog/plans/*`.
+  for (const g of NAV_GROUPS) {
+    for (const item of flattenNavItems(g.items)) {
+      if (
+        item.href !== href &&
+        item.href.length > href.length &&
+        (pathname === item.href || pathname.startsWith(`${item.href}/`))
+      ) {
+        return false;
+      }
+    }
+  }
+  return true;
 }

@@ -1,13 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import {
   ActionButton,
+  AlertTriangle,
   CraftSelect,
+  ExternalLink,
   Plus,
   Search,
   StatusBadge,
   SurfaceCard,
   Trash2,
+  Undo2,
 } from "@craftelist/ui/primitives";
 import type { InventoryItemDto } from "@/lib/f3-api";
 import type {
@@ -15,11 +19,16 @@ import type {
   SubstitutionGroupDto,
 } from "@/lib/product-studio-api";
 import {
+  COST_SOURCE_LABELS,
+  formatPct,
+  formatQty,
   formatRp,
   makeEmptyLine,
   NUM_INPUT_CLS,
+  STUDIO_FIELD_GUIDES,
   type PlanFormLine,
 } from "./plan-helpers";
+import { StudioFieldLabel } from "./StudioFieldLabel";
 
 interface PlanRecipeLinesTabProps {
   lines: PlanFormLine[];
@@ -43,11 +52,17 @@ export function PlanRecipeLinesTab({
   const usableItems = items.filter((it) => it.item_type !== "FINISHED_GOOD");
   const itemOptions = usableItems.map((it) => ({
     value: it.id,
-    label: `${it.sku_code} — ${it.name}${it.item_type === "SUB_RECIPE" ? " (Sub-Resep)" : ""}`,
+    label: `${it.name} · ${it.base_unit_code ?? "unit"} · ${
+      it.item_type === "SUB_RECIPE"
+        ? "Sub-Resep"
+        : it.item_type === "PACKAGING"
+          ? "Kemasan"
+          : `Ref ${formatRp(it.reference_unit_cost)}`
+    }`,
   }));
   const sgOptions = [
     { value: "", label: "Tanpa grup substitusi" },
-    ...substitutionGroups.map((g) => ({ value: g.id, label: `${g.code} — ${g.name}` })),
+    ...substitutionGroups.map((g) => ({ value: g.id, label: g.name })),
   ];
 
   const updateLine = (idx: number, patch: Partial<PlanFormLine>) => {
@@ -59,15 +74,38 @@ export function PlanRecipeLinesTab({
   const costDriverMap = new Map(
     (simulation?.cost_drivers ?? []).map((d) => [d.item_code, d]),
   );
+  const lineCostMap = new Map(
+    (simulation?.line_costs ?? []).map((lc) => [lc.item_code, lc]),
+  );
 
   return (
     <SurfaceCard className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-bold text-[var(--text)]">Komposisi Bahan, Kemasan &amp; Harga Supplier</h2>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="space-y-1">
+          <h2 className="text-sm font-bold text-[var(--text)]">
+            Komposisi Bahan, Kemasan &amp; Harga Supplier
+          </h2>
           <p className="text-xs text-[var(--text-muted)]">
-            Klik ikon cari harga di tiap baris untuk membandingkan harga referensi, histori PO 180 hari, penawaran supplier, &amp; bahan pengganti.
+            Klik <strong>Harga</strong> di tiap baris untuk membandingkan penawaran pemasok, histori PO 180 hari, dan bahan pengganti.
           </p>
+          <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[10.5px]">
+            <Link
+              href="/catalog"
+              target="_blank"
+              className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-elevated)]/60 px-2 py-0.5 font-medium text-[var(--text-muted)] hover:border-[var(--primary)]/50 hover:text-[var(--primary)]"
+            >
+              Sumber: Bahan &amp; Katalog
+              <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/masters?tab=substitution-groups"
+              target="_blank"
+              className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-elevated)]/60 px-2 py-0.5 font-medium text-[var(--text-muted)] hover:border-[var(--primary)]/50 hover:text-[var(--primary)]"
+            >
+              Sumber: Grup Substitusi
+              <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
         {!disabled ? (
           <ActionButton
@@ -82,18 +120,31 @@ export function PlanRecipeLinesTab({
         ) : null}
       </div>
 
+      {simulation?.all_lines_packaging_warning ? (
+        <div className="flex items-start gap-2 rounded-xl border border-[var(--warning)]/50 bg-[var(--warning-bg)]/55 p-3 text-xs text-[var(--warning-fg)]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p>
+            <strong>Perhatian:</strong> Semua baris sedang ditandai <strong>Kemasan</strong> sehingga Berat Mentah &amp; Matang = <strong>0 g</strong>. Matikan centang Kemasan pada bahan baku pangan.
+          </p>
+        </div>
+      ) : null}
+
       {lines.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-elevated)]/30 p-6 text-center text-xs text-[var(--text-muted)]">
-          Belum ada bahan di skenario ini. Tambahkan minimal 1 bahan baku, kemasan, atau sub-resep untuk melihat kalkulasi HPP real-time.
+          Belum ada bahan di skenario ini. Klik <strong>+ Tambah Bahan</strong> untuk mulai melihat HPP, grafik biaya, dan perbandingan harga supplier secara real-time.
         </div>
       ) : (
         <div className="space-y-3">
           {lines.map((line, idx) => {
             const item = usableItems.find((x) => x.id === line.inventory_item_id);
             const isSubRecipe = item?.item_type === "SUB_RECIPE";
+            const unitLabel = item?.base_unit_code ?? "unit";
+            const isRawMarkedPkg =
+              Boolean(item) && item?.item_type === "RAW_MATERIAL" && line.is_packaging;
             const isEst = item ? estWeightSet.has(item.sku_code) : false;
             const isQuoteInactive = item ? inactiveQuoteSet.has(item.sku_code) : false;
             const driver = item ? costDriverMap.get(item.sku_code) : undefined;
+            const lc = item ? lineCostMap.get(item.sku_code) : undefined;
             const refCost = Number(item?.reference_unit_cost ?? 0);
             const isZeroCost =
               Boolean(item) &&
@@ -105,45 +156,90 @@ export function PlanRecipeLinesTab({
             return (
               <div
                 key={line.key}
-                className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)]/35 p-3"
+                className={`space-y-3 rounded-2xl border p-3.5 transition ${
+                  isRawMarkedPkg
+                    ? "border-[var(--warning)]/55 bg-[var(--warning-bg)]/20"
+                    : "border-[var(--border)] bg-[var(--surface-elevated)]/35"
+                }`}
               >
-                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_110px_auto]">
-                  <CraftSelect
-                    value={line.inventory_item_id}
-                    disabled={disabled}
-                    onChange={(v) => {
-                      const picked = usableItems.find((x) => x.id === v);
-                      updateLine(idx, {
-                        inventory_item_id: v,
-                        is_packaging: picked?.item_type === "PACKAGING",
-                        scales_with_yield: picked?.item_type !== "PACKAGING",
-                        selected_supplier_price_id: "",
-                        override_unit_cost: "",
-                        substitution_group_id: picked?.substitution_group_id ?? "",
-                      });
-                    }}
-                    placeholder="Pilih bahan / kemasan / sub-resep..."
-                    options={itemOptions}
-                  />
-                  <input
-                    disabled={disabled}
-                    value={line.qty_per_base_recipe}
-                    onChange={(e) => updateLine(idx, { qty_per_base_recipe: e.target.value })}
-                    placeholder="Qty"
-                    aria-label="Jumlah bahan per resep dasar"
-                    className={NUM_INPUT_CLS}
-                  />
-                  <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)]/60 pb-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[var(--primary)]/15 font-mono text-[10px] font-bold text-[var(--primary)]">
+                      {idx + 1}
+                    </span>
+                    <span className="text-xs font-bold text-[var(--text)]">
+                      {item ? item.name : "Pilih bahan terlebih dahulu"}
+                    </span>
+                    {item ? (
+                      <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                        {item.sku_code}
+                      </span>
+                    ) : null}
+                  </div>
+                  {lc ? (
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                        {formatQty(lc.total_qty)} {unitLabel} × {formatRp(lc.active_unit_cost)}
+                      </span>
+                      <span className="rounded-lg bg-[var(--primary)]/12 px-2 py-0.5 font-mono font-bold tabular-nums text-[var(--primary)]">
+                        {formatRp(lc.batch_cost)} ({formatPct(lc.share_pct)})
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_140px_auto]">
+                  <div className="space-y-1">
+                    <StudioFieldLabel label="Bahan / Kemasan / Sub-Resep" />
+                    <CraftSelect
+                      value={line.inventory_item_id}
+                      disabled={disabled}
+                      onChange={(v) => {
+                        const picked = usableItems.find((x) => x.id === v);
+                        updateLine(idx, {
+                          inventory_item_id: v,
+                          is_packaging: picked?.item_type === "PACKAGING",
+                          scales_with_yield: picked?.item_type !== "PACKAGING",
+                          selected_supplier_price_id: "",
+                          override_unit_cost: "",
+                          substitution_group_id: picked?.substitution_group_id ?? "",
+                        });
+                      }}
+                      placeholder="Pilih bahan / kemasan / sub-resep..."
+                      options={itemOptions}
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <StudioFieldLabel
+                      label={`Jumlah (${unitLabel})`}
+                      guide={STUDIO_FIELD_GUIDES.qty}
+                    />
+                    <div className="relative">
+                      <input
+                        disabled={disabled}
+                        value={line.qty_per_base_recipe}
+                        onChange={(e) => updateLine(idx, { qty_per_base_recipe: e.target.value })}
+                        placeholder="0"
+                        aria-label={`Jumlah bahan dalam ${unitLabel}`}
+                        className={`${NUM_INPUT_CLS} pr-11`}
+                      />
+                      <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded bg-[var(--surface-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-muted)]">
+                        {unitLabel}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-end gap-1.5">
                     {!isSubRecipe && line.inventory_item_id ? (
                       <button
                         type="button"
                         onClick={() => onOpenPriceDrawer(idx, line.inventory_item_id)}
                         title="Bandingkan harga supplier & substitusi"
-                        aria-label="Bandingkan harga supplier dan substitusi"
-                        className="inline-flex h-10 items-center gap-1 rounded-xl border border-[var(--primary)]/40 bg-[var(--primary)]/10 px-2.5 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)]/20"
+                        className="inline-flex h-10 items-center gap-1 rounded-xl border border-[var(--primary)]/40 bg-[var(--primary)]/10 px-3 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)]/20"
                       >
                         <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span className="hidden xl:inline">Harga</span>
+                        <span>Harga</span>
                       </button>
                     ) : null}
                     {!disabled ? (
@@ -160,69 +256,114 @@ export function PlanRecipeLinesTab({
                   </div>
                 </div>
 
-                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_160px_auto_auto]">
-                  <CraftSelect
-                    value={line.substitution_group_id}
-                    disabled={disabled || isSubRecipe}
-                    onChange={(v) => updateLine(idx, { substitution_group_id: v })}
-                    placeholder="Grup substitusi..."
-                    options={sgOptions}
-                  />
-                  <input
-                    disabled={disabled || isSubRecipe}
-                    value={line.override_unit_cost}
-                    onChange={(e) => updateLine(idx, { override_unit_cost: e.target.value })}
-                    placeholder={isSubRecipe ? "Ekspansi sub-resep" : "Override Rp/unit"}
-                    className={NUM_INPUT_CLS}
-                  />
-                  <label className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--text)]">
-                    <input
-                      type="checkbox"
+                <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_190px_auto_auto]">
+                  <div className="space-y-1">
+                    <StudioFieldLabel
+                      label="Grup Substitusi"
+                      guide={STUDIO_FIELD_GUIDES.subGroup}
+                    />
+                    <CraftSelect
+                      value={line.substitution_group_id}
                       disabled={disabled || isSubRecipe}
-                      checked={line.is_packaging}
-                      onChange={(e) =>
-                        updateLine(idx, {
-                          is_packaging: e.target.checked,
-                          scales_with_yield: !e.target.checked,
-                        })
-                      }
-                      className="accent-[var(--primary)]"
+                      onChange={(v) => updateLine(idx, { substitution_group_id: v })}
+                      placeholder="Pilih grup substitusi..."
+                      options={sgOptions}
                     />
-                    Kemasan
-                  </label>
-                  <label className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--text)]">
+                  </div>
+
+                  <div className="space-y-1">
+                    <StudioFieldLabel
+                      label={`Harga Manual (Rp/${unitLabel})`}
+                      guide={STUDIO_FIELD_GUIDES.overridePrice}
+                      align="center"
+                    />
                     <input
-                      type="checkbox"
-                      disabled={disabled}
-                      checked={line.scales_with_yield}
-                      onChange={(e) => updateLine(idx, { scales_with_yield: e.target.checked })}
-                      className="accent-[var(--primary)]"
+                      disabled={disabled || isSubRecipe}
+                      value={line.override_unit_cost}
+                      onChange={(e) => updateLine(idx, { override_unit_cost: e.target.value })}
+                      placeholder={isSubRecipe ? "Dari sub-resep" : `Opsional (Rp/${unitLabel})`}
+                      className={NUM_INPUT_CLS}
                     />
-                    Skala×
-                  </label>
+                  </div>
+
+                  <div className="space-y-1">
+                    <StudioFieldLabel
+                      label="Kemasan"
+                      guide={STUDIO_FIELD_GUIDES.isPackaging}
+                      align="right"
+                    />
+                    <label className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--text)]">
+                      <input
+                        type="checkbox"
+                        disabled={disabled || isSubRecipe}
+                        checked={line.is_packaging}
+                        onChange={(e) =>
+                          updateLine(idx, {
+                            is_packaging: e.target.checked,
+                            scales_with_yield: !e.target.checked,
+                          })
+                        }
+                        className="accent-[var(--primary)]"
+                      />
+                      Ya
+                    </label>
+                  </div>
+
+                  <div className="space-y-1">
+                    <StudioFieldLabel
+                      label="Ikut Skala"
+                      guide={STUDIO_FIELD_GUIDES.scalesWithYield}
+                      align="right"
+                    />
+                    <label className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--text)]">
+                      <input
+                        type="checkbox"
+                        disabled={disabled}
+                        checked={line.scales_with_yield}
+                        onChange={(e) => updateLine(idx, { scales_with_yield: e.target.checked })}
+                        className="accent-[var(--primary)]"
+                      />
+                      Ya
+                    </label>
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  {item ? (
-                    <span className="font-mono text-[var(--text-muted)] tabular-nums">
-                      Satuan: {item.base_unit_code ?? "unit"} · Ref: {formatRp(item.reference_unit_cost)}
+                {isRawMarkedPkg ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--warning)]/45 bg-[var(--warning-bg)]/50 px-3 py-2 text-[11px] text-[var(--warning-fg)]">
+                    <span>
+                      <strong>{item?.name}</strong> bertipe <strong>Bahan Baku</strong>, tetapi dicentang <strong>Kemasan</strong> sehingga beratnya tidak dihitung.
                     </span>
-                  ) : null}
-                  {line.selected_supplier_price_id ? (
+                    {!disabled ? (
+                      <button
+                        type="button"
+                        onClick={() => updateLine(idx, { is_packaging: false, scales_with_yield: true })}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[var(--surface)] px-2 py-1 text-[10.5px] font-bold text-[var(--text)] shadow-sm hover:opacity-90"
+                      >
+                        <Undo2 className="h-3 w-3" aria-hidden="true" />
+                        Kembalikan ke Bahan
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  {lc ? (
                     <StatusBadge
-                      label={isQuoteInactive ? "Quote Nonaktif/Expired (Fallback)" : "Quote Supplier Terpilih"}
-                      tone={isQuoteInactive ? "warning" : "info"}
+                      label={`Aktif: ${COST_SOURCE_LABELS[lc.active_source] ?? lc.active_source}`}
+                      tone={lc.active_source === "OVERRIDE" ? "warning" : "info"}
                       dot
                     />
                   ) : null}
-                  {line.override_unit_cost.trim() ? (
-                    <StatusBadge label="Override Manual" tone="warning" />
+                  {line.selected_supplier_price_id && isQuoteInactive ? (
+                    <StatusBadge label="Quote Nonaktif/Expired (Fallback)" tone="warning" dot />
                   ) : null}
-                  {isSubRecipe ? <StatusBadge label="Ekspansi Live 1-Level" tone="info" /> : null}
                   {isEst ? <StatusBadge label="Estimasi Berat" tone="warning" /> : null}
                   {isZeroCost ? <StatusBadge label="Biaya Rp 0" tone="danger" /> : null}
                   {driver?.cheapest_moq_pack_qty ? (
-                    <StatusBadge label={`Termurah MOQ ${driver.cheapest_moq_pack_qty}`} tone="neutral" />
+                    <StatusBadge
+                      label={`Termurah MOQ ${formatQty(driver.cheapest_moq_pack_qty)}`}
+                      tone="neutral"
+                    />
                   ) : null}
                   {driver && Number(driver.potential_saving_batch) > 0 ? (
                     <span className="font-mono text-[var(--success-fg)] tabular-nums">
