@@ -16,6 +16,7 @@ import {
   formatRp,
   NUM_INPUT_CLS,
   sanitizeDecimalInput,
+  sanitizePercentInput,
   STUDIO_FIELD_GUIDES,
   zeroSelectInputProps,
   type PlanScenarioFormState,
@@ -141,7 +142,14 @@ export function PlanOverheadChannelTab({
                 value={String(scenario[f.key] ?? "")}
                 placeholder={f.placeholder}
                 {...zeroSelectInputProps}
-                onChange={(e) => onScenarioChange({ [f.key]: sanitizeDecimalInput(e.target.value) })}
+                onChange={(e) =>
+                  onScenarioChange({
+                    [f.key]:
+                      f.key === "benchmark_margin_pct"
+                        ? sanitizePercentInput(e.target.value)
+                        : sanitizeDecimalInput(e.target.value),
+                  })
+                }
                 className={NUM_INPUT_CLS}
               />
               <p className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">{f.hint}</p>

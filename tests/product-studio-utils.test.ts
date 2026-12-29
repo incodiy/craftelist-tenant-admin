@@ -10,9 +10,11 @@ import {
   formatRp,
   formToScenarioPatch,
   formToSimulatePayload,
+  getScenarioValidationError,
   makeEmptyLine,
   sanitizeDecimalInput,
   sanitizeIntInput,
+  sanitizePercentInput,
   STUDIO_FIELD_GUIDES,
 } from "../src/features/plans/plan-helpers";
 
@@ -78,11 +80,20 @@ describe("product studio plan-helpers", () => {
     );
   });
 
-  it("sanitizes integer and decimal inputs strictly against alphabetic text", () => {
+  it("sanitizes integer, decimal, and percent inputs strictly and guards simulate payload", () => {
     expect(sanitizeIntInput("sdfewadfasdf")).toBe("");
     expect(sanitizeIntInput("12a3m4")).toBe("1234");
     expect(sanitizeDecimalInput("abc12,5.9x")).toBe("12.59");
     expect(sanitizeDecimalInput("48000")).toBe("48000");
+    expect(sanitizePercentInput("234234")).toBe("99.99");
+    expect(sanitizePercentInput("12,5")).toBe("12.5");
+    expect(sanitizePercentInput("")).toBe("");
+
+    const badLoss = { ...defaultScenarioForm(), bake_loss_pct: "100" };
+    expect(getScenarioValidationError(badLoss)).toMatch(/Susut Panggang/);
+    const badPrice = { ...defaultScenarioForm(), selling_price_low: "50000", selling_price_high: "20000" };
+    expect(getScenarioValidationError(badPrice)).toMatch(/Harga Jual Tinggi/);
+    expect(getScenarioValidationError(defaultScenarioForm())).toBeNull();
   });
 
   it("filters out empty ingredient rows when building simulate and patch payloads", () => {

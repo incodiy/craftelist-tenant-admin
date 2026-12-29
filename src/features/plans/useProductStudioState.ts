@@ -11,6 +11,7 @@ import {
 import {
   formLinesToPayload,
   formToSimulatePayload,
+  getScenarioValidationError,
   type PlanScenarioFormState,
 } from "./plan-helpers";
 
@@ -169,6 +170,13 @@ export function useStudioSimulation(params: {
       setSimError(null);
       lastHppRef.current = null;
       setPrevHppLow(null);
+      return;
+    }
+    const validationMsg = getScenarioValidationError(scenForm);
+    if (validationMsg) {
+      abortRef.current?.abort();
+      setSimLoading(false);
+      setSimError(new Error(validationMsg));
       return;
     }
     const timer = window.setTimeout(() => {

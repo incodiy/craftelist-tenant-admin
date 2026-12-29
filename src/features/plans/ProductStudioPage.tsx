@@ -236,6 +236,42 @@ export function ProductStudioPage({
     },
   });
 
+  const cats = catsQ.data?.data ?? [];
+  const units = unitsQ.data?.data ?? [];
+  const catLabel = cats.find((c) => c.id === categoryId)?.name ?? "";
+  const unitObj = units.find((u) => u.id === outputUnitId);
+  const unitLabel = unitObj?.code ?? "";
+  const unitFullLabel = unitObj ? (unitObj.code ? `${unitObj.name} (${unitObj.code})` : unitObj.name) : "";
+
+  useEffect(() => {
+    if (!authedOwner || isLaunched || notesManual) return;
+    const draft = buildConceptNotesDraft({
+      name: planName,
+      code: planCode,
+      categoryName: catLabel,
+      unitLabel: unitFullLabel,
+      fulfillmentMode: scenForm.fulfillment_mode,
+    });
+    setPlanNotes(draft);
+  }, [authedOwner, isLaunched, notesManual, planName, planCode, catLabel, unitFullLabel, scenForm.fulfillment_mode]);
+
+  const handleRegenerateNotes = useCallback(() => {
+    setNotesManual(false);
+    setPlanNotes(
+      buildConceptNotesDraft({
+        name: planName,
+        code: planCode,
+        categoryName: catLabel,
+        unitLabel: unitFullLabel,
+        fulfillmentMode: scenForm.fulfillment_mode,
+      }),
+    );
+  }, [planName, planCode, catLabel, unitFullLabel, scenForm.fulfillment_mode]);
+
+  const handleResetCodeAuto = useCallback(() => {
+    setCodeManual(false);
+  }, []);
+
   if (!accessToken || !activeTenantId) {
     return (
       <SurfaceCard className="mx-auto max-w-lg p-6">
@@ -255,41 +291,6 @@ export function ProductStudioPage({
   if (mode === "edit" && planQ.isError) return <ErrorState message={planQ.error.message} onRetry={() => void planQ.refetch()} />;
 
   const statusMeta = PLAN_STATUS_META[plan?.status ?? "DRAFT"] ?? { label: "Draft R&D", tone: "neutral" as const };
-  const cats = catsQ.data?.data ?? [];
-  const units = unitsQ.data?.data ?? [];
-  const catLabel = cats.find((c) => c.id === categoryId)?.name ?? "";
-  const unitObj = units.find((u) => u.id === outputUnitId);
-  const unitLabel = unitObj?.code ?? "";
-  const unitFullLabel = unitObj ? (unitObj.code ? `${unitObj.name} (${unitObj.code})` : unitObj.name) : "";
-
-  useEffect(() => {
-    if (isLaunched || notesManual) return;
-    const draft = buildConceptNotesDraft({
-      name: planName,
-      code: planCode,
-      categoryName: catLabel,
-      unitLabel: unitFullLabel,
-      fulfillmentMode: scenForm.fulfillment_mode,
-    });
-    setPlanNotes(draft);
-  }, [isLaunched, notesManual, planName, planCode, catLabel, unitFullLabel, scenForm.fulfillment_mode]);
-
-  const handleRegenerateNotes = useCallback(() => {
-    setNotesManual(false);
-    setPlanNotes(
-      buildConceptNotesDraft({
-        name: planName,
-        code: planCode,
-        categoryName: catLabel,
-        unitLabel: unitFullLabel,
-        fulfillmentMode: scenForm.fulfillment_mode,
-      }),
-    );
-  }, [planName, planCode, catLabel, unitFullLabel, scenForm.fulfillment_mode]);
-
-  const handleResetCodeAuto = useCallback(() => {
-    setCodeManual(false);
-  }, []);
   const applySuggested = (price: number) =>
     setScenForm((prev) => ({
       ...prev,

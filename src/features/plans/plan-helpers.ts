@@ -254,6 +254,43 @@ export function sanitizeDecimalInput(raw: string): string {
 }
 
 /**
+ * Sanitizes a percentage input strictly below `100` (e.g. `bake_loss_pct`, `benchmark_margin_pct`).
+ */
+export function sanitizePercentInput(raw: string): string {
+  const clean = sanitizeDecimalInput(raw);
+  if (!clean) return "";
+  const n = Number(clean);
+  if (Number.isFinite(n) && n >= 100) return "99.99";
+  return clean;
+}
+
+/**
+ * Returns an Indonesian validation error message before firing `/simulate` (prevents 422 spam).
+ */
+export function getScenarioValidationError(form: PlanScenarioFormState): string | null {
+  const mult = Number(form.recipe_multiplier || 0);
+  if (!Number.isFinite(mult) || mult <= 0) return "Skala Resep (×) harus lebih besar dari 0.";
+  const yld = Number(form.expected_yield_qty || 0);
+  if (!Number.isFinite(yld) || yld <= 0) return "Hasil / Batch (Yield) harus lebih besar dari 0.";
+  const loss = Number(form.bake_loss_pct || 0);
+  if (!Number.isFinite(loss) || loss < 0 || loss >= 100) {
+    return "Susut Panggang (%) harus di antara 0% sampai kurang dari 100% (umumnya 5–15%).";
+  }
+  if (form.benchmark_margin_pct.trim() !== "") {
+    const bm = Number(form.benchmark_margin_pct);
+    if (!Number.isFinite(bm) || bm < 0 || bm >= 100) {
+      return "Margin Benchmark (%) harus di antara 0% sampai kurang dari 100%.";
+    }
+  }
+  const sellLo = Number(form.selling_price_low || 0);
+  const sellHi = Number(form.selling_price_high || 0);
+  if (sellHi < sellLo) {
+    return "Harga Jual Tinggi tidak boleh lebih kecil dari Harga Jual Rendah.";
+  }
+  return null;
+}
+
+/**
  * Automatically selects the input value on focus/click when empty or `<= 0`
  * so users can immediately type a replacement number without deleting `0` first.
  */

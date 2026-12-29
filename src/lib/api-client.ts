@@ -7,6 +7,7 @@ export interface ApiEnvelope<T> {
   success: boolean;
   data: T;
   message: string;
+  errors?: Record<string, string[]>;
   meta?: {
     current_page: number;
     per_page: number;
@@ -120,7 +121,11 @@ export async function tenantRequest<T>(
 
   const body = (await res.json().catch(() => null)) as ApiEnvelope<T> | null;
   if (!res.ok || !body?.success) {
-    throw new Error(body?.message || `Permintaan gagal (HTTP ${res.status})`);
+    const firstDetail = body?.errors
+      ? Object.values(body.errors).flat().find((msg) => Boolean(msg && msg.trim()))
+      : undefined;
+    const baseMsg = body?.message || `Permintaan gagal (HTTP ${res.status})`;
+    throw new Error(firstDetail ? `${baseMsg}: ${firstDetail}` : baseMsg);
   }
   return body;
 }

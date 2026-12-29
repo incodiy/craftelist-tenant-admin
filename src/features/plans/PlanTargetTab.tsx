@@ -18,6 +18,7 @@ import {
   NUM_INPUT_CLS,
   sanitizeDecimalInput,
   sanitizeIntInput,
+  sanitizePercentInput,
   STUDIO_FIELD_GUIDES,
   TEXT_INPUT_CLS,
   zeroSelectInputProps,
@@ -339,8 +340,8 @@ export function PlanTargetTab({
                 disabled={disabled}
                 value={scenario.bake_loss_pct}
                 {...zeroSelectInputProps}
-                onChange={(e) => onScenarioChange({ bake_loss_pct: sanitizeDecimalInput(e.target.value) })}
-                placeholder="0 – 99"
+                onChange={(e) => onScenarioChange({ bake_loss_pct: sanitizePercentInput(e.target.value) })}
+                placeholder="0 – 99.99"
                 className={NUM_INPUT_CLS}
               />
               <p className="text-[10.5px] text-[var(--text-muted)]">
@@ -442,8 +443,10 @@ export function PlanTargetTab({
                 onChange={(e) => onScenarioChange({ selling_price_high: sanitizeDecimalInput(e.target.value) })}
                 className={NUM_INPUT_CLS}
               />
-              <p className="text-[10.5px] text-[var(--text-muted)]">
-                Batas atas harga jual/eceran
+              <p className={`text-[10.5px] ${Number(scenario.selling_price_high || 0) < sellLo ? "font-semibold text-[var(--danger-fg)]" : "text-[var(--text-muted)]"}`}>
+                {Number(scenario.selling_price_high || 0) < sellLo
+                  ? "Harus ≥ Harga Jual Rendah"
+                  : "Batas atas harga jual/eceran"}
               </p>
             </div>
           </CraftInspectTrigger>
