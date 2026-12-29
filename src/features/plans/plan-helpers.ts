@@ -13,6 +13,7 @@ export interface PlanFormLine {
   scales_with_yield: boolean;
   is_packaging: boolean;
   substitution_group_id: string;
+  disable_substitution: boolean;
   selected_supplier_price_id: string;
   override_unit_cost: string;
   notes: string;
@@ -318,6 +319,7 @@ export function makeEmptyLine(idx: number): PlanFormLine {
     scales_with_yield: true,
     is_packaging: false,
     substitution_group_id: "",
+    disable_substitution: false,
     selected_supplier_price_id: "",
     override_unit_cost: "",
     notes: "",
@@ -375,6 +377,7 @@ export function scenarioToForm(sc: ProductPlanScenarioDto): PlanScenarioFormStat
       scales_with_yield: l.scales_with_yield,
       is_packaging: l.is_packaging,
       substitution_group_id: l.substitution_group_id ?? "",
+      disable_substitution: Boolean(l.disable_substitution),
       selected_supplier_price_id: l.selected_supplier_price_id ?? "",
       override_unit_cost: l.override_unit_cost ?? "",
       notes: l.notes ?? "",
@@ -390,12 +393,28 @@ export function formLinesToPayload(lines: PlanFormLine[]): PlanLineInputPayload[
       qty_per_base_recipe: l.qty_per_base_recipe.trim() || "0",
       scales_with_yield: l.scales_with_yield,
       is_packaging: l.is_packaging,
-      substitution_group_id: l.substitution_group_id.trim() || null,
+      substitution_group_id: l.disable_substitution ? null : l.substitution_group_id.trim() || null,
+      disable_substitution: l.disable_substitution,
       selected_supplier_price_id: l.selected_supplier_price_id.trim() || null,
       override_unit_cost: l.override_unit_cost.trim() || null,
       sort_order: idx,
       notes: l.notes.trim() || null,
     }));
+}
+
+/**
+ * Maps 3-state dropdown value (`DEFAULT` | `DISABLED` | `<uuid>`) to line fields.
+ */
+export function resolveSubGroupSelectValue(line: Pick<PlanFormLine, "substitution_group_id" | "disable_substitution">): string {
+  if (line.disable_substitution) return "__DISABLED__";
+  if (line.substitution_group_id.trim()) return line.substitution_group_id;
+  return "__DEFAULT__";
+}
+
+export function applySubGroupSelectValue(raw: string): Pick<PlanFormLine, "substitution_group_id" | "disable_substitution"> {
+  if (raw === "__DISABLED__") return { substitution_group_id: "", disable_substitution: true };
+  if (raw === "__DEFAULT__" || !raw) return { substitution_group_id: "", disable_substitution: false };
+  return { substitution_group_id: raw, disable_substitution: false };
 }
 
 export function formToSimulatePayload(

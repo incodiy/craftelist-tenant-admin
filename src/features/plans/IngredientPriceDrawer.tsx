@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import {
   ActionButton,
+  AlertTriangle,
   CraftSelect,
   DetailDrawer,
   ErrorState,
@@ -14,15 +15,28 @@ import {
 import type { TenantAuthOptions } from "@/lib/api-client";
 import { listMasterRecords } from "@/lib/masters-api";
 import {
+  formatCleanDecimal,
+  formatRpRounded,
+  formatUnitCostRp,
+  SUBSTITUTION_TIER_META,
+} from "@/lib/number-format";
+import {
   createSupplierItemPrice,
   getItemPriceIntelligence,
   type SupplierItemPriceDto,
 } from "@/lib/product-studio-api";
 import { formatRp, NUM_INPUT_CLS, TEXT_INPUT_CLS } from "./plan-helpers";
+import {
+  QuickSupplierCreateModal,
+  QuickUnitConversionModal,
+} from "./QuickMasterCreateModals";
 
 interface IngredientPriceDrawerProps {
   open: boolean;
   itemId: string | null;
+  substitutionGroupId?: string | null;
+  disableSubstitution?: boolean;
+  batchQty?: string | null;
   auth: TenantAuthOptions;
   onClose: () => void;
   onSelectQuote: (quote: SupplierItemPriceDto) => void;
@@ -33,6 +47,9 @@ interface IngredientPriceDrawerProps {
 export function IngredientPriceDrawer({
   open,
   itemId,
+  substitutionGroupId,
+  disableSubstitution = false,
+  batchQty,
   auth,
   onClose,
   onSelectQuote,
@@ -41,6 +58,8 @@ export function IngredientPriceDrawer({
 }: IngredientPriceDrawerProps) {
   const qc = useQueryClient();
   const [showAdd, setShowAdd] = useState(false);
+  const [supQuickOpen, setSupQuickOpen] = useState(false);
+  const [convQuickOpen, setConvQuickOpen] = useState(false);
   const [supId, setSupId] = useState("");
   const [packSize, setPackSize] = useState("1000");
   const [packPrice, setPackPrice] = useState("");
@@ -50,8 +69,21 @@ export function IngredientPriceDrawer({
   const [formErr, setFormErr] = useState<string | null>(null);
 
   const intelQ = useQuery({
-    queryKey: ["tenant", "price-intel", auth.tenantId, itemId],
-    queryFn: () => getItemPriceIntelligence(auth, itemId!, 180),
+    queryKey: [
+      "tenant",
+      "price-intel",
+      auth.tenantId,
+      itemId,
+      substitutionGroupId ?? "",
+      disableSubstitution ? "disabled" : "active",
+      batchQty ?? "",
+    ],
+    queryFn: () =>
+      getItemPriceIntelligence(auth, itemId!, 180, {
+        substitutionGroupId,
+        disableSubstitution,
+        batchQty,
+      }),
     enabled: open && Boolean(itemId && auth.token && auth.tenantId),
   });
 
@@ -176,15 +208,27 @@ export function IngredientPriceDrawer({
                 {formErr ? (
                   <p className="text-xs font-medium text-[var(--danger-fg)]">{formErr}</p>
                 ) : null}
-                <CraftSelect
-                  value={supId}
-                  onChange={setSupId}
-                  placeholder="Pilih pemasok..."
-                  options={(suppliersQ.data?.data ?? []).map((s) => ({
-                    value: s.id,
-                    label: `${String(s.code)} — ${String(s.name)}`,
-                  }))}
-                />
+                <div className="flex items-end gap-2">
+                  <div className="min-w-0 flex-1">
+                    <CraftSelect
+                      value={supId}
+                      onChange={setSupId}
+                      placeholder="Pilih pemasok..."
+                      options={(suppliersQ.data?.data ?? []).map((s) => ({
+                        value: s.id,
+                        label: String(s.name),
+                      }))}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSupQuickOpen(true)}
+                    className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl border border-[var(--primary)]/40 bg-[var(--primary)]/10 px-2.5 text-[11px] font-semibold text-[var(--primary)]"
+                  >
+                    <Plus className="h-3 w-3" aria-hidden="true" />
+                    Pemasok
+                  </button>
+                </div>
                 <div className="grid grid-cols-2 gap-2">
                   <label className="space-y-1 text-[11px] font-semibold">
                     <span>Isi Kemasan ({intel.base_unit_code})</span>
@@ -239,8 +283,8 @@ export function IngredientPriceDrawer({
                           {q.moq_pack_qty ? <StatusBadge label={`MOQ ${q.moq_pack_qty}`} tone="warning" /> : null}
                         </div>
                         <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
-                          {formatRp(q.pack_price)} / {q.pack_size_base_qty} {q.base_unit_code} →{" "}
-                          <strong className="text-[var(--text)]">{formatRp(q.unit_price_base)}/{q.base_unit_code}</strong>
+                          {formatRpRounded(q.pack_price)} / {formatCleanDecimal(q.pack_size_base_qty)} {q.base_unit_code} →{" "}
+                          <strong className="text-[var(--text)]">{formatUnitCostRp(q.unit_price_base)}/{q.base_unit_code}</strong>
                         </p>
                       </div>
                       <ActionButton
@@ -259,43 +303,83 @@ export function IngredientPriceDrawer({
             )}
           </div>
 
-          {intel.substitution_alternatives.length > 0 ? (
+          {intel.disable_substitution ? (
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/30 p-3 text-xs text-[var(--text-muted)]">
+              Baris ini dikunci <strong>Tanpa Substitusi</strong> — daftar bahan pengganti disembunyikan agar sesuai simulasi Canvas kanan.
+            </div>
+          ) : intel.effective_substitution_group_name ? (
             <div className="space-y-2 border-t border-[var(--border)] pt-3">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
-                Alternatif Grup {intel.substitution_group_code}
-              </h3>
-              <div className="space-y-2">
-                {intel.substitution_alternatives.map((alt) => (
-                  <div
-                    key={alt.inventory_item_id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/30 p-3 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-bold text-[var(--text)]">{alt.name} ({alt.sku_code})</p>
-                      <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
-                        Ref ternormalisasi: {formatRp(alt.normalized_reference_cost)}/{intel.base_unit_code}
-                        {alt.best_supplier_quote_cost
-                          ? ` · Termurah: ${formatRp(alt.best_supplier_quote_cost)} (${alt.best_supplier_name})`
-                          : ""}
-                      </p>
-                    </div>
-                    <ActionButton
-                      type="button"
-                      variant="secondary"
-                      onClick={() => { onSwapItem(alt.inventory_item_id, alt.best_quote_id); onClose(); }}
-                      className="min-h-8 px-3 text-[11px]"
-                    >
-                      Ganti Bahan
-                    </ActionButton>
-                  </div>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text)]">
+                  Alternatif Grup {intel.effective_substitution_group_name}
+                </h3>
+                <span className="text-[11px] text-[var(--text-muted)]">{intel.group_member_count} bahan</span>
               </div>
+              {intel.group_member_count <= 1 ? (
+                <div className="flex items-center gap-1.5 rounded-xl border border-[var(--warning)]/40 bg-[var(--warning-bg)]/45 p-2.5 text-[11px] text-[var(--warning-fg)]">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  Grup ini baru berisi 1 bahan — belum ada alternatif pembanding.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {intel.substitution_alternatives.map((alt) => (
+                    <div
+                      key={alt.inventory_item_id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/30 p-3 text-xs"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-bold text-[var(--text)]">{alt.name}</span>
+                          <StatusBadge
+                            label={SUBSTITUTION_TIER_META[alt.quality_tier]?.label ?? alt.quality_tier}
+                            tone={SUBSTITUTION_TIER_META[alt.quality_tier]?.tone ?? "neutral"}
+                          />
+                          {Number(alt.substitution_ratio) !== 1 ? (
+                            <span className="rounded bg-[var(--primary)]/12 px-1 font-mono text-[10px] text-[var(--primary)]">
+                              ×{formatCleanDecimal(alt.substitution_ratio)}
+                            </span>
+                          ) : null}
+                          {alt.best_moq_exceeds_batch ? (
+                            <StatusBadge label={`MOQ ${formatCleanDecimal(alt.best_moq_pack_qty)} > Batch`} tone="warning" />
+                          ) : null}
+                        </div>
+                        <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                          Ref setara: {formatUnitCostRp(alt.normalized_reference_cost)}/{intel.base_unit_code}
+                          {alt.best_supplier_quote_cost
+                            ? ` · Termurah: ${formatUnitCostRp(alt.best_supplier_quote_cost)} (${alt.best_supplier_name})`
+                            : ""}
+                        </p>
+                        {alt.compatibility_note ? (
+                          <p className="text-[10.5px] text-[var(--text-muted)]">{alt.compatibility_note}</p>
+                        ) : null}
+                      </div>
+                      <ActionButton
+                        type="button"
+                        variant="secondary"
+                        onClick={() => { onSwapItem(alt.inventory_item_id, alt.best_quote_id); onClose(); }}
+                        className="min-h-8 px-3 text-[11px]"
+                      >
+                        Ganti Bahan
+                      </ActionButton>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ) : null}
 
           {intel.skipped_candidate_warnings.length > 0 ? (
-            <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning-bg)]/45 p-3 text-[11px] text-[var(--warning-fg)]">
-              <p className="font-bold">Alternatif dilewati (konversi satuan belum diatur):</p>
+            <div className="space-y-2 rounded-xl border border-[var(--warning)]/40 bg-[var(--warning-bg)]/45 p-3 text-[11px] text-[var(--warning-fg)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-bold">Alternatif dilewati (konversi satuan belum diatur):</p>
+                <button
+                  type="button"
+                  onClick={() => setConvQuickOpen(true)}
+                  className="rounded-lg bg-[var(--surface)] px-2 py-1 text-[10.5px] font-bold text-[var(--text)] shadow-sm"
+                >
+                  + Atur Konversi
+                </button>
+              </div>
               <ul className="list-disc pl-4">
                 {intel.skipped_candidate_warnings.map((w, i) => <li key={i}>{w}</li>)}
               </ul>
@@ -303,6 +387,8 @@ export function IngredientPriceDrawer({
           ) : null}
         </div>
       ) : null}
+      <QuickSupplierCreateModal open={supQuickOpen} auth={auth} onClose={() => setSupQuickOpen(false)} onCreated={(id) => setSupId(id)} />
+      <QuickUnitConversionModal open={convQuickOpen} auth={auth} onClose={() => setConvQuickOpen(false)} />
     </DetailDrawer>
   );
 }

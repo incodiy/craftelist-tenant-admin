@@ -1,4 +1,8 @@
 import { tenantRequest, type TenantAuthOptions } from "./api-client";
+import type {
+  ItemSubstitutionMembershipDto,
+  ItemSubstitutionMembershipInput,
+} from "./product-studio-api";
 
 export type InventoryItemType =
   | "RAW_MATERIAL"
@@ -34,9 +38,13 @@ export interface InventoryItemDto {
   substitution_group?: string | null;
   substitution_group_id?: string | null;
   substitution_group_code?: string | null;
+  substitution_group_name?: string | null;
+  substitution_groups?: ItemSubstitutionMembershipDto[];
   grams_per_base_unit?: string | null;
   preferred_supplier_id?: string | null;
   preferred_supplier_name?: string | null;
+  preferred_supplier_pack_price?: string | null;
+  preferred_supplier_pack_size?: string | null;
   image_asset_id?: string | null;
   image_url?: string | null;
 }
@@ -48,6 +56,8 @@ export interface UpsertInventoryItemPayload {
   category_id: string;
   base_unit_id: string;
   pack_size_base_qty?: string;
+  pack_price?: string | null;
+  sync_supplier_quote?: boolean;
   reference_unit_cost: string;
   min_stock_alert?: string;
   default_shelf_life_days?: number | null;
@@ -55,6 +65,7 @@ export interface UpsertInventoryItemPayload {
   default_storage_location_id?: string | null;
   substitution_group?: string | null;
   substitution_group_id?: string | null;
+  substitution_memberships?: ItemSubstitutionMembershipInput[];
   clear_substitution_group?: boolean;
   grams_per_base_unit?: string | null;
   clear_grams_per_base_unit?: boolean;

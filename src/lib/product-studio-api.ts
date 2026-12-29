@@ -1,80 +1,11 @@
 import { tenantRequest, type TenantAuthOptions } from "./api-client";
-
-export type ProductPlanStatus = "DRAFT" | "READY_FOR_LAUNCH" | "LAUNCHED" | "ARCHIVED";
-
-export interface SubstitutionGroupDto {
-  id: string;
-  code: string;
-  name: string;
-  description?: string | null;
-  is_active: boolean;
-  usage_count: number;
-}
-
-export interface SupplierItemPriceDto {
-  id: string;
-  supplier_id: string;
-  supplier_code: string;
-  supplier_name: string;
-  inventory_item_id: string;
-  item_sku_code: string;
-  item_name: string;
-  base_unit_code: string;
-  purchase_unit_id?: string | null;
-  purchase_unit_code?: string | null;
-  pack_size_base_qty: string;
-  pack_price: string;
-  unit_price_base: string;
-  lead_time_days?: number | null;
-  moq_pack_qty?: string | null;
-  is_active: boolean;
-  is_expired: boolean;
-  quoted_at: string;
-  expires_at?: string | null;
-  notes?: string | null;
-}
-
-export interface PoPriceStatsDto {
-  lookback_days: number;
-  po_sample_count: number;
-  latest_po_unit_cost?: string | null;
-  latest_po_date?: string | null;
-  latest_supplier_name?: string | null;
-  min_po_unit_cost?: string | null;
-  max_po_unit_cost?: string | null;
-  avg_po_unit_cost?: string | null;
-}
-
-export interface SubstitutionAlternativeDto {
-  inventory_item_id: string;
-  sku_code: string;
-  name: string;
-  base_unit_id: string;
-  base_unit_code: string;
-  conversion_factor_to_target: string;
-  normalized_reference_cost: string;
-  best_supplier_quote_cost?: string | null;
-  best_supplier_name?: string | null;
-  best_quote_id?: string | null;
-  best_moq_pack_qty?: string | null;
-}
-
-export interface ItemPriceIntelligenceDto {
-  inventory_item_id: string;
-  sku_code: string;
-  name: string;
-  base_unit_id: string;
-  base_unit_code: string;
-  reference_unit_cost: string;
-  preferred_supplier_id?: string | null;
-  preferred_supplier_name?: string | null;
-  substitution_group_id?: string | null;
-  substitution_group_code?: string | null;
-  po_history: PoPriceStatsDto;
-  supplier_quotes: SupplierItemPriceDto[];
-  substitution_alternatives: SubstitutionAlternativeDto[];
-  skipped_candidate_warnings: string[];
-}
+export * from "./product-studio-types";
+import type {
+  ItemPriceIntelligenceDto,
+  ProductPlanStatus,
+  SubstitutionGroupDto,
+  SupplierItemPriceDto,
+} from "./product-studio-types";
 
 export interface ProductPlanLineDto {
   id?: string;
@@ -90,6 +21,8 @@ export interface ProductPlanLineDto {
   is_packaging: boolean;
   substitution_group_id?: string | null;
   substitution_group_code?: string | null;
+  substitution_group_name?: string | null;
+  disable_substitution?: boolean;
   selected_supplier_price_id?: string | null;
   override_unit_cost?: string | null;
   sort_order: number;
@@ -102,6 +35,7 @@ export interface PlanLineInputPayload {
   scales_with_yield?: boolean;
   is_packaging?: boolean;
   substitution_group_id?: string | null;
+  disable_substitution?: boolean;
   selected_supplier_price_id?: string | null;
   override_unit_cost?: string | null;
   sort_order?: number;
@@ -166,6 +100,8 @@ export interface PlanCostDriverDto {
   potential_saving_batch: string;
   cheapest_label?: string | null;
   cheapest_moq_pack_qty?: string | null;
+  cheapest_is_substitution: boolean;
+  cheapest_moq_exceeds_batch: boolean;
 }
 
 export interface PlanChannelPreviewDto {
@@ -318,6 +254,17 @@ export function listSubstitutionGroups(auth: TenantAuthOptions) {
   return tenantRequest<SubstitutionGroupDto[]>("/masters/substitution-groups?page=1&per_page=100", { method: "GET" }, auth);
 }
 
+export function createSubstitutionGroup(
+  auth: TenantAuthOptions,
+  payload: { code: string; name: string; description?: string | null; is_active?: boolean },
+) {
+  return tenantRequest<SubstitutionGroupDto>(
+    "/masters/substitution-groups",
+    { method: "POST", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
 export function listSupplierItemPrices(
   auth: TenantAuthOptions,
   opts: { supplierId?: string; inventoryItemId?: string; activeOnly?: boolean } = {},
@@ -349,9 +296,27 @@ export function deleteSupplierItemPrice(auth: TenantAuthOptions, id: string) {
   return tenantRequest<null>(`/supplier-item-prices/${id}`, { method: "DELETE" }, auth);
 }
 
-export function getItemPriceIntelligence(auth: TenantAuthOptions, itemId: string, lookbackDays = 180) {
+export function getItemPriceIntelligence(
+  auth: TenantAuthOptions,
+  itemId: string,
+  lookbackDays = 180,
+  opts?: {
+    substitutionGroupId?: string | null;
+    disableSubstitution?: boolean;
+    batchQty?: string | null;
+  },
+) {
+  const qs = new URLSearchParams({ lookback_days: String(lookbackDays) });
+  if (opts?.disableSubstitution) {
+    qs.set("disable_substitution", "true");
+  } else if (opts?.substitutionGroupId) {
+    qs.set("substitution_group_id", opts.substitutionGroupId);
+  }
+  if (opts?.batchQty && Number(opts.batchQty) > 0) {
+    qs.set("batch_qty", opts.batchQty);
+  }
   return tenantRequest<ItemPriceIntelligenceDto>(
-    `/inventory-items/${itemId}/price-intelligence?lookback_days=${lookbackDays}`,
+    `/inventory-items/${itemId}/price-intelligence?${qs.toString()}`,
     { method: "GET" },
     auth,
   );

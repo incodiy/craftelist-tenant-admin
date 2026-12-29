@@ -418,6 +418,7 @@ export function ProductStudioPage({
             ) : null}
             {tab === "lines" ? (
               <PlanRecipeLinesTab
+                auth={auth}
                 lines={scenForm.lines} items={itemsQ.data?.data ?? []}
                 substitutionGroups={sgQ.data?.data ?? []} simulation={simData} disabled={isLaunched}
                 onChangeLines={(next) => setScenForm((prev) => ({ ...prev, lines: next }))}
@@ -448,6 +449,9 @@ export function ProductStudioPage({
 
         <IngredientPriceDrawer
           open={priceDrawer.open} itemId={priceDrawer.itemId} auth={auth}
+          substitutionGroupId={scenForm.lines[priceDrawer.lineIdx]?.substitution_group_id || null}
+          disableSubstitution={Boolean(scenForm.lines[priceDrawer.lineIdx]?.disable_substitution)}
+          batchQty={scenForm.lines[priceDrawer.lineIdx]?.qty_per_base_recipe || null}
           onClose={() => setPriceDrawer({ open: false, lineIdx: -1, itemId: null })}
           onSelectQuote={(q) => setScenForm((prev) => ({ ...prev, lines: prev.lines.map((l, i) => i === priceDrawer.lineIdx ? { ...l, selected_supplier_price_id: q.id, override_unit_cost: "" } : l) }))}
           onSwapItem={(newId, quoteId) => setScenForm((prev) => ({ ...prev, lines: prev.lines.map((l, i) => i === priceDrawer.lineIdx ? { ...l, inventory_item_id: newId, selected_supplier_price_id: quoteId ?? "", override_unit_cost: "" } : l) }))}

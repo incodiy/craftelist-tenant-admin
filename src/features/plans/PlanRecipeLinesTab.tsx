@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import {
   ActionButton,
   AlertTriangle,
@@ -13,26 +14,33 @@ import {
   Trash2,
   Undo2,
 } from "@craftelist/ui/primitives";
+import { SubstitutionGroupQuickCreateModal } from "@/components/SubstitutionGroupQuickCreateModal";
+import type { TenantAuthOptions } from "@/lib/api-client";
 import type { InventoryItemDto } from "@/lib/f3-api";
+import { formatUnitCostRp } from "@/lib/number-format";
 import type {
   PlanSimulationOutputDto,
   SubstitutionGroupDto,
 } from "@/lib/product-studio-api";
 import {
+  applySubGroupSelectValue,
   COST_SOURCE_LABELS,
   formatPct,
   formatQty,
   formatRp,
   makeEmptyLine,
   NUM_INPUT_CLS,
+  resolveSubGroupSelectValue,
   sanitizeDecimalInput,
   STUDIO_FIELD_GUIDES,
   zeroSelectInputProps,
   type PlanFormLine,
 } from "./plan-helpers";
 import { StudioFieldLabel } from "./StudioFieldLabel";
+import { SubstitutionAlternativesPreview } from "./SubstitutionAlternativesPreview";
 
 interface PlanRecipeLinesTabProps {
+  auth: TenantAuthOptions;
   lines: PlanFormLine[];
   items: InventoryItemDto[];
   substitutionGroups: SubstitutionGroupDto[];
@@ -43,6 +51,7 @@ interface PlanRecipeLinesTabProps {
 }
 
 export function PlanRecipeLinesTab({
+  auth,
   lines,
   items,
   substitutionGroups,
@@ -51,6 +60,10 @@ export function PlanRecipeLinesTab({
   onChangeLines,
   onOpenPriceDrawer,
 }: PlanRecipeLinesTabProps) {
+  const [quickSgLineIdx, setQuickSgLineIdx] = useState<number | null>(null);
+  const [whatIfOpenKeys, setWhatIfOpenKeys] = useState<Record<string, boolean>>({});
+  const [showFlowInfo, setShowFlowInfo] = useState(true);
+
   const usableItems = items.filter((it) => it.item_type !== "FINISHED_GOOD");
   const itemOptions = usableItems.map((it) => ({
     value: it.id,
@@ -59,13 +72,9 @@ export function PlanRecipeLinesTab({
         ? "Sub-Resep"
         : it.item_type === "PACKAGING"
           ? "Kemasan"
-          : `Ref ${formatRp(it.reference_unit_cost)}`
+          : `Ref ${formatUnitCostRp(it.reference_unit_cost)}`
     }`,
   }));
-  const sgOptions = [
-    { value: "", label: "Tanpa grup substitusi" },
-    ...substitutionGroups.map((g) => ({ value: g.id, label: g.name })),
-  ];
 
   const updateLine = (idx: number, patch: Partial<PlanFormLine>) => {
     onChangeLines(lines.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
@@ -88,7 +97,7 @@ export function PlanRecipeLinesTab({
             Komposisi Bahan, Kemasan &amp; Harga Supplier
           </h2>
           <p className="text-xs text-[var(--text-muted)]">
-            Klik <strong>Harga</strong> di tiap baris untuk membandingkan penawaran pemasok, histori PO 180 hari, dan bahan pengganti.
+            Harga ditarik otomatis dari database. Klik <strong>Harga</strong> untuk membandingkan quote pemasok &amp; histori PO 180 hari.
           </p>
           <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[10.5px]">
             <Link
@@ -107,6 +116,13 @@ export function PlanRecipeLinesTab({
               Sumber: Grup Substitusi
               <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
             </Link>
+            <button
+              type="button"
+              onClick={() => setShowFlowInfo((p) => !p)}
+              className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-medium text-[var(--text-muted)] hover:text-[var(--primary)]"
+            >
+              {showFlowInfo ? "Sembunyikan Alur" : "Lihat Alur Data"}
+            </button>
           </div>
         </div>
         {!disabled ? (
@@ -121,6 +137,13 @@ export function PlanRecipeLinesTab({
           </ActionButton>
         ) : null}
       </div>
+
+      {showFlowInfo ? (
+        <div className="rounded-xl border border-[var(--border)]/80 bg-[var(--surface-elevated)]/30 px-3 py-2 text-[11px] text-[var(--text-muted)]">
+          <strong className="text-[var(--text)]">Alur Otomatis:</strong>{" "}
+          Katalog Bahan → Grup Substitusi (M:N) → Penawaran Supplier &amp; PO → Simulasi HPP Terbaik / Aktif / Terburuk.
+        </div>
+      ) : null}
 
       {simulation?.all_lines_packaging_warning ? (
         <div className="flex items-start gap-2 rounded-xl border border-[var(--warning)]/50 bg-[var(--warning-bg)]/55 p-3 text-xs text-[var(--warning-fg)]">
@@ -155,6 +178,21 @@ export function PlanRecipeLinesTab({
               !line.selected_supplier_price_id &&
               refCost <= 0;
 
+            const defaultSgObj = substitutionGroups.find((g) => g.id === item?.substitution_group_id);
+            const effectiveSgId = line.disable_substitution
+              ? ""
+              : line.substitution_group_id || item?.substitution_group_id || "";
+            const effectiveSgObj = substitutionGroups.find((g) => g.id === effectiveSgId);
+            const defaultLabel = defaultSgObj
+              ? `Ikut Default Item (${defaultSgObj.name})`
+              : "Ikut Default Item (Tidak ada)";
+            const sgOptions = [
+              { value: "__DEFAULT__", label: defaultLabel },
+              { value: "__DISABLED__", label: "Kunci Tanpa Substitusi (Wajib Bahan Ini)" },
+              ...substitutionGroups.map((g) => ({ value: g.id, label: g.name })),
+            ];
+            const whatIfOpen = Boolean(whatIfOpenKeys[line.key] || line.override_unit_cost.trim());
+
             return (
               <div
                 key={line.key}
@@ -165,11 +203,11 @@ export function PlanRecipeLinesTab({
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)]/60 pb-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[var(--primary)]/15 font-mono text-[10px] font-bold text-[var(--primary)]">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--primary)]/15 font-mono text-[10px] font-bold text-[var(--primary)]">
                       {idx + 1}
                     </span>
-                    <span className="text-xs font-bold text-[var(--text)]">
+                    <span className="truncate text-xs font-bold text-[var(--text)]">
                       {item ? item.name : "Pilih bahan terlebih dahulu"}
                     </span>
                     {item ? (
@@ -179,9 +217,9 @@ export function PlanRecipeLinesTab({
                     ) : null}
                   </div>
                   {lc ? (
-                    <div className="flex items-center gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
-                        {formatQty(lc.total_qty)} {unitLabel} × {formatRp(lc.active_unit_cost)}
+                        {formatQty(lc.total_qty)} {unitLabel} × {formatUnitCostRp(lc.active_unit_cost)}
                       </span>
                       <span className="rounded-lg bg-[var(--primary)]/12 px-2 py-0.5 font-mono font-bold tabular-nums text-[var(--primary)]">
                         {formatRp(lc.batch_cost)} ({formatPct(lc.share_pct)})
@@ -190,8 +228,8 @@ export function PlanRecipeLinesTab({
                   ) : null}
                 </div>
 
-                <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_140px_auto]">
-                  <div className="space-y-1">
+                <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_130px_auto]">
+                  <div className="min-w-0 space-y-1">
                     <StudioFieldLabel label="Bahan / Kemasan / Sub-Resep" />
                     <CraftSelect
                       value={line.inventory_item_id}
@@ -204,7 +242,8 @@ export function PlanRecipeLinesTab({
                           scales_with_yield: picked?.item_type !== "PACKAGING",
                           selected_supplier_price_id: "",
                           override_unit_cost: "",
-                          substitution_group_id: picked?.substitution_group_id ?? "",
+                          substitution_group_id: "",
+                          disable_substitution: false,
                         });
                       }}
                       placeholder="Pilih bahan / kemasan / sub-resep..."
@@ -212,7 +251,7 @@ export function PlanRecipeLinesTab({
                     />
                   </div>
 
-                  <div className="space-y-1">
+                  <div className="min-w-0 space-y-1">
                     <StudioFieldLabel
                       label={`Jumlah (${unitLabel})`}
                       guide={STUDIO_FIELD_GUIDES.qty}
@@ -260,79 +299,101 @@ export function PlanRecipeLinesTab({
                   </div>
                 </div>
 
-                <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_190px_auto_auto]">
-                  <div className="space-y-1">
-                    <StudioFieldLabel
-                      label="Grup Substitusi"
-                      guide={STUDIO_FIELD_GUIDES.subGroup}
-                    />
+                <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <StudioFieldLabel
+                        label="Grup Substitusi"
+                        guide={STUDIO_FIELD_GUIDES.subGroup}
+                      />
+                      {!disabled && !isSubRecipe ? (
+                        <button
+                          type="button"
+                          onClick={() => setQuickSgLineIdx(idx)}
+                          className="text-[10.5px] font-semibold text-[var(--primary)] hover:underline"
+                        >
+                          + Buat Grup
+                        </button>
+                      ) : null}
+                    </div>
                     <CraftSelect
-                      value={line.substitution_group_id}
+                      value={resolveSubGroupSelectValue(line)}
                       disabled={disabled || isSubRecipe}
-                      onChange={(v) => updateLine(idx, { substitution_group_id: v })}
-                      placeholder="Pilih grup substitusi..."
+                      onChange={(v) => updateLine(idx, applySubGroupSelectValue(v))}
+                      placeholder="Pilih mode substitusi..."
                       options={sgOptions}
                     />
                   </div>
 
-                  <div className="space-y-1">
-                    <StudioFieldLabel
-                      label={`Harga Manual (Rp/${unitLabel})`}
-                      guide={STUDIO_FIELD_GUIDES.overridePrice}
-                      align="center"
-                    />
-                    <input
-                      inputMode="decimal"
-                      disabled={disabled || isSubRecipe}
-                      value={line.override_unit_cost}
-                      {...zeroSelectInputProps}
-                      onChange={(e) => updateLine(idx, { override_unit_cost: sanitizeDecimalInput(e.target.value) })}
-                      placeholder={isSubRecipe ? "Dari sub-resep" : `Opsional (Rp/${unitLabel})`}
-                      className={NUM_INPUT_CLS}
-                    />
+                  <div className="min-w-0 space-y-1">
+                    <StudioFieldLabel label="Harga Aktif (DB)" align="left" />
+                    <div className="flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px]">
+                      <span className="font-mono font-bold tabular-nums text-[var(--text)]">
+                        {lc ? `${formatUnitCostRp(lc.active_unit_cost)}/${unitLabel}` : isSubRecipe ? "Auto Sub-Resep" : item ? `${formatUnitCostRp(item.reference_unit_cost)}/${unitLabel}` : "-"}
+                      </span>
+                      {!disabled && !isSubRecipe && item ? (
+                        <button
+                          type="button"
+                          onClick={() => setWhatIfOpenKeys((prev) => ({ ...prev, [line.key]: !whatIfOpen }))}
+                          className="rounded-md border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--primary)] hover:bg-[var(--primary)]/10"
+                        >
+                          {whatIfOpen ? "Tutup" : "What-If"}
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
 
                   <div className="space-y-1">
-                    <StudioFieldLabel
-                      label="Kemasan"
-                      guide={STUDIO_FIELD_GUIDES.isPackaging}
-                      align="right"
-                    />
+                    <StudioFieldLabel label="Kemasan" guide={STUDIO_FIELD_GUIDES.isPackaging} align="right" />
                     <label className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--text)]">
-                      <input
-                        type="checkbox"
-                        disabled={disabled || isSubRecipe}
-                        checked={line.is_packaging}
-                        onChange={(e) =>
-                          updateLine(idx, {
-                            is_packaging: e.target.checked,
-                            scales_with_yield: !e.target.checked,
-                          })
-                        }
-                        className="accent-[var(--primary)]"
-                      />
+                      <input type="checkbox" disabled={disabled || isSubRecipe} checked={line.is_packaging} onChange={(e) => updateLine(idx, { is_packaging: e.target.checked, scales_with_yield: !e.target.checked })} className="accent-[var(--primary)]" />
                       Ya
                     </label>
                   </div>
 
                   <div className="space-y-1">
-                    <StudioFieldLabel
-                      label="Ikut Skala"
-                      guide={STUDIO_FIELD_GUIDES.scalesWithYield}
-                      align="right"
-                    />
+                    <StudioFieldLabel label="Ikut Skala" guide={STUDIO_FIELD_GUIDES.scalesWithYield} align="right" />
                     <label className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--text)]">
-                      <input
-                        type="checkbox"
-                        disabled={disabled}
-                        checked={line.scales_with_yield}
-                        onChange={(e) => updateLine(idx, { scales_with_yield: e.target.checked })}
-                        className="accent-[var(--primary)]"
-                      />
+                      <input type="checkbox" disabled={disabled} checked={line.scales_with_yield} onChange={(e) => updateLine(idx, { scales_with_yield: e.target.checked })} className="accent-[var(--primary)]" />
                       Ya
                     </label>
                   </div>
                 </div>
+
+                {whatIfOpen && !isSubRecipe ? (
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-[var(--primary)]/45 bg-[var(--primary)]/5 px-3 py-2 text-xs">
+                    <span className="font-semibold text-[var(--text)]">Simulasi Harga Lain (What-If):</span>
+                    <input
+                      inputMode="decimal"
+                      disabled={disabled}
+                      value={line.override_unit_cost}
+                      {...zeroSelectInputProps}
+                      onChange={(e) => updateLine(idx, { override_unit_cost: sanitizeDecimalInput(e.target.value) })}
+                      placeholder={`Rp/${unitLabel}`}
+                      className="min-h-8 w-36 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 font-mono text-xs tabular-nums"
+                    />
+                    <span className="text-[11px] text-[var(--text-muted)]">
+                      Tidak mengubah harga master DB; kosongkan untuk kembali ke harga otomatis DB.
+                    </span>
+                  </div>
+                ) : null}
+
+                {item && !isSubRecipe ? (
+                  <SubstitutionAlternativesPreview
+                    activeGroup={effectiveSgObj}
+                    currentItemId={item.id}
+                    baseUnitCode={unitLabel}
+                    disableSubstitution={line.disable_substitution}
+                    disabled={disabled}
+                    onSwapItem={(newId) =>
+                      updateLine(idx, {
+                        inventory_item_id: newId,
+                        selected_supplier_price_id: "",
+                        override_unit_cost: "",
+                      })
+                    }
+                  />
+                ) : null}
 
                 {isRawMarkedPkg ? (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--warning)]/45 bg-[var(--warning-bg)]/50 px-3 py-2 text-[11px] text-[var(--warning-fg)]">
@@ -340,11 +401,7 @@ export function PlanRecipeLinesTab({
                       <strong>{item?.name}</strong> bertipe <strong>Bahan Baku</strong>, tetapi dicentang <strong>Kemasan</strong> sehingga beratnya tidak dihitung.
                     </span>
                     {!disabled ? (
-                      <button
-                        type="button"
-                        onClick={() => updateLine(idx, { is_packaging: false, scales_with_yield: true })}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[var(--surface)] px-2 py-1 text-[10.5px] font-bold text-[var(--text)] shadow-sm hover:opacity-90"
-                      >
+                      <button type="button" onClick={() => updateLine(idx, { is_packaging: false, scales_with_yield: true })} className="inline-flex items-center gap-1 rounded-lg bg-[var(--surface)] px-2 py-1 text-[10.5px] font-bold text-[var(--text)] shadow-sm hover:opacity-90">
                         <Undo2 className="h-3 w-3" aria-hidden="true" />
                         Kembalikan ke Bahan
                       </button>
@@ -367,13 +424,20 @@ export function PlanRecipeLinesTab({
                   {isZeroCost ? <StatusBadge label="Biaya Rp 0" tone="danger" /> : null}
                   {driver?.cheapest_moq_pack_qty ? (
                     <StatusBadge
-                      label={`Termurah MOQ ${formatQty(driver.cheapest_moq_pack_qty)}`}
-                      tone="neutral"
+                      label={
+                        driver.cheapest_moq_exceeds_batch
+                          ? `MOQ ${formatQty(driver.cheapest_moq_pack_qty)} > Qty Batch`
+                          : `Termurah MOQ ${formatQty(driver.cheapest_moq_pack_qty)}`
+                      }
+                      tone={driver.cheapest_moq_exceeds_batch ? "warning" : "neutral"}
                     />
                   ) : null}
                   {driver && Number(driver.potential_saving_batch) > 0 ? (
                     <span className="font-mono text-[var(--success-fg)] tabular-nums">
-                      Hemat s.d. {formatRp(driver.potential_saving_batch)}/batch ({driver.cheapest_label ?? "alternatif"})
+                      {driver.cheapest_is_substitution
+                        ? "Hemat via Substitusi (beda bahan)"
+                        : "Hemat dari Supplier (bahan sama)"}
+                      : {formatRp(driver.potential_saving_batch)}/batch ({driver.cheapest_label ?? "alternatif"})
                     </span>
                   ) : null}
                 </div>
@@ -382,6 +446,20 @@ export function PlanRecipeLinesTab({
           })}
         </div>
       )}
+
+      <SubstitutionGroupQuickCreateModal
+        open={quickSgLineIdx !== null}
+        auth={auth}
+        onClose={() => setQuickSgLineIdx(null)}
+        onCreated={(created) => {
+          if (quickSgLineIdx !== null) {
+            updateLine(quickSgLineIdx, {
+              substitution_group_id: created.id,
+              disable_substitution: false,
+            });
+          }
+        }}
+      />
     </SurfaceCard>
   );
 }
