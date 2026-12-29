@@ -114,6 +114,16 @@ export const MASTER_TAB_LIST: readonly MasterTabMeta[] = [
       { term: "Ongkir Fallback", description: "Jika zona kirim tidak dipilih, tarif default kurir dihitung server-authoritative." },
     ],
   },
+  {
+    slug: "substitution-groups",
+    label: "Grup Substitusi",
+    singular: "Grup Substitusi",
+    description: "Kelompok bahan yang saling menggantikan untuk perbandingan harga otomatis di Kalkulator HPP & Product Studio.",
+    guideItems: [
+      { term: "Sinkronisasi Kode", description: "Mengubah kode grup otomatis memperbarui teks deprecated pada bahan & resep terkait." },
+      { term: "Anti-Duplikasi", description: "Grup yang masih dipakai tidak dapat dihapus sebelum relasinya dilepas." },
+    ],
+  },
 ];
 
 export const COURIER_KIND_OPTIONS = [
@@ -271,6 +281,10 @@ export function validateLightMaster(
     if (!Number.isFinite(fee) || fee < 0) return "Tarif default tidak boleh negatif.";
     const est = Number(v.estimated_minutes ?? 0);
     if (!Number.isFinite(est) || est < 0) return "Estimasi waktu antar tidak boleh negatif.";
+  }
+  if (slug === "substitution-groups") {
+    if (!str("code")) return "Kode grup wajib diisi.";
+    if (!str("name")) return "Nama grup wajib diisi.";
   }
   return null;
 }

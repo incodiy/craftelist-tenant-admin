@@ -38,6 +38,7 @@ describe("profile-config helpers", () => {
       tax_enabled: true,
       tax_rate_pct: "10",
       service_charge_pct: "5",
+      default_benchmark_margin_pct: "36",
       logo_asset_id: null,
       hero_banner_asset_id: null,
       tagline: "Roti hangat setiap pagi.",
@@ -52,6 +53,7 @@ describe("profile-config helpers", () => {
     expect(validateProfileForm({ ...base, timezone: "Mars/Olympus" })).toMatch(/IANA/);
     expect(validateProfileForm({ ...base, tax_rate_pct: "101" })).toMatch(/0 dan 100/);
     expect(validateProfileForm({ ...base, service_charge_pct: "-1" })).toMatch(/0 dan 100/);
+    expect(validateProfileForm({ ...base, default_benchmark_margin_pct: "100" })).toMatch(/0 dan < 100/);
     expect(validateProfileForm({ ...base, brand_primary_color: "red" })).toMatch(/hex/);
     expect(validateProfileForm({ ...base, whatsapp_number: "123" })).toMatch(/WhatsApp/);
     expect(validateProfileForm({ ...base, instagram_handle: "bad handle!" })).toMatch(/Instagram/);
@@ -64,6 +66,7 @@ describe("profile-config helpers", () => {
       tax_enabled: false,
       tax_rate_pct: "0",
       service_charge_pct: "0",
+      default_benchmark_margin_pct: "36",
       logo_asset_id: "asset-1",
       hero_banner_asset_id: "banner-1",
       tagline: "Tagline awal",

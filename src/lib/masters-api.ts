@@ -11,7 +11,8 @@ export type MasterSlug =
   | "payment-methods"
   | "expense-categories"
   | "delivery-zones"
-  | "couriers";
+  | "couriers"
+  | "substitution-groups";
 
 export interface CourierDto extends MasterRecord {
   id: string;

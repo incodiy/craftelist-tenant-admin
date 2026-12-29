@@ -32,6 +32,11 @@ export interface InventoryItemDto {
   default_shelf_life_days?: number | null;
   default_storage_location_id?: string | null;
   substitution_group?: string | null;
+  substitution_group_id?: string | null;
+  substitution_group_code?: string | null;
+  grams_per_base_unit?: string | null;
+  preferred_supplier_id?: string | null;
+  preferred_supplier_name?: string | null;
   image_asset_id?: string | null;
   image_url?: string | null;
 }
@@ -49,6 +54,12 @@ export interface UpsertInventoryItemPayload {
   purchase_unit_id?: string | null;
   default_storage_location_id?: string | null;
   substitution_group?: string | null;
+  substitution_group_id?: string | null;
+  clear_substitution_group?: boolean;
+  grams_per_base_unit?: string | null;
+  clear_grams_per_base_unit?: boolean;
+  preferred_supplier_id?: string | null;
+  clear_preferred_supplier?: boolean;
   image_asset_id?: string | null;
   clear_image?: boolean;
 }
@@ -93,6 +104,7 @@ export interface RecipeIngredientInput {
   scales_with_yield: boolean;
   is_packaging: boolean;
   substitution_group?: string | null;
+  substitution_group_id?: string | null;
 }
 
 export interface RecipeIngredientDto extends RecipeIngredientInput {
@@ -118,6 +130,7 @@ export interface RecipeDto {
   profit_low_pct: string;
   profit_high_pct: string;
   estimated_prep_minutes?: number;
+  bake_loss_pct?: string;
   ingredients: RecipeIngredientDto[];
 }
 
@@ -217,10 +230,12 @@ export interface HppSimulationDto {
   recommended_price_low: string;
   recommended_price_high: string;
   benchmark_price_unit: string;
+  benchmark_margin_pct?: string;
   active_selling_price_low: string;
   total_revenue_low: string;
   net_profit_batch_low: string;
   net_profit_unit_low: string;
+  net_profit_unit_high?: string;
   net_profit_unit_low_rounded: string;
   net_margin_pct_low: string;
   take_home_pay_batch_low: string;
@@ -378,6 +393,7 @@ export function createRecipe(
     profit_low_pct?: string;
     profit_high_pct?: string;
     estimated_prep_minutes?: number;
+    bake_loss_pct?: string;
     ingredients: RecipeIngredientInput[];
   },
 ) {
@@ -400,6 +416,7 @@ export function updateRecipe(
     profit_low_pct?: string;
     profit_high_pct?: string;
     estimated_prep_minutes?: number;
+    bake_loss_pct?: string;
     ingredients: RecipeIngredientInput[];
   },
 ) {

@@ -434,5 +434,41 @@ export function getMasterColumns(slug: MasterSlug): CraftTableProps<MasterTableR
           render: (v) => <StatusBadge label={v ? "Aktif" : "Nonaktif"} tone={v ? "success" : "neutral"} dot />,
         },
       ];
+    case "substitution-groups":
+      return [
+        {
+          key: "code",
+          label_id: "Kode Grup",
+          label_en: "Code",
+          sortable: true,
+          render: (v) => <span className="font-mono text-xs font-bold text-[var(--primary)]">{String(v)}</span>,
+        },
+        {
+          key: "name",
+          label_id: "Nama Grup",
+          label_en: "Name",
+          sortable: true,
+          render: (_v, r) => (
+            <div>
+              <p className="text-xs font-semibold text-[var(--text)]">{String(r.name ?? "")}</p>
+              {r.description ? <p className="text-[10px] text-[var(--text-muted)]">{String(r.description)}</p> : null}
+            </div>
+          ),
+        },
+        {
+          key: "usage_count",
+          label_id: "Dipakai",
+          label_en: "Usage",
+          sortable: true,
+          render: (v) => <span className="font-mono text-xs tabular-nums">{String(v ?? 0)} relasi</span>,
+        },
+        {
+          key: "is_active",
+          label_id: "Status",
+          label_en: "Status",
+          sortable: true,
+          render: (v) => <StatusBadge label={v ? "Aktif" : "Nonaktif"} tone={v ? "success" : "neutral"} dot />,
+        },
+      ];
   }
 }

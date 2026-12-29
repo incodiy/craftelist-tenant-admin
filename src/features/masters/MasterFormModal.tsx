@@ -18,6 +18,7 @@ import {
 } from "@/lib/masters-api";
 import { listOutlets } from "@/lib/outlets-api";
 import { MasterCourierFields } from "./MasterCourierFields";
+import { MasterSubGroupFields } from "./MasterSubGroupFields";
 import {
   CATEGORY_SCOPE_OPTIONS,
   diffMasterPatch,
@@ -53,6 +54,8 @@ function buildInitialState(slug: MasterSlug, row?: MasterRecord | null): Record<
         default_fee: "0", estimated_minutes: "30",
         contact_name: "", contact_phone: "", vehicle_info: "", is_active: true,
       };
+    case "substitution-groups":
+      return { code: "", name: "", description: "", is_active: true };
     default:
       return {};
   }
@@ -129,6 +132,13 @@ function normalizePayload(slug: MasterSlug, form: Record<string, unknown>): Reco
         contact_phone: s("contact_phone") || null,
         vehicle_info: s("vehicle_info") || null,
         is_active: Boolean(form.is_active),
+      };
+    case "substitution-groups":
+      return {
+        code: s("code").toUpperCase(),
+        name: s("name"),
+        description: s("description") || null,
+        is_active: form.is_active !== false,
       };
     default:
       return form;
@@ -240,6 +250,10 @@ export function MasterFormModal({
       if (slug === "couriers" && patch.outlet_id === null) {
         patch.clear_outlet = true;
         delete patch.outlet_id;
+      }
+      if (slug === "substitution-groups" && patch.description === null) {
+        patch.clear_description = true;
+        delete patch.description;
       }
       if (Object.keys(patch).length === 0) {
         throw new Error("Tidak ada perubahan untuk disimpan.");
@@ -466,25 +480,15 @@ export function MasterFormModal({
         ) : null}
 
         {slug === "couriers" ? (
-          <MasterCourierFields
-            form={form}
-            outletOpts={outletOpts}
-            inputCls={inputCls}
-            setField={setField}
-          />
+          <MasterCourierFields form={form} outletOpts={outletOpts} inputCls={inputCls} setField={setField} />
+        ) : null}
+        {slug === "substitution-groups" ? (
+          <MasterSubGroupFields form={form} inputCls={inputCls} setField={setField} />
         ) : null}
 
         <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-elevated)]"
-          >
-            Batal
-          </button>
-          <ActionButton type="submit" disabled={saveMut.isPending} className="h-10">
-            {saveMut.isPending ? "Menyimpan..." : editing ? "Simpan Perubahan" : "Simpan Data"}
-          </ActionButton>
+          <button type="button" onClick={onClose} className="inline-flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-elevated)]">Batal</button>
+          <ActionButton type="submit" disabled={saveMut.isPending} className="h-10">{saveMut.isPending ? "Menyimpan..." : editing ? "Simpan Perubahan" : "Simpan Data"}</ActionButton>
         </div>
       </form>
     </DetailDrawer>

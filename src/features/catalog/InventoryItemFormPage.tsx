@@ -28,6 +28,9 @@ import {
 } from "@/lib/f3-api";
 import { ALLOWED_PUBLIC_IMAGE_MIMES, uploadPublicImage } from "@/lib/media-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
+import { listMasterRecords } from "@/lib/masters-api";
+import { listSubstitutionGroups } from "@/lib/product-studio-api";
+import { ItemPriceIntelCard } from "./ItemPriceIntelCard";
 
 const ITEM_TYPE_META: Record<InventoryItemType, { label: string; tone: StatusTone }> = {
   RAW_MATERIAL: { label: "Bahan Baku", tone: "info" },
@@ -71,6 +74,9 @@ export function InventoryItemFormPage({
   const [packSize, setPackSize] = useState("1");
   const [minStock, setMinStock] = useState("0");
   const [shelfLife, setShelfLife] = useState("");
+  const [gramsPerUnit, setGramsPerUnit] = useState("");
+  const [prefSupplierId, setPrefSupplierId] = useState("");
+  const [subGroupId, setSubGroupId] = useState("");
   const [subGroup, setSubGroup] = useState("");
   const [imageAssetId, setImageAssetId] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
@@ -94,6 +100,16 @@ export function InventoryItemFormPage({
     queryFn: () => tenantRequest<MasterRefItem[]>("/masters/units?page=1&per_page=100", { method: "GET" }, auth),
     enabled: Boolean(accessToken && activeTenantId),
   });
+  const suppliersQuery = useQuery({
+    queryKey: ["tenant", "masters", activeTenantId, "suppliers", "all"],
+    queryFn: () => listMasterRecords(auth, "suppliers", { page: 1, perPage: 100 }),
+    enabled: Boolean(accessToken && activeTenantId),
+  });
+  const sgQuery = useQuery({
+    queryKey: ["tenant", "substitution-groups", activeTenantId],
+    queryFn: () => listSubstitutionGroups(auth),
+    enabled: Boolean(accessToken && activeTenantId),
+  });
 
   const existing = mode === "edit" ? itemQuery.data?.data : undefined;
 
@@ -108,6 +124,9 @@ export function InventoryItemFormPage({
     setPackSize(String(existing.pack_size_base_qty ?? "1"));
     setMinStock(String(existing.min_stock_alert ?? "0"));
     setShelfLife(existing.default_shelf_life_days != null ? String(existing.default_shelf_life_days) : "");
+    setGramsPerUnit(existing.grams_per_base_unit ?? "");
+    setPrefSupplierId(existing.preferred_supplier_id ?? "");
+    setSubGroupId(existing.substitution_group_id ?? "");
     setSubGroup(existing.substitution_group ?? "");
     setImageAssetId(existing.image_asset_id ?? null);
     setImageUrl(existing.image_url ?? null);
@@ -142,7 +161,13 @@ export function InventoryItemFormPage({
         default_shelf_life_days: shelfLife.trim() ? Number(shelfLife.trim()) : null,
         purchase_unit_id: existing?.purchase_unit_id ?? null,
         default_storage_location_id: existing?.default_storage_location_id ?? null,
-        substitution_group: subGroup.trim() || null,
+        substitution_group: subGroupId ? null : (subGroup.trim() || null),
+        substitution_group_id: subGroupId || null,
+        clear_substitution_group: mode === "edit" && !subGroupId && !subGroup.trim(),
+        grams_per_base_unit: gramsPerUnit.trim() || null,
+        clear_grams_per_base_unit: mode === "edit" && !gramsPerUnit.trim(),
+        preferred_supplier_id: prefSupplierId || null,
+        clear_preferred_supplier: mode === "edit" && !prefSupplierId,
         image_asset_id: clearImage ? null : imageAssetId,
         clear_image: mode === "edit" ? clearImage : undefined,
       };
@@ -212,6 +237,8 @@ export function InventoryItemFormPage({
 
       {catsQuery.isError ? <ErrorState message={catsQuery.error.message} onRetry={() => void catsQuery.refetch()} /> : null}
       {unitsQuery.isError ? <ErrorState message={unitsQuery.error.message} onRetry={() => void unitsQuery.refetch()} /> : null}
+      {suppliersQuery.isError ? <ErrorState message={suppliersQuery.error.message} onRetry={() => void suppliersQuery.refetch()} /> : null}
+      {sgQuery.isError ? <ErrorState message={sgQuery.error.message} onRetry={() => void sgQuery.refetch()} /> : null}
 
       <form
         onSubmit={(e: FormEvent) => {
@@ -236,9 +263,11 @@ export function InventoryItemFormPage({
               <CraftSelect id="inv-item-type" label="Jenis Item" value={itemType} onChange={(v) => setItemType(v as InventoryItemType)} options={ITEM_TYPE_OPTIONS} />
               <CraftSelect id="inv-item-cat" label="Kategori" value={effectiveCatId} onChange={setCategoryId} placeholder="Pilih kategori" options={(catsQuery.data?.data ?? []).map((c) => ({ value: c.id, label: c.name }))} />
               <CraftSelect id="inv-item-unit" label="Satuan Dasar" value={effectiveUnitId} onChange={setUnitId} placeholder="Pilih satuan" options={(unitsQuery.data?.data ?? []).map((u) => ({ value: u.id, label: u.code ? `${u.code} — ${u.name}` : u.name }))} />
+              <CraftSelect id="inv-item-sg" label="Grup Substitusi (opsional)" value={subGroupId} onChange={(v) => { setSubGroupId(v); if (!v) setSubGroup(""); }} placeholder="Tanpa grup substitusi" options={[{ value: "", label: "Tanpa grup substitusi" }, ...(sgQuery.data?.data ?? []).map((g) => ({ value: g.id, label: `${g.code} — ${g.name}` }))]} />
+              <CraftSelect id="inv-item-pref-sup" label="Pemasok Utama (opsional)" value={prefSupplierId} onChange={setPrefSupplierId} placeholder="Pilih pemasok utama" options={[{ value: "", label: "Tidak ditentukan" }, ...(suppliersQuery.data?.data ?? []).map((s) => ({ value: s.id, label: `${String(s.code)} — ${String(s.name)}` }))]} />
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[var(--text)]">Grup Substitusi (opsional)</label>
-                <input value={subGroup} onChange={(e) => setSubGroup(e.target.value)} placeholder="Contoh: COKELAT_BUBUK" className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+                <label className="block text-xs font-semibold text-[var(--text)]">Berat Gram / Unit Dasar (opsional)</label>
+                <input value={gramsPerUnit} onChange={(e) => setGramsPerUnit(e.target.value)} placeholder="Mis. 50 (butir) / 1000 (kg)" className={NUM_INPUT} />
               </div>
             </div>
           </SurfaceCard>
@@ -304,6 +333,7 @@ export function InventoryItemFormPage({
               }
             />
           </SurfaceCard>
+          {mode === "edit" && itemId ? <ItemPriceIntelCard itemId={itemId} auth={auth} /> : null}
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">

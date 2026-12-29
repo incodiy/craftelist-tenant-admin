@@ -21,6 +21,7 @@ import {
 } from "@/lib/masters-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { canManageMasters, diffMasterPatch } from "./masters-config";
+import { SupplierPricesSection } from "./SupplierPricesSection";
 
 type FeedbackState = { kind: "success" | "error"; text: string } | null;
 
@@ -147,6 +148,7 @@ export function SupplierFormPage({
     "min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text)] focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20";
 
   return (
+    <div className="space-y-5">
     <form
       onSubmit={(e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -243,5 +245,9 @@ export function SupplierFormPage({
         </aside>
       </div>
     </form>
+    {mode === "edit" && supplierId && (!activeRole || activeRole.toUpperCase() === "OWNER") ? (
+      <SupplierPricesSection supplierId={supplierId} auth={auth} />
+    ) : null}
+    </div>
   );
 }

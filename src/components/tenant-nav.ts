@@ -121,6 +121,12 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Kalkulator HPP",
         icon: "M9 7h6m-6 4h6m-6 4h2m4 0h.01M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z",
       },
+      {
+        href: "/catalog/plans",
+        label: "Rencana Produk",
+        allowedRoles: ["OWNER"],
+        icon: "M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2m-6 9 2 2 4-4",
+      },
     ],
   },
   {

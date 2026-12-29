@@ -24,6 +24,7 @@ import {
   type RecipeIngredientInput,
 } from "@/lib/f3-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
+import { listSubstitutionGroups } from "@/lib/product-studio-api";
 
 interface FeedbackState {
   kind: "success" | "error";
@@ -61,6 +62,7 @@ export function RecipeFormPage({
   const [mult, setMult] = useState("1");
   const [yieldQty, setYieldQty] = useState("1");
   const [estPrepMinutes, setEstPrepMinutes] = useState("0");
+  const [bakeLossPct, setBakeLossPct] = useState("0");
   const [laborLow, setLaborLow] = useState("20");
   const [laborHigh, setLaborHigh] = useState("30");
   const [opsLow, setOpsLow] = useState("10");
@@ -83,6 +85,11 @@ export function RecipeFormPage({
     queryFn: () => listRecipes(auth),
     enabled: mode === "edit" && Boolean(accessToken && activeTenantId),
   });
+  const sgQuery = useQuery({
+    queryKey: ["tenant", "substitution-groups", activeTenantId],
+    queryFn: () => listSubstitutionGroups(auth),
+    enabled: Boolean(accessToken && activeTenantId),
+  });
 
   const existingRecipe = useMemo(() => {
     if (mode !== "edit" || !recipeId) return undefined;
@@ -96,6 +103,7 @@ export function RecipeFormPage({
     setMult(String(existingRecipe.base_recipe_multiplier ?? "1"));
     setYieldQty(String(existingRecipe.expected_yield_qty ?? "1"));
     setEstPrepMinutes(String(existingRecipe.estimated_prep_minutes ?? 0));
+    setBakeLossPct(String(existingRecipe.bake_loss_pct ?? "0"));
     setLaborLow(String(existingRecipe.labor_low_pct ?? "20"));
     setLaborHigh(String(existingRecipe.labor_high_pct ?? "30"));
     setOpsLow(String(existingRecipe.ops_low_pct ?? "10"));
@@ -111,6 +119,7 @@ export function RecipeFormPage({
             scales_with_yield: Boolean(i.scales_with_yield),
             is_packaging: Boolean(i.is_packaging),
             substitution_group: i.substitution_group ?? "",
+            substitution_group_id: i.substitution_group_id ?? "",
           }))
         : [{ ...DEFAULT_ING }],
     );
@@ -130,6 +139,7 @@ export function RecipeFormPage({
         base_recipe_multiplier: mult.trim() || "1",
         expected_yield_qty: yieldQty.trim() || "1",
         estimated_prep_minutes: Math.max(0, Math.min(10080, Math.floor(Number(estPrepMinutes) || 0))),
+        bake_loss_pct: bakeLossPct.trim() || "0",
         labor_low_pct: laborLow.trim() || "20",
         labor_high_pct: laborHigh.trim() || "30",
         ops_low_pct: opsLow.trim() || "10",
@@ -141,7 +151,8 @@ export function RecipeFormPage({
           .filter((i) => i.inventory_item_id)
           .map((i) => ({
             ...i,
-            substitution_group: i.substitution_group?.trim() || null,
+            substitution_group: i.substitution_group_id ? null : (i.substitution_group?.trim() || null),
+            substitution_group_id: i.substitution_group_id || null,
           })),
       };
       return mode === "edit" && recipeId
@@ -245,6 +256,9 @@ export function RecipeFormPage({
       {itemsQuery.isError ? (
         <ErrorState message={itemsQuery.error.message} onRetry={() => void itemsQuery.refetch()} />
       ) : null}
+      {sgQuery.isError ? (
+        <ErrorState message={sgQuery.error.message} onRetry={() => void sgQuery.refetch()} />
+      ) : null}
 
       <form
         onSubmit={(e: FormEvent) => {
@@ -273,7 +287,7 @@ export function RecipeFormPage({
                 <label className="block text-xs font-semibold text-[var(--text)]">Hasil (Yield)</label>
                 <input value={yieldQty} onChange={(e) => setYieldQty(e.target.value)} required className={NUM_INPUT} />
               </div>
-              <div className="space-y-1.5 sm:col-span-2">
+              <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-[var(--text)]">
                   Estimasi Waktu Produksi Batch (menit)
                 </label>
@@ -286,9 +300,17 @@ export function RecipeFormPage({
                   placeholder="Mis. 180 menit (mixing + proofing + oven)"
                   className={NUM_INPUT}
                 />
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  Dipakai Web POS untuk menyarankan tanggal mulai pengerjaan (Start Date) pesanan Pre-Order.
-                </p>
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-[var(--text)]">
+                  Susut Panggang (%)
+                </label>
+                <input
+                  value={bakeLossPct}
+                  onChange={(e) => setBakeLossPct(e.target.value)}
+                  placeholder="0 – 99"
+                  className={NUM_INPUT}
+                />
               </div>
             </div>
           </SurfaceCard>
@@ -335,11 +357,12 @@ export function RecipeFormPage({
                     required
                     className="min-h-10 w-24 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs tabular-nums"
                   />
-                  <input
-                    value={ing.substitution_group ?? ""}
-                    onChange={(e) => updateIng(idx, { substitution_group: e.target.value })}
+                  <CraftSelect
+                    value={ing.substitution_group_id ?? ""}
+                    onChange={(v) => updateIng(idx, { substitution_group_id: v, substitution_group: "" })}
                     placeholder="Grup substitusi"
-                    className="min-h-10 w-36 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs"
+                    className="min-w-40"
+                    options={[{ value: "", label: "Tanpa grup" }, ...(sgQuery.data?.data ?? []).map((g) => ({ value: g.id, label: g.code }))]}
                   />
                   <label className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium">
                     <input type="checkbox" checked={ing.is_packaging} onChange={(e) => updateIng(idx, { is_packaging: e.target.checked, scales_with_yield: !e.target.checked })} className="accent-[var(--primary)]" />

@@ -12,16 +12,18 @@ import {
 } from "../src/features/masters/masters-config";
 
 describe("masters-config helpers", () => {
-  it("lists all 11 dynamic master entities with dedicated form flags", () => {
-    expect(MASTER_TAB_LIST).toHaveLength(11);
+  it("lists all 12 dynamic master entities with dedicated form flags", () => {
+    expect(MASTER_TAB_LIST).toHaveLength(12);
     expect(getMasterTabMeta("suppliers").dedicatedForm).toBe(true);
     expect(getMasterTabMeta("payment-methods").dedicatedForm).toBe(true);
     expect(getMasterTabMeta("warehouses").dedicatedForm).toBeUndefined();
     expect(isMasterSlug("units")).toBe(true);
     expect(isMasterSlug("couriers")).toBe(true);
+    expect(isMasterSlug("substitution-groups")).toBe(true);
     expect(isMasterSlug("unknown-slug")).toBe(false);
     expect(getMasterTabMeta("delivery-zones").label).toBe("Zona Kirim");
     expect(getMasterTabMeta("couriers").label).toBe("Kurir & Pengiriman");
+    expect(getMasterTabMeta("substitution-groups").label).toBe("Grup Substitusi");
   });
 
   it("maps raw technical enum values to Indonesian labels", () => {
@@ -183,6 +185,12 @@ describe("masters-config helpers", () => {
         courier_kind: "INTERNAL",
       }),
     ).toBe("Kode kurir wajib diisi.");
+    expect(
+      validateLightMaster("substitution-groups", { code: "KEJU", name: "Keju" }),
+    ).toBeNull();
+    expect(
+      validateLightMaster("substitution-groups", { code: "", name: "Keju" }),
+    ).toBe("Kode grup wajib diisi.");
     expect(
       validateLightMaster("couriers", {
         code: "KUR-1",

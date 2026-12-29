@@ -29,6 +29,7 @@ import { tenantRequest } from "@/lib/api-client";
 import { uploadPublicImage } from "@/lib/media-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { SettingsSubNav, type SettingsFeedbackState } from "./SettingsSubNav";
+import { TenantBenchmarkMarginField } from "./TenantBenchmarkMarginField";
 import {
   canEditProfile,
   diffProfilePatch,
@@ -47,6 +48,7 @@ interface TenantProfileDto {
   tax_enabled: boolean;
   tax_rate_pct: string;
   service_charge_pct: string;
+  default_benchmark_margin_pct?: string;
   status: string;
   white_label_enabled: boolean;
   logo_asset_id?: string | null;
@@ -84,6 +86,7 @@ export function TenantProfileForm() {
   const [taxEnabled, setTaxEnabled] = useState(false);
   const [taxRate, setTaxRate] = useState("0");
   const [servicePct, setServicePct] = useState("0");
+  const [benchmarkMargin, setBenchmarkMargin] = useState("36");
   const [logoAssetId, setLogoAssetId] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [heroBannerAssetId, setHeroBannerAssetId] = useState<string | null>(null);
@@ -105,6 +108,7 @@ export function TenantProfileForm() {
       tax_enabled: p.tax_enabled,
       tax_rate_pct: p.tax_rate_pct,
       service_charge_pct: p.service_charge_pct,
+      default_benchmark_margin_pct: p.default_benchmark_margin_pct ?? "36",
       logo_asset_id: p.logo_asset_id ?? null,
       hero_banner_asset_id: p.hero_banner_asset_id ?? null,
       tagline: p.tagline ?? "",
@@ -120,6 +124,7 @@ export function TenantProfileForm() {
     setTaxEnabled(vals.tax_enabled);
     setTaxRate(vals.tax_rate_pct);
     setServicePct(vals.service_charge_pct);
+    setBenchmarkMargin(vals.default_benchmark_margin_pct);
     setLogoAssetId(vals.logo_asset_id);
     setLogoUrl(p.logo_public_url ?? null);
     setHeroBannerAssetId(vals.hero_banner_asset_id);
@@ -138,6 +143,7 @@ export function TenantProfileForm() {
     tax_enabled: taxEnabled,
     tax_rate_pct: taxRate,
     service_charge_pct: servicePct,
+    default_benchmark_margin_pct: benchmarkMargin,
     logo_asset_id: logoAssetId,
     hero_banner_asset_id: heroBannerAssetId,
     tagline,
@@ -182,16 +188,8 @@ export function TenantProfileForm() {
   if (!accessToken || !activeTenantId) {
     return (
       <SurfaceCard className="mx-auto max-w-lg p-6">
-        <EmptyState
-          title="Sesi tenant belum aktif"
-          description="Masuk terlebih dahulu untuk melihat dan mengubah profil usaha."
-        />
-        <Link
-          href="/login"
-          className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)]"
-        >
-          Masuk ke Craftelist →
-        </Link>
+        <EmptyState title="Sesi tenant belum aktif" description="Masuk terlebih dahulu untuk melihat dan mengubah profil usaha." />
+        <Link href="/login" className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)]">Masuk ke Craftelist →</Link>
       </SurfaceCard>
     );
   }
@@ -456,6 +454,7 @@ export function TenantProfileForm() {
                       className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 font-mono text-xs tabular-nums text-[var(--text)] focus:border-[var(--primary)] focus:outline-none disabled:opacity-60"
                     />
                   </div>
+                  <TenantBenchmarkMarginField value={benchmarkMargin} disabled={!isEditable} onChange={setBenchmarkMargin} />
                 </div>
               </SectionCard>
 

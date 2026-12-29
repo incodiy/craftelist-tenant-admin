@@ -27,7 +27,8 @@ const SALES_TABS: readonly ModuleSubNavItem[] = [
 ];
 
 const PRODUCT_TABS: readonly ModuleSubNavItem[] = [
-  { href: "/catalog", label: "Bahan & Katalog", hint: "Bahan, produk & modifier", Icon: Package },
+  { href: "/catalog", label: "Bahan & Katalog", hint: "Bahan, produk & modifier", Icon: Package, exact: true },
+  { href: "/catalog/plans", label: "Rencana Produk", hint: "R&D, supplier & skenario", Icon: ClipboardCheck },
   { href: "/media", label: "Galeri Media", hint: "Foto, video & aset brand", Icon: FolderOpen },
   { href: "/recipes", label: "Resep & BOM", hint: "Komposisi & sub-resep", Icon: Layers },
   { href: "/hpp-simulator", label: "Kalkulator HPP", hint: "Simulasi biaya & margin", Icon: SlidersHorizontal },

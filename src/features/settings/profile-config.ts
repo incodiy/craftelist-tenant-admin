@@ -16,6 +16,7 @@ export interface TenantProfileFormValues {
   tax_enabled: boolean;
   tax_rate_pct: string;
   service_charge_pct: string;
+  default_benchmark_margin_pct: string;
   logo_asset_id: string | null;
   hero_banner_asset_id: string | null;
   tagline: string;
@@ -74,6 +75,10 @@ export function validateProfileForm(v: TenantProfileFormValues): string | null {
   if (!Number.isFinite(svc) || svc < 0 || svc > 100) {
     return "Biaya layanan (service charge) harus berupa angka antara 0 dan 100.";
   }
+  const bm = Number(v.default_benchmark_margin_pct);
+  if (!Number.isFinite(bm) || bm < 0 || bm >= 100) {
+    return "Margin benchmark harus berupa angka antara 0 dan < 100.";
+  }
   if (v.tagline.trim().length > 180) {
     return "Tagline storefront maksimal 180 karakter.";
   }
@@ -113,6 +118,9 @@ export function diffProfilePatch(
   }
   if (Number(initial.service_charge_pct) !== Number(next.service_charge_pct)) {
     patch.service_charge_pct = next.service_charge_pct.trim();
+  }
+  if (Number(initial.default_benchmark_margin_pct) !== Number(next.default_benchmark_margin_pct)) {
+    patch.default_benchmark_margin_pct = next.default_benchmark_margin_pct.trim();
   }
   if (initial.logo_asset_id !== next.logo_asset_id) {
     if (next.logo_asset_id === null) {

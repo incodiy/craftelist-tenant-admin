@@ -1,6 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import {
   CraftInspector,
   CraftInspectTarget,
@@ -27,6 +28,7 @@ import {
 import { ProductSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
 import { TenantScopeBadge } from "@/components/TenantScopeBadge";
+import { createPlanFromRecipe } from "@/lib/product-studio-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 
 function formatDecimalPct(raw: string): string {
@@ -59,7 +61,8 @@ const OH_INPUT =
   "min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 font-mono text-xs tabular-nums";
 
 export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: string }) {
-  const { accessToken, activeTenantId, hydrate } = useTenantContextStore();
+  const router = useRouter();
+  const { accessToken, activeTenantId, activeRole, hydrate } = useTenantContextStore();
   useEffect(() => {
     hydrate();
   }, [hydrate]);
@@ -76,6 +79,13 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
   const [profitLow, setProfitLow] = useState("");
   const [profitHigh, setProfitHigh] = useState("");
   const [subs, setSubs] = useState<Record<string, string>>({});
+  const [cloneErr, setCloneErr] = useState<string | null>(null);
+  const cloneToStudioMut = useMutation({
+    mutationFn: (rid: string) => createPlanFromRecipe(auth, rid),
+    onSuccess: (res) => router.push(`/catalog/plans/${res.data.id}`),
+    onError: (err) => setCloneErr(err instanceof Error ? err.message : "Gagal membuka di Product Studio."),
+  });
+  const isOwner = !activeRole || activeRole.toUpperCase() === "OWNER";
 
   const hasOverrides = Boolean(
     multOverride.trim() ||
@@ -196,17 +206,30 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
                 </button>
               ) : null}
               {activeRecipe ? (
-                <Link
-                  href={`/recipes/${activeRecipe.id}/edit`}
-                  className="inline-flex min-h-9 items-center rounded-xl border border-[var(--primary)]/40 bg-[var(--primary)]/10 px-3 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)]/20"
-                >
-                  Edit Resep
-                </Link>
+                <>
+                  {isOwner ? (
+                    <button
+                      type="button"
+                      disabled={cloneToStudioMut.isPending}
+                      onClick={() => { setCloneErr(null); cloneToStudioMut.mutate(activeRecipe.id); }}
+                      className="inline-flex min-h-9 cursor-pointer items-center rounded-xl bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--primary-fg)] transition hover:opacity-95 disabled:opacity-60"
+                    >
+                      {cloneToStudioMut.isPending ? "Membuka..." : "Buka di Product Studio"}
+                    </button>
+                  ) : null}
+                  <Link
+                    href={`/recipes/${activeRecipe.id}/edit`}
+                    className="inline-flex min-h-9 items-center rounded-xl border border-[var(--primary)]/40 bg-[var(--primary)]/10 px-3 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)]/20"
+                  >
+                    Edit Resep
+                  </Link>
+                </>
               ) : null}
             </>
           }
         />
         <ProductSubNav />
+        {cloneErr ? <ErrorState message={cloneErr} onRetry={() => activeRecipe && cloneToStudioMut.mutate(activeRecipe.id)} /> : null}
 
         <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
           <SurfaceCard className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
@@ -352,7 +375,7 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
                   <p className={`mt-1 text-2xl font-bold ${isZeroDecimalString(sim.active_selling_price_low) ? "text-[var(--text)]" : sim.negative_margin_warning ? "text-[var(--danger-fg)]" : "text-[var(--success-fg)]"}`}>
                     <MoneyText value={sim.net_profit_unit_low_rounded} />
                   </p>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">Margin: <span className="font-mono tabular-nums">{formatDecimalPct(sim.net_margin_pct_low)}</span> · Jual: <MoneyText value={sim.active_selling_price_low} /></p>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">Margin: <span className="font-mono tabular-nums">{formatDecimalPct(sim.net_margin_pct_low)}</span> · Jual: <MoneyText value={sim.active_selling_price_low} />{sim.net_profit_unit_high ? <> · Laba High: <MoneyText value={sim.net_profit_unit_high} /></> : null}</p>
                 </SurfaceCard>
               </CraftInspectTarget>
 
@@ -366,7 +389,7 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
 
               <CraftInspectTarget id="kpi-rec-price" label="Harga Saran">
                 <SurfaceCard>
-                  <p className="text-xs font-semibold text-[var(--text-muted)]">Harga Saran (Margin 36%)</p>
+                  <p className="text-xs font-semibold text-[var(--text-muted)]">Harga Saran (Margin {sim.benchmark_margin_pct ?? "36"}%)</p>
                   <p className="mt-1 text-2xl font-bold"><MoneyText value={sim.benchmark_price_unit} /></p>
                   <p className="mt-1 text-xs text-[var(--text-muted)]">Saran Rendah: <MoneyText value={sim.recommended_price_low} /></p>
                 </SurfaceCard>

@@ -4033,6 +4033,237 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/masters/substitution-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar grup substitusi bahan dinamis */
+        get: operations["listSubstitutionGroups"];
+        put?: never;
+        /** Tambah grup substitusi bahan */
+        post: operations["createSubstitutionGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/masters/substitution-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail grup substitusi */
+        get: operations["getSubstitutionGroup"];
+        put?: never;
+        post?: never;
+        /** Hapus grup substitusi (409 bila masih dipakai) */
+        delete: operations["deleteSubstitutionGroup"];
+        options?: never;
+        head?: never;
+        /** Perbarui grup substitusi (sinkron dua kolom teks deprecated) */
+        patch: operations["updateSubstitutionGroup"];
+        trace?: never;
+    };
+    "/supplier-item-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar penawaran harga supplier (OWNER only) */
+        get: operations["listSupplierItemPrices"];
+        put?: never;
+        /** Tambah penawaran harga supplier (OWNER only) */
+        post: operations["createSupplierItemPrice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supplier-item-prices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail penawaran supplier */
+        get: operations["getSupplierItemPrice"];
+        put?: never;
+        post?: never;
+        /** Hapus penawaran supplier */
+        delete: operations["deleteSupplierItemPrice"];
+        options?: never;
+        head?: never;
+        /** Perbarui penawaran supplier */
+        patch: operations["updateSupplierItemPrice"];
+        trace?: never;
+    };
+    "/inventory-items/{id}/price-intelligence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Intelijen harga 3-lapis (OWNER only) */
+        get: operations["getItemPriceIntelligence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/product-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar rencana produk R&D (OWNER only) */
+        get: operations["listProductPlans"];
+        put?: never;
+        /** Buat rencana produk R&D baru (OWNER only) */
+        post: operations["createProductPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/product-plans/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simulasi kelayakan Active/Best/Worst stateless (OWNER only) */
+        post: operations["simulateProductPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/product-plans/from-recipe/{recipe_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kloning resep jadi ke draft rencana R&D (422 untuk SUB_RECIPE) */
+        post: operations["createProductPlanFromRecipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/product-plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail rencana produk dan skenario */
+        get: operations["getProductPlan"];
+        put?: never;
+        post?: never;
+        /** Hapus rencana produk draft */
+        delete: operations["deleteProductPlan"];
+        options?: never;
+        head?: never;
+        /** Perbarui header rencana produk */
+        patch: operations["updateProductPlan"];
+        trace?: never;
+    };
+    "/product-plans/{id}/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tambah skenario baru pada rencana */
+        post: operations["createPlanScenario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/product-plans/{id}/scenarios/{sid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Hapus skenario (minimal 1 tersisa) */
+        delete: operations["deletePlanScenario"];
+        options?: never;
+        head?: never;
+        /** Perbarui skenario & baris bahan */
+        patch: operations["updatePlanScenario"];
+        trace?: never;
+    };
+    "/product-plans/{id}/scenarios/{sid}/clone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kloning skenario beserta seluruh baris bahannya */
+        post: operations["clonePlanScenario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/product-plans/{id}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Peluncuran atomik ke katalog aktif (NEW_PRODUCT / ADD_VARIANT) */
+        post: operations["promoteProductPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4407,6 +4638,7 @@ export interface components {
             tax_enabled: boolean;
             tax_rate_pct: components["schemas"]["DecimalString"];
             service_charge_pct: components["schemas"]["DecimalString"];
+            default_benchmark_margin_pct?: components["schemas"]["DecimalString"];
             /** @enum {string} */
             status: "TRIAL" | "ACTIVE" | "GRACE_PERIOD" | "SUSPENDED";
             white_label_enabled: boolean;
@@ -4994,6 +5226,13 @@ export interface components {
             image_url?: string | null;
             base_unit_code?: string;
             base_unit_name?: string;
+            /** Format: uuid */
+            substitution_group_id?: string | null;
+            substitution_group_code?: string | null;
+            grams_per_base_unit?: string | null;
+            /** Format: uuid */
+            preferred_supplier_id?: string | null;
+            preferred_supplier_name?: string | null;
         };
         InventoryItemEnvelope: {
             /** @constant */
@@ -8771,6 +9010,66 @@ export interface components {
             /** Format: date */
             effective_to?: string | null;
             clear_effective_to?: boolean;
+        };
+        SubstitutionGroupDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            description?: string | null;
+            is_active: boolean;
+            usage_count: number;
+        };
+        SupplierItemPriceDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            supplier_id: string;
+            supplier_code: string;
+            supplier_name: string;
+            /** Format: uuid */
+            inventory_item_id: string;
+            item_sku_code: string;
+            item_name: string;
+            base_unit_code: string;
+            pack_size_base_qty: string;
+            pack_price: string;
+            unit_price_base: string;
+            lead_time_days?: number | null;
+            moq_pack_qty?: string | null;
+            is_active: boolean;
+            is_expired: boolean;
+            /** Format: date */
+            quoted_at: string;
+            /** Format: date */
+            expires_at?: string | null;
+            notes?: string | null;
+        };
+        ProductPlanSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            code?: string | null;
+            name: string;
+            /** Format: uuid */
+            category_id: string;
+            category_name: string;
+            /** Format: uuid */
+            output_unit_id: string;
+            output_unit_code: string;
+            /** @enum {string} */
+            status: "DRAFT" | "READY_FOR_LAUNCH" | "LAUNCHED" | "ARCHIVED";
+            estimated_prep_minutes: number;
+            scenario_count: number;
+            /** Format: uuid */
+            launched_product_id?: string | null;
+            /** Format: uuid */
+            launched_variant_id?: string | null;
+            /** Format: uuid */
+            launched_recipe_id?: string | null;
+            /** Format: uuid */
+            launched_scenario_id?: string | null;
+            /** Format: date-time */
+            updated_at: string;
         };
     };
     responses: {
@@ -16570,6 +16869,503 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignedDownloadUrlEnvelope"];
+                };
+            };
+        };
+    };
+    listSubstitutionGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    createSubstitutionGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    getSubstitutionGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    deleteSubstitutionGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    updateSubstitutionGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    listSupplierItemPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    createSupplierItemPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    getSupplierItemPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    deleteSupplierItemPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    updateSupplierItemPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    getItemPriceIntelligence: {
+        parameters: {
+            query?: {
+                lookback_days?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    listProductPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    createProductPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    simulateProductPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    createProductPlanFromRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    getProductPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    deleteProductPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    updateProductPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    createPlanScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    deletePlanScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    updatePlanScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    clonePlanScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    promoteProductPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
                 };
             };
         };
