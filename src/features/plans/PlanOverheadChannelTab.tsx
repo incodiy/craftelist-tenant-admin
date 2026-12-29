@@ -15,7 +15,9 @@ import {
   formatPct,
   formatRp,
   NUM_INPUT_CLS,
+  sanitizeDecimalInput,
   STUDIO_FIELD_GUIDES,
+  zeroSelectInputProps,
   type PlanScenarioFormState,
 } from "./plan-helpers";
 import { StudioFieldLabel } from "./StudioFieldLabel";
@@ -134,10 +136,12 @@ export function PlanOverheadChannelTab({
             <div key={f.key} className="space-y-1">
               <StudioFieldLabel label={f.label} guide={f.guide} />
               <input
+                inputMode="decimal"
                 disabled={disabled}
                 value={String(scenario[f.key] ?? "")}
                 placeholder={f.placeholder}
-                onChange={(e) => onScenarioChange({ [f.key]: e.target.value })}
+                {...zeroSelectInputProps}
+                onChange={(e) => onScenarioChange({ [f.key]: sanitizeDecimalInput(e.target.value) })}
                 className={NUM_INPUT_CLS}
               />
               <p className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">{f.hint}</p>

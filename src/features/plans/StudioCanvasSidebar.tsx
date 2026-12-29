@@ -5,7 +5,10 @@ import { CraftInspectTarget } from "@craftelist/ui";
 import {
   ActionButton,
   AlertTriangle,
+  ChevronDown,
+  ChevronUp,
   ErrorState,
+  Info,
   Package,
   PriceRangeBar,
   SkeletonBlock,
@@ -70,6 +73,13 @@ export function StudioCanvasSidebar({
   const currentSellLo = Number(simulation?.selling_price_low ?? 0);
 
   const [explorePrice, setExplorePrice] = useState<number>(0);
+  const hasSimulation = Boolean(hasLines && simulation);
+  const [guideOpen, setGuideOpen] = useState<boolean>(!hasSimulation);
+
+  useEffect(() => {
+    // Auto-collapse once HPP Aktif per Unit renders; reopen if simulation clears.
+    setGuideOpen(!hasSimulation);
+  }, [hasSimulation]);
 
   useEffect(() => {
     if (!simulation) return;
@@ -77,6 +87,43 @@ export function StudioCanvasSidebar({
     else if (benchPrice > 0) setExplorePrice(benchPrice);
     else setExplorePrice(Math.round(activeHppLow * 1.4));
   }, [simulation?.sku_code, benchPrice, currentSellLo, activeHppLow, Boolean(simulation)]);
+
+  const guideCard = (
+    <SurfaceCard className="p-0 overflow-hidden border-[var(--primary)]/25 bg-[var(--primary)]/5">
+      <button
+        type="button"
+        onClick={() => setGuideOpen((v) => !v)}
+        aria-expanded={guideOpen}
+        className="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition hover:bg-[var(--primary)]/8"
+      >
+        <span className="flex min-w-0 items-center gap-2 text-xs font-bold text-[var(--text)]">
+          <Info className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+          <span className="truncate">Panduan Cepat Product Studio</span>
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-semibold text-[var(--primary)]">
+          {guideOpen ? "Tutup" : "Lihat"}
+          {guideOpen ? (
+            <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+        </span>
+      </button>
+      {guideOpen ? (
+        <div className="space-y-2 border-t border-[var(--primary)]/15 px-4 py-3 text-[11px] leading-relaxed text-[var(--text-muted)]">
+          <p>
+            <strong className="text-[var(--text)]">1. Identitas &amp; Kode:</strong> Ketik nama produk — kode unik otomatis dibuat dan dicek ke katalog.
+          </p>
+          <p>
+            <strong className="text-[var(--text)]">2. Komposisi Bahan:</strong> Tambah bahan, klik <strong>Harga</strong> untuk bandingkan pemasok &amp; substitusi.
+          </p>
+          <p>
+            <strong className="text-[var(--text)]">3. Live Canvas:</strong> Geser slider harga untuk langsung melihat laba/unit, margin %, dan komposisi biaya.
+          </p>
+        </div>
+      ) : null}
+    </SurfaceCard>
+  );
 
   const delta = simulation ? computeDeltaBadge(activeHppLow, prevHppUnitLow) : null;
   const priceStatusTone = !simulation
@@ -136,6 +183,7 @@ export function StudioCanvasSidebar({
     return (
       <div className="space-y-3">
         {previewCard}
+        {guideCard}
         <SurfaceCard className="space-y-3 p-5">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
@@ -181,6 +229,7 @@ export function StudioCanvasSidebar({
   return (
     <div className="space-y-3">
       {previewCard}
+      {guideCard}
 
       {simulation.is_margin_erosion ? (
         <SurfaceCard className="border-[var(--danger)]/45 bg-[var(--danger-bg)]/60 p-3 text-xs text-[var(--danger-fg)]">

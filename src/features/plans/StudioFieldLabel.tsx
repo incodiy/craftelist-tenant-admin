@@ -13,8 +13,8 @@ interface StudioFieldLabelProps {
 }
 
 /**
- * DRY reusable label for Product Studio inputs featuring an accessible portal `InfoTooltip`
- * explaining purpose, units, formula, and cross-field impact.
+ * DRY reusable label for Product Studio inputs featuring a fixed `min-h-6` row
+ * so sibling inputs always align pixel-perfect regardless of badges or action links.
  */
 export function StudioFieldLabel({
   label,
@@ -25,9 +25,9 @@ export function StudioFieldLabel({
   align = "left",
 }: StudioFieldLabelProps) {
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex min-h-6 items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-1">
-        <label htmlFor={htmlFor} className="truncate text-xs font-semibold text-[var(--text)]">
+        <label htmlFor={htmlFor} className="truncate text-xs leading-tight font-semibold text-[var(--text)]">
           {label}
           {required ? <span className="ml-0.5 text-[var(--danger-fg)]">*</span> : null}
         </label>
@@ -40,7 +40,7 @@ export function StudioFieldLabel({
           />
         ) : null}
       </div>
-      {rightSlot ? <div className="shrink-0">{rightSlot}</div> : null}
+      {rightSlot ? <div className="flex shrink-0 items-center">{rightSlot}</div> : null}
     </div>
   );
 }

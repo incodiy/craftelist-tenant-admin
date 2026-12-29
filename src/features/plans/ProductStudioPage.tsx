@@ -9,8 +9,6 @@ import {
   ActionButton,
   ArrowLeft,
   ConfirmDialog,
-  ContextualGuideBanner,
-  CraftSlidingTabs,
   EmptyState,
   ErrorState,
   FeedbackBanner,
@@ -37,6 +35,7 @@ import {
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { IngredientPriceDrawer } from "./IngredientPriceDrawer";
 import {
+  buildConceptNotesDraft,
   defaultScenarioForm,
   formLinesToPayload,
   formToScenarioPatch,
@@ -87,6 +86,7 @@ export function ProductStudioPage({
   const [outputUnitId, setOutputUnitId] = useState("");
   const [estPrepMinutes, setEstPrepMinutes] = useState("0");
   const [planNotes, setPlanNotes] = useState("");
+  const [notesManual, setNotesManual] = useState(mode === "edit");
   const [activeScenId, setActiveScenId] = useState<string>("");
   const [scenForm, setScenForm] = useState<PlanScenarioFormState>(defaultScenarioForm());
   const [hydratedKey, setHydratedKey] = useState("");
@@ -143,6 +143,7 @@ export function ProductStudioPage({
     setOutputUnitId(plan.output_unit_id);
     setEstPrepMinutes(String(plan.estimated_prep_minutes ?? 0));
     setPlanNotes(plan.notes ?? "");
+    setNotesManual(Boolean(plan.notes?.trim()));
     setActiveScenId(chosen.id);
     setScenForm(scenarioToForm(chosen));
     setHydratedKey(nextKey);
@@ -257,7 +258,38 @@ export function ProductStudioPage({
   const cats = catsQ.data?.data ?? [];
   const units = unitsQ.data?.data ?? [];
   const catLabel = cats.find((c) => c.id === categoryId)?.name ?? "";
-  const unitLabel = units.find((u) => u.id === outputUnitId)?.code ?? "";
+  const unitObj = units.find((u) => u.id === outputUnitId);
+  const unitLabel = unitObj?.code ?? "";
+  const unitFullLabel = unitObj ? (unitObj.code ? `${unitObj.name} (${unitObj.code})` : unitObj.name) : "";
+
+  useEffect(() => {
+    if (isLaunched || notesManual) return;
+    const draft = buildConceptNotesDraft({
+      name: planName,
+      code: planCode,
+      categoryName: catLabel,
+      unitLabel: unitFullLabel,
+      fulfillmentMode: scenForm.fulfillment_mode,
+    });
+    setPlanNotes(draft);
+  }, [isLaunched, notesManual, planName, planCode, catLabel, unitFullLabel, scenForm.fulfillment_mode]);
+
+  const handleRegenerateNotes = useCallback(() => {
+    setNotesManual(false);
+    setPlanNotes(
+      buildConceptNotesDraft({
+        name: planName,
+        code: planCode,
+        categoryName: catLabel,
+        unitLabel: unitFullLabel,
+        fulfillmentMode: scenForm.fulfillment_mode,
+      }),
+    );
+  }, [planName, planCode, catLabel, unitFullLabel, scenForm.fulfillment_mode]);
+
+  const handleResetCodeAuto = useCallback(() => {
+    setCodeManual(false);
+  }, []);
   const applySuggested = (price: number) =>
     setScenForm((prev) => ({
       ...prev,
@@ -325,24 +357,14 @@ export function ProductStudioPage({
         <StudioStepperBar
           hasIdentity={Boolean(planName.trim() && categoryId && outputUnitId)}
           hasLines={validLineCount > 0}
+          lineCount={scenForm.lines.length}
           hasPrice={Number(scenForm.selling_price_low) > 0}
           isHealthyMargin={Boolean(simData && !simData.price_not_set && !simData.is_margin_erosion)}
           isLaunched={isLaunched}
+          canPromote={mode === "edit" && !isLaunched && validLineCount > 0}
           activeTab={tab}
           onSelectTab={setTab}
-        />
-
-        <ContextualGuideBanner
-          storageKey="product-studio-v2"
-          compact
-          defaultOpen={mode === "create"}
-          title="Panduan Cepat Product Studio (30 Detik)"
-          summary="Ruang simulasi R&D sebelum produk masuk POS/Storefront. Setiap perubahan langsung menghitung ulang HPP, berat matang, dan margin dari database."
-          items={[
-            { term: "1. Identitas & Kode", description: "Ketik nama produk — kode unik otomatis dibuat dan dicek ke katalog." },
-            { term: "2. Komposisi Bahan", description: "Tambah bahan, cek ikon Harga untuk bandingkan pemasok & bahan pengganti." },
-            { term: "3. Canvas Kanan", description: "Geser slider Harga Jual untuk langsung melihat laba/unit, margin %, dan komposisi biaya." },
-          ]}
+          onOpenPromote={() => setPromoteOpen(true)}
         />
 
         {mode === "edit" && plan ? (
@@ -375,28 +397,20 @@ export function ProductStudioPage({
 
         <div className={`grid items-start gap-5 ${isFullscreen ? "lg:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_460px]" : "lg:grid-cols-[minmax(0,1fr)_400px]"}`}>
           <div className="min-w-0 space-y-4">
-            <CraftSlidingTabs
-              activeId={tab}
-              onChange={setTab}
-              tabs={[
-                { id: "target", label: "Target & Skala" },
-                { id: "lines", label: `Komposisi & Harga (${scenForm.lines.length})` },
-                { id: "overhead", label: "Overhead & Fee Kanal" },
-              ]}
-            />
             {tab === "target" ? (
               <PlanTargetTab
                 planCode={planCode} planName={planName} categoryId={categoryId} outputUnitId={outputUnitId}
                 estPrepMinutes={estPrepMinutes} planNotes={planNotes} categories={cats} units={units}
                 scenario={scenForm} simulation={simData} codeCheck={codeCheck} codeChecking={codeChecking}
-                disabled={isLaunched} onGenerateCode={handleGenerateCode}
+                codeManual={codeManual} disabled={isLaunched} onGenerateCode={handleGenerateCode}
+                onResetCodeAuto={handleResetCodeAuto} onRegenerateNotes={handleRegenerateNotes}
                 onPlanChange={(p) => {
                   if (p.code !== undefined) { setPlanCode(p.code); setCodeManual(true); }
                   if (p.name !== undefined) setPlanName(p.name);
                   if (p.categoryId !== undefined) setCategoryId(p.categoryId);
                   if (p.outputUnitId !== undefined) setOutputUnitId(p.outputUnitId);
                   if (p.estPrepMinutes !== undefined) setEstPrepMinutes(p.estPrepMinutes);
-                  if (p.notes !== undefined) setPlanNotes(p.notes);
+                  if (p.notes !== undefined) { setPlanNotes(p.notes); setNotesManual(true); }
                 }}
                 onScenarioChange={(p) => setScenForm((prev) => ({ ...prev, ...p }))}
               />

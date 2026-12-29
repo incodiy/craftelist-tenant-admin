@@ -16,8 +16,11 @@ import {
   formatRp,
   FULFILLMENT_OPTIONS,
   NUM_INPUT_CLS,
+  sanitizeDecimalInput,
+  sanitizeIntInput,
   STUDIO_FIELD_GUIDES,
   TEXT_INPUT_CLS,
+  zeroSelectInputProps,
   type PlanScenarioFormState,
 } from "./plan-helpers";
 import { StudioFieldLabel } from "./StudioFieldLabel";
@@ -35,16 +38,12 @@ interface PlanTargetTabProps {
   simulation?: PlanSimulationOutputDto | null;
   codeCheck: CodeSuggestionDto | null;
   codeChecking: boolean;
+  codeManual: boolean;
   disabled?: boolean;
-  onPlanChange: (patch: {
-    code?: string;
-    name?: string;
-    categoryId?: string;
-    outputUnitId?: string;
-    estPrepMinutes?: string;
-    notes?: string;
-  }) => void;
+  onPlanChange: (patch: { code?: string; name?: string; categoryId?: string; outputUnitId?: string; estPrepMinutes?: string; notes?: string }) => void;
   onGenerateCode: () => void;
+  onResetCodeAuto: () => void;
+  onRegenerateNotes: () => void;
   onScenarioChange: (patch: Partial<PlanScenarioFormState>) => void;
 }
 
@@ -61,9 +60,12 @@ export function PlanTargetTab({
   simulation,
   codeCheck,
   codeChecking,
+  codeManual,
   disabled = false,
   onPlanChange,
   onGenerateCode,
+  onResetCodeAuto,
+  onRegenerateNotes,
   onScenarioChange,
 }: PlanTargetTabProps) {
   const bench = Math.round(Number(simulation?.benchmark_price_unit ?? 0));
@@ -88,7 +90,7 @@ export function PlanTargetTab({
           </span>
         </div>
 
-        <div className="grid gap-3.5 sm:grid-cols-2">
+        <div className="grid items-start gap-3.5 sm:grid-cols-2">
           <div className="space-y-1">
             <StudioFieldLabel htmlFor="plan-name" label="Nama Rencana Produk" required />
             <input
@@ -134,15 +136,16 @@ export function PlanTargetTab({
                 disabled={disabled}
                 value={planCode}
                 onChange={(e) => onPlanChange({ code: e.target.value.toUpperCase() })}
-                placeholder="Klik Generate atau ketik..."
+                placeholder={planName.trim() ? "Klik Generate atau ketik..." : "Isi Nama Produk dulu..."}
                 className={`${TEXT_INPUT_CLS} font-mono uppercase`}
               />
               {!disabled ? (
                 <ActionButton
                   type="button"
                   variant="secondary"
+                  disabled={!planName.trim() || codeChecking}
                   onClick={onGenerateCode}
-                  title="Buat kode unik otomatis dari nama produk"
+                  title={planName.trim() ? "Buat kode unik otomatis dari nama produk" : "Isi Nama Rencana Produk terlebih dahulu"}
                   className="min-h-10 shrink-0 gap-1 px-3 text-[11px]"
                 >
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -155,9 +158,18 @@ export function PlanTargetTab({
                 Bentrok dengan {codeCheck.conflict_label}. Klik Generate untuk alternatif unik.
               </p>
             ) : (
-              <p className="text-[10.5px] text-[var(--text-muted)]">
-                Dicek unik ke Rencana Produk, Katalog, dan Varian Aktif.
-              </p>
+              <div className="flex items-center justify-between gap-2 text-[10.5px] text-[var(--text-muted)]">
+                <span>Dicek unik ke Rencana Produk, Katalog, dan Varian Aktif.</span>
+                {!disabled && codeManual && planName.trim() ? (
+                  <button
+                    type="button"
+                    onClick={onResetCodeAuto}
+                    className="shrink-0 font-semibold text-[var(--primary)] hover:underline"
+                  >
+                    Ikut Nama
+                  </button>
+                ) : null}
+              </div>
             )}
           </div>
 
@@ -191,22 +203,34 @@ export function PlanTargetTab({
               disabled={disabled}
               onChange={(v) => onPlanChange({ outputUnitId: v })}
               placeholder="Pilih satuan..."
-              options={units.map((u) => ({
-                value: u.id,
-                label: u.code ? `${u.name} (${u.code})` : u.name,
-              }))}
+              options={units.map((u) => ({ value: u.id, label: u.code ? `${u.name} (${u.code})` : u.name }))}
             />
           </div>
 
           <div className="space-y-1 sm:col-span-2">
-            <StudioFieldLabel htmlFor="plan-notes" label="Catatan Konsep / Target Pasar" />
+            <StudioFieldLabel
+              htmlFor="plan-notes"
+              label="Catatan Konsep / Target Pasar"
+              rightSlot={
+                !disabled ? (
+                  <button
+                    type="button"
+                    onClick={onRegenerateNotes}
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--primary)] hover:underline"
+                  >
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    Susun Otomatis
+                  </button>
+                ) : null
+              }
+            />
             <textarea
               id="plan-notes"
               rows={2}
               disabled={disabled}
               value={planNotes}
               onChange={(e) => onPlanChange({ notes: e.target.value })}
-              placeholder="Mis. Segmentasi oleh-oleh keluarga, tekstur fudgy, target dus isi 8 potong..."
+              placeholder="Otomatis terisi dari Nama, Kode, Kategori & Satuan — bisa Anda ubah bebas..."
               className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-xs text-[var(--text)] focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
             />
           </div>
@@ -241,7 +265,7 @@ export function PlanTargetTab({
           ) : null}
         </div>
 
-        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid items-start gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           <div className="space-y-1">
             <StudioFieldLabel
               htmlFor="scen-name"
@@ -267,9 +291,11 @@ export function PlanTargetTab({
               />
               <input
                 id="scen-mult"
+                inputMode="decimal"
                 disabled={disabled}
                 value={scenario.recipe_multiplier}
-                onChange={(e) => onScenarioChange({ recipe_multiplier: e.target.value })}
+                {...zeroSelectInputProps}
+                onChange={(e) => onScenarioChange({ recipe_multiplier: sanitizeDecimalInput(e.target.value) })}
                 className={NUM_INPUT_CLS}
               />
               <p className="text-[10.5px] text-[var(--text-muted)]">
@@ -287,9 +313,11 @@ export function PlanTargetTab({
               />
               <input
                 id="scen-yield"
+                inputMode="decimal"
                 disabled={disabled}
                 value={scenario.expected_yield_qty}
-                onChange={(e) => onScenarioChange({ expected_yield_qty: e.target.value })}
+                {...zeroSelectInputProps}
+                onChange={(e) => onScenarioChange({ expected_yield_qty: sanitizeDecimalInput(e.target.value) })}
                 className={NUM_INPUT_CLS}
               />
               <p className="text-[10.5px] text-[var(--text-muted)]">
@@ -307,9 +335,11 @@ export function PlanTargetTab({
               />
               <input
                 id="scen-loss"
+                inputMode="decimal"
                 disabled={disabled}
                 value={scenario.bake_loss_pct}
-                onChange={(e) => onScenarioChange({ bake_loss_pct: e.target.value })}
+                {...zeroSelectInputProps}
+                onChange={(e) => onScenarioChange({ bake_loss_pct: sanitizeDecimalInput(e.target.value) })}
                 placeholder="0 – 99"
                 className={NUM_INPUT_CLS}
               />
@@ -329,12 +359,13 @@ export function PlanTargetTab({
             />
             <input
               id="plan-prep"
-              type="number"
-              min={0}
-              max={10080}
+              type="text"
+              inputMode="numeric"
               disabled={disabled}
               value={estPrepMinutes}
-              onChange={(e) => onPlanChange({ estPrepMinutes: e.target.value })}
+              {...zeroSelectInputProps}
+              onChange={(e) => onPlanChange({ estPrepMinutes: sanitizeIntInput(e.target.value) })}
+              placeholder="0"
               className={NUM_INPUT_CLS}
             />
             <p className="text-[10.5px] text-[var(--text-muted)]">
@@ -371,9 +402,11 @@ export function PlanTargetTab({
               />
               <input
                 id="scen-sell-lo"
+                inputMode="decimal"
                 disabled={disabled}
                 value={scenario.selling_price_low}
-                onChange={(e) => onScenarioChange({ selling_price_low: e.target.value })}
+                {...zeroSelectInputProps}
+                onChange={(e) => onScenarioChange({ selling_price_low: sanitizeDecimalInput(e.target.value) })}
                 className={NUM_INPUT_CLS}
               />
               <p className="text-[10.5px] text-[var(--text-muted)]">
@@ -402,9 +435,11 @@ export function PlanTargetTab({
               />
               <input
                 id="scen-sell-hi"
+                inputMode="decimal"
                 disabled={disabled}
                 value={scenario.selling_price_high}
-                onChange={(e) => onScenarioChange({ selling_price_high: e.target.value })}
+                {...zeroSelectInputProps}
+                onChange={(e) => onScenarioChange({ selling_price_high: sanitizeDecimalInput(e.target.value) })}
                 className={NUM_INPUT_CLS}
               />
               <p className="text-[10.5px] text-[var(--text-muted)]">
@@ -422,11 +457,12 @@ export function PlanTargetTab({
               />
               <input
                 id="scen-po-w"
-                type="number"
-                min={1}
+                type="text"
+                inputMode="numeric"
                 disabled={disabled}
                 value={scenario.po_quota_weight}
-                onChange={(e) => onScenarioChange({ po_quota_weight: e.target.value })}
+                {...zeroSelectInputProps}
+                onChange={(e) => onScenarioChange({ po_quota_weight: sanitizeIntInput(e.target.value) })}
                 className={NUM_INPUT_CLS}
               />
             </div>
@@ -439,11 +475,12 @@ export function PlanTargetTab({
               />
               <input
                 id="scen-avg-qty"
-                type="number"
-                min={1}
+                type="text"
+                inputMode="numeric"
                 disabled={disabled}
                 value={scenario.avg_order_qty}
-                onChange={(e) => onScenarioChange({ avg_order_qty: e.target.value })}
+                {...zeroSelectInputProps}
+                onChange={(e) => onScenarioChange({ avg_order_qty: sanitizeIntInput(e.target.value) })}
                 className={NUM_INPUT_CLS}
               />
             </div>

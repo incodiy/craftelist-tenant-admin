@@ -1,3 +1,4 @@
+import type { FocusEvent, MouseEvent } from "react";
 import type {
   CostSourceKind,
   PlanLineInputPayload,
@@ -210,6 +211,67 @@ export function computeDeltaBadge(
     tone: diff > 0 ? "danger" : "success",
   };
 }
+
+/**
+ * Generates a concise Indonesian concept/market draft derived solely from Identity inputs.
+ */
+export function buildConceptNotesDraft(params: {
+  name: string;
+  code: string;
+  categoryName: string;
+  unitLabel: string;
+  fulfillmentMode: string;
+}): string {
+  const name = params.name.trim();
+  const code = params.code.trim();
+  const cat = params.categoryName.trim();
+  const unit = params.unitLabel.trim();
+  if (!name && !code && !cat && !unit) return "";
+  const title = name ? `Rencana produk ${name}` : "Rencana produk baru";
+  const codePart = code ? ` (${code})` : "";
+  const catPart = cat ? ` pada kategori ${cat}` : "";
+  const unitPart = unit ? `, dijual per ${unit}` : "";
+  const modeLabel = FULFILLMENT_LABELS[params.fulfillmentMode] ?? "";
+  const modePart = modeLabel ? ` dengan skema ${modeLabel}` : "";
+  return `${title}${codePart}${catPart}${unitPart}${modePart}.`;
+}
+
+/**
+ * Strips all non-digit characters for integer-only inputs (`type="number"` in Firefox allows letters).
+ */
+export function sanitizeIntInput(raw: string): string {
+  return raw.replace(/\D+/g, "");
+}
+
+/**
+ * Keeps only digits and at most one decimal separator (maps `,` to `.`).
+ */
+export function sanitizeDecimalInput(raw: string): string {
+  const normalized = raw.replace(/,/g, ".").replace(/[^0-9.]/g, "");
+  const dotIdx = normalized.indexOf(".");
+  if (dotIdx === -1) return normalized;
+  return normalized.slice(0, dotIdx + 1) + normalized.slice(dotIdx + 1).replace(/\./g, "");
+}
+
+/**
+ * Automatically selects the input value on focus/click when empty or `<= 0`
+ * so users can immediately type a replacement number without deleting `0` first.
+ */
+export const zeroSelectInputProps = {
+  onFocus: (e: FocusEvent<HTMLInputElement>) => {
+    const raw = e.currentTarget.value.trim();
+    if (raw === "" || (Number.isFinite(Number(raw)) && Number(raw) <= 0)) {
+      try { e.currentTarget.select(); } catch { /* ignore unsupported input selection */ }
+    }
+  },
+  onMouseUp: (e: MouseEvent<HTMLInputElement>) => {
+    const raw = e.currentTarget.value.trim();
+    if (raw === "" || (Number.isFinite(Number(raw)) && Number(raw) <= 0)) {
+      e.preventDefault();
+      try { e.currentTarget.select(); } catch { /* ignore unsupported input selection */ }
+    }
+  },
+};
 
 export function makeEmptyLine(idx: number): PlanFormLine {
   return {

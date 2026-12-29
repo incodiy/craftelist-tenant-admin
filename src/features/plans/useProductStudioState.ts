@@ -73,11 +73,16 @@ export function useStudioCodeCheck(params: {
 
   const handleGenerateCode = useCallback(() => {
     if (!enabled) return;
+    if (!planName.trim()) {
+      setCodeCheck(null);
+      onAutoFill("");
+      return;
+    }
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     setCodeChecking(true);
-    suggestProductPlanCode(auth, { name: planName || "Produk", excludeId: planId }, ctrl.signal)
+    suggestProductPlanCode(auth, { name: planName.trim(), excludeId: planId }, ctrl.signal)
       .then((res) => {
         if (ctrl.signal.aborted) return;
         setCodeCheck(res.data);
@@ -87,21 +92,37 @@ export function useStudioCodeCheck(params: {
       .catch(() => {
         if (!ctrl.signal.aborted) setCodeChecking(false);
       });
-  }, [enabled, auth, planName, planId, onManualGenerate]);
+  }, [enabled, auth, planName, planId, onAutoFill, onManualGenerate]);
 
   useEffect(() => {
     if (!enabled) return;
-    if (!planName.trim() && !planCode.trim()) {
+    const trimmedName = planName.trim();
+    const trimmedCode = planCode.trim();
+
+    // Prevent ghost codes: in auto mode, clearing Nama clears Kode immediately.
+    if (mode === "create" && !codeManual && !trimmedName) {
+      abortRef.current?.abort();
+      setCodeCheck(null);
+      setCodeChecking(false);
+      if (trimmedCode) onAutoFill("");
+      return;
+    }
+    if (!trimmedName && !trimmedCode) {
       setCodeCheck(null);
       return;
     }
+    if (mode === "create" && !codeManual && trimmedName.length < 2) {
+      setCodeCheck(null);
+      return;
+    }
+
     const timer = window.setTimeout(() => {
       abortRef.current?.abort();
       const ctrl = new AbortController();
       abortRef.current = ctrl;
       setCodeChecking(true);
-      const sendCode = mode === "create" && !codeManual ? undefined : planCode.trim() || undefined;
-      suggestProductPlanCode(auth, { name: planName, code: sendCode, excludeId: planId }, ctrl.signal)
+      const sendCode = mode === "create" && !codeManual ? undefined : trimmedCode || undefined;
+      suggestProductPlanCode(auth, { name: trimmedName, code: sendCode, excludeId: planId }, ctrl.signal)
         .then((res) => {
           if (ctrl.signal.aborted) return;
           setCodeCheck(res.data);

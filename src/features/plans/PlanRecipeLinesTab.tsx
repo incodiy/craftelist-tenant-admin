@@ -25,7 +25,9 @@ import {
   formatRp,
   makeEmptyLine,
   NUM_INPUT_CLS,
+  sanitizeDecimalInput,
   STUDIO_FIELD_GUIDES,
+  zeroSelectInputProps,
   type PlanFormLine,
 } from "./plan-helpers";
 import { StudioFieldLabel } from "./StudioFieldLabel";
@@ -217,9 +219,11 @@ export function PlanRecipeLinesTab({
                     />
                     <div className="relative">
                       <input
+                        inputMode="decimal"
                         disabled={disabled}
                         value={line.qty_per_base_recipe}
-                        onChange={(e) => updateLine(idx, { qty_per_base_recipe: e.target.value })}
+                        {...zeroSelectInputProps}
+                        onChange={(e) => updateLine(idx, { qty_per_base_recipe: sanitizeDecimalInput(e.target.value) })}
                         placeholder="0"
                         aria-label={`Jumlah bahan dalam ${unitLabel}`}
                         className={`${NUM_INPUT_CLS} pr-11`}
@@ -278,9 +282,11 @@ export function PlanRecipeLinesTab({
                       align="center"
                     />
                     <input
+                      inputMode="decimal"
                       disabled={disabled || isSubRecipe}
                       value={line.override_unit_cost}
-                      onChange={(e) => updateLine(idx, { override_unit_cost: e.target.value })}
+                      {...zeroSelectInputProps}
+                      onChange={(e) => updateLine(idx, { override_unit_cost: sanitizeDecimalInput(e.target.value) })}
                       placeholder={isSubRecipe ? "Dari sub-resep" : `Opsional (Rp/${unitLabel})`}
                       className={NUM_INPUT_CLS}
                     />

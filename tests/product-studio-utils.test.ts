@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findBreadcrumb, isNavHrefActive } from "../src/components/tenant-nav";
 import {
+  buildConceptNotesDraft,
   computeDeltaBadge,
   defaultScenarioForm,
   formatMinutesLabel,
@@ -10,6 +11,8 @@ import {
   formToScenarioPatch,
   formToSimulatePayload,
   makeEmptyLine,
+  sanitizeDecimalInput,
+  sanitizeIntInput,
   STUDIO_FIELD_GUIDES,
 } from "../src/features/plans/plan-helpers";
 
@@ -56,6 +59,30 @@ describe("product studio plan-helpers", () => {
     ]) {
       expect(STUDIO_FIELD_GUIDES[key]?.body.length).toBeGreaterThan(20);
     }
+  });
+
+  it("builds concept notes draft solely from filled identity fields", () => {
+    expect(
+      buildConceptNotesDraft({ name: "", code: "", categoryName: "", unitLabel: "", fulfillmentMode: "HYBRID" }),
+    ).toBe("");
+    expect(
+      buildConceptNotesDraft({
+        name: "Brownies Fudge",
+        code: "RND-BFP-01",
+        categoryName: "Cake & Kue",
+        unitLabel: "Pieces (pcs)",
+        fulfillmentMode: "HYBRID",
+      }),
+    ).toBe(
+      "Rencana produk Brownies Fudge (RND-BFP-01) pada kategori Cake & Kue, dijual per Pieces (pcs) dengan skema Hybrid (Ready + PO).",
+    );
+  });
+
+  it("sanitizes integer and decimal inputs strictly against alphabetic text", () => {
+    expect(sanitizeIntInput("sdfewadfasdf")).toBe("");
+    expect(sanitizeIntInput("12a3m4")).toBe("1234");
+    expect(sanitizeDecimalInput("abc12,5.9x")).toBe("12.59");
+    expect(sanitizeDecimalInput("48000")).toBe("48000");
   });
 
   it("filters out empty ingredient rows when building simulate and patch payloads", () => {
