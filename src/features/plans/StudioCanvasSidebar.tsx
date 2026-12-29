@@ -12,11 +12,11 @@ import {
   Package,
   PriceRangeBar,
   SkeletonBlock,
-  SlidersHorizontal,
   Sparkles,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import type { TenantAuthOptions } from "@/lib/api-client";
 import type { PlanSimulationOutputDto } from "@/lib/product-studio-api";
 import {
   computeDeltaBadge,
@@ -24,16 +24,24 @@ import {
   formatPct,
   formatRp,
   FULFILLMENT_LABELS,
+  type PlanScenarioFormState,
 } from "./plan-helpers";
+import { StudioBepPanel } from "./StudioBepPanel";
 import { StudioCostChart } from "./StudioCostChart";
+import {
+  resolveInitialExplorePrice,
+  StudioPriceExplorer,
+} from "./StudioPriceExplorer";
 
 interface StudioCanvasSidebarProps {
+  auth: TenantAuthOptions;
   planName: string;
   planCode: string;
   categoryLabel: string;
   unitLabel: string;
   fulfillmentMode: string;
   estPrepMinutes: string;
+  scenario: PlanScenarioFormState;
   simulation?: PlanSimulationOutputDto | null;
   prevHppUnitLow: number | null;
   isLoading: boolean;
@@ -51,12 +59,14 @@ interface StudioCanvasSidebarProps {
  * interactive price-explorer slider, best/worst-case drivers, and honest validity warnings.
  */
 export function StudioCanvasSidebar({
+  auth,
   planName,
   planCode,
   categoryLabel,
   unitLabel,
   fulfillmentMode,
   estPrepMinutes,
+  scenario,
   simulation,
   prevHppUnitLow,
   isLoading,
@@ -69,8 +79,9 @@ export function StudioCanvasSidebar({
 }: StudioCanvasSidebarProps) {
   const activeHppLow = Number(simulation?.active_hpp_unit_low ?? 0);
   const activeHppHigh = Number(simulation?.active_hpp_unit_high ?? 0);
-  const benchPrice = Math.round(Number(simulation?.benchmark_price_unit ?? 0));
-  const currentSellLo = Number(simulation?.selling_price_low ?? 0);
+  const initialMeta = simulation
+    ? resolveInitialExplorePrice(simulation)
+    : { price: 0, label: "Belum dihitung" };
 
   const [explorePrice, setExplorePrice] = useState<number>(0);
   const hasSimulation = Boolean(hasLines && simulation);
@@ -83,10 +94,8 @@ export function StudioCanvasSidebar({
 
   useEffect(() => {
     if (!simulation) return;
-    if (currentSellLo > 0) setExplorePrice(Math.round(currentSellLo));
-    else if (benchPrice > 0) setExplorePrice(benchPrice);
-    else setExplorePrice(Math.round(activeHppLow * 1.4));
-  }, [simulation?.sku_code, benchPrice, currentSellLo, activeHppLow, Boolean(simulation)]);
+    setExplorePrice(resolveInitialExplorePrice(simulation).price);
+  }, [simulation?.sku_code, initialMeta.price, Boolean(simulation)]);
 
   const guideCard = (
     <SurfaceCard className="p-0 overflow-hidden border-[var(--primary)]/25 bg-[var(--primary)]/5">
@@ -216,13 +225,6 @@ export function StudioCanvasSidebar({
   if (isLoading && !simulation) return <SkeletonBlock className="h-[520px] w-full rounded-2xl" />;
   if (!simulation) return null;
 
-  const sliderMin = Math.max(1000, Math.floor((activeHppLow * 0.7) / 500) * 500);
-  const sliderMax = Math.max(
-    sliderMin + 10000,
-    Math.ceil((Math.max(activeHppHigh * 2.6, currentSellLo * 1.4, benchPrice * 1.4, 20000)) / 1000) * 1000,
-  );
-  const exploreProfitLo = explorePrice - activeHppHigh;
-  const exploreMarginLo = explorePrice > 0 ? (exploreProfitLo / explorePrice) * 100 : 0;
   const topDrivers = simulation.cost_drivers.slice(0, 3);
   const warnings = [...simulation.missing_cost_warnings, ...simulation.skipped_candidate_warnings];
 
@@ -274,61 +276,19 @@ export function StudioCanvasSidebar({
           <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
             Komposisi Biaya per Batch
           </p>
-          <StudioCostChart simulation={simulation} />
+          <StudioCostChart simulation={simulation} scenario={scenario} />
         </div>
 
-        <div className="space-y-2.5 rounded-xl border border-[var(--primary)]/25 bg-[var(--primary)]/6 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--text)]">
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
-              Eksplorasi Harga Jual
-            </span>
-            <span className="font-mono text-xs font-bold tabular-nums text-[var(--primary)]">
-              {formatRp(explorePrice)}
-            </span>
-          </div>
-          <input
-            type="range"
-            min={sliderMin}
-            max={sliderMax}
-            step={500}
-            value={Math.max(sliderMin, Math.min(sliderMax, explorePrice))}
-            aria-label="Geser simulasi harga jual per unit"
-            onChange={(e) => setExplorePrice(Number(e.target.value))}
-            className="h-2 w-full cursor-pointer accent-[var(--primary)]"
-          />
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="text-[var(--text-muted)]">Estimasi laba / unit</span>
-            <span
-              className={`font-mono font-bold tabular-nums ${
-                exploreProfitLo < 0 ? "text-[var(--danger-fg)]" : "text-[var(--success-fg)]"
-              }`}
-            >
-              {formatRp(exploreProfitLo)} ({formatPct(exploreMarginLo)})
-            </span>
-          </div>
-          {!disabled ? (
-            <div className="flex flex-wrap gap-2">
-              <ActionButton
-                type="button"
-                variant="secondary"
-                onClick={() => onApplySuggestedPrice(explorePrice)}
-                className="min-h-8 flex-1 justify-center px-2.5 text-[11px]"
-              >
-                Terapkan Harga Ini
-              </ActionButton>
-              {benchPrice > 0 ? (
-                <ActionButton
-                  type="button"
-                  onClick={() => onApplySuggestedPrice(benchPrice)}
-                  className="min-h-8 flex-1 justify-center px-2.5 text-[11px]"
-                >
-                  Pakai Saran {formatRp(benchPrice)}
-                </ActionButton>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+        <StudioPriceExplorer
+          simulation={simulation}
+          explorePrice={explorePrice}
+          initialMeta={initialMeta}
+          disabled={disabled}
+          onChangeExplorePrice={setExplorePrice}
+          onApplySuggestedPrice={onApplySuggestedPrice}
+        />
+
+        <StudioBepPanel auth={auth} simulation={simulation} explorePrice={explorePrice} />
 
         <CraftInspectTarget id="cockpit-profit" label="Profit Aktif">
           <div className="space-y-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-3 text-xs">

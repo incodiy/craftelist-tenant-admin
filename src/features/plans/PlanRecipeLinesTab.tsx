@@ -3,49 +3,46 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
-  ActionButton,
-  AlertTriangle,
-  CraftSelect,
-  ExternalLink,
-  Plus,
-  Search,
-  StatusBadge,
-  SurfaceCard,
-  Trash2,
-  Undo2,
+  ActionButton, AlertTriangle, CraftSelect, ExternalLink, Plus, Search,
+  StatusBadge, SurfaceCard, Trash2, Undo2,
 } from "@craftelist/ui/primitives";
+import { InventoryItemPickerModal } from "@/components/InventoryItemPickerModal";
 import { SubstitutionGroupQuickCreateModal } from "@/components/SubstitutionGroupQuickCreateModal";
 import type { TenantAuthOptions } from "@/lib/api-client";
-import type { InventoryItemDto } from "@/lib/f3-api";
+import type { InventoryItemDto, MasterRefItem } from "@/lib/f3-api";
 import { formatUnitCostRp } from "@/lib/number-format";
 import type {
   PlanSimulationOutputDto,
   SubstitutionGroupDto,
 } from "@/lib/product-studio-api";
 import {
-  applySubGroupSelectValue,
-  COST_SOURCE_LABELS,
-  formatPct,
-  formatQty,
-  formatRp,
-  makeEmptyLine,
-  NUM_INPUT_CLS,
-  resolveSubGroupSelectValue,
-  sanitizeDecimalInput,
-  STUDIO_FIELD_GUIDES,
-  zeroSelectInputProps,
-  type PlanFormLine,
+  applySubGroupSelectValue, COST_SOURCE_LABELS, formatPct, formatQty, formatRp,
+  makeEmptyLine, NUM_INPUT_CLS, resolveSubGroupSelectValue, sanitizeDecimalInput,
+  STUDIO_FIELD_GUIDES, zeroSelectInputProps, type PlanFormLine,
 } from "./plan-helpers";
+
+function formatPickedItemSummary(item: InventoryItemDto): string {
+  const unit = item.base_unit_code ?? "unit";
+  const tail =
+    item.item_type === "SUB_RECIPE"
+      ? "Sub-Resep"
+      : item.item_type === "PACKAGING"
+        ? "Kemasan"
+        : `Ref ${formatUnitCostRp(item.reference_unit_cost)}`;
+  return `${item.name} · ${unit} · ${tail}`;
+}
 import { StudioFieldLabel } from "./StudioFieldLabel";
 import { SubstitutionAlternativesPreview } from "./SubstitutionAlternativesPreview";
 
 interface PlanRecipeLinesTabProps {
   auth: TenantAuthOptions;
   lines: PlanFormLine[];
-  items: InventoryItemDto[];
+  itemMap: Map<string, InventoryItemDto>;
+  categories: MasterRefItem[];
   substitutionGroups: SubstitutionGroupDto[];
   simulation?: PlanSimulationOutputDto | null;
   disabled?: boolean;
+  onRegisterItem: (item: InventoryItemDto) => void;
   onChangeLines: (next: PlanFormLine[]) => void;
   onOpenPriceDrawer: (lineIndex: number, itemId: string) => void;
 }
@@ -53,31 +50,53 @@ interface PlanRecipeLinesTabProps {
 export function PlanRecipeLinesTab({
   auth,
   lines,
-  items,
+  itemMap,
+  categories,
   substitutionGroups,
   simulation,
   disabled = false,
+  onRegisterItem,
   onChangeLines,
   onOpenPriceDrawer,
 }: PlanRecipeLinesTabProps) {
   const [quickSgLineIdx, setQuickSgLineIdx] = useState<number | null>(null);
+  const [pickerLineKey, setPickerLineKey] = useState<string | null>(null);
   const [whatIfOpenKeys, setWhatIfOpenKeys] = useState<Record<string, boolean>>({});
   const [showFlowInfo, setShowFlowInfo] = useState(true);
 
-  const usableItems = items.filter((it) => it.item_type !== "FINISHED_GOOD");
-  const itemOptions = usableItems.map((it) => ({
-    value: it.id,
-    label: `${it.name} · ${it.base_unit_code ?? "unit"} · ${
-      it.item_type === "SUB_RECIPE"
-        ? "Sub-Resep"
-        : it.item_type === "PACKAGING"
-          ? "Kemasan"
-          : `Ref ${formatUnitCostRp(it.reference_unit_cost)}`
-    }`,
-  }));
+  const pickerDisabledIds = new Set(
+    lines
+      .filter((l) => l.key !== pickerLineKey && l.inventory_item_id.trim().length > 0)
+      .map((l) => l.inventory_item_id),
+  );
 
   const updateLine = (idx: number, patch: Partial<PlanFormLine>) => {
     onChangeLines(lines.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
+  };
+
+  const handleAddLine = () => {
+    const newLine = makeEmptyLine(lines.length);
+    // Prepend so the newest blank row appears directly under + Tambah Bahan without scrolling.
+    onChangeLines([newLine, ...lines]);
+    setPickerLineKey(newLine.key);
+  };
+
+  const handlePickItem = (picked: InventoryItemDto) => {
+    onRegisterItem(picked);
+    if (!pickerLineKey) return;
+    onChangeLines(
+      lines.map((row) =>
+        row.key === pickerLineKey
+          ? {
+              ...row, inventory_item_id: picked.id,
+              is_packaging: picked.item_type === "PACKAGING",
+              scales_with_yield: picked.item_type !== "PACKAGING",
+              selected_supplier_price_id: "", override_unit_cost: "",
+              substitution_group_id: "", disable_substitution: false,
+            }
+          : row,
+      ),
+    );
   };
 
   const estWeightSet = new Set(simulation?.estimated_weight_items ?? []);
@@ -129,7 +148,7 @@ export function PlanRecipeLinesTab({
           <ActionButton
             type="button"
             variant="secondary"
-            onClick={() => onChangeLines([...lines, makeEmptyLine(lines.length)])}
+            onClick={handleAddLine}
             className="min-h-9 gap-1.5"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -161,7 +180,7 @@ export function PlanRecipeLinesTab({
       ) : (
         <div className="space-y-3">
           {lines.map((line, idx) => {
-            const item = usableItems.find((x) => x.id === line.inventory_item_id);
+            const item = line.inventory_item_id ? itemMap.get(line.inventory_item_id) : undefined;
             const isSubRecipe = item?.item_type === "SUB_RECIPE";
             const unitLabel = item?.base_unit_code ?? "unit";
             const isRawMarkedPkg =
@@ -231,24 +250,17 @@ export function PlanRecipeLinesTab({
                 <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_130px_auto]">
                   <div className="min-w-0 space-y-1">
                     <StudioFieldLabel label="Bahan / Kemasan / Sub-Resep" />
-                    <CraftSelect
-                      value={line.inventory_item_id}
+                    <button
+                      type="button"
                       disabled={disabled}
-                      onChange={(v) => {
-                        const picked = usableItems.find((x) => x.id === v);
-                        updateLine(idx, {
-                          inventory_item_id: v,
-                          is_packaging: picked?.item_type === "PACKAGING",
-                          scales_with_yield: picked?.item_type !== "PACKAGING",
-                          selected_supplier_price_id: "",
-                          override_unit_cost: "",
-                          substitution_group_id: "",
-                          disable_substitution: false,
-                        });
-                      }}
-                      placeholder="Pilih bahan / kemasan / sub-resep..."
-                      options={itemOptions}
-                    />
+                      onClick={() => setPickerLineKey(line.key)}
+                      className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-left text-xs transition hover:border-[var(--primary)]/60 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <span className={`min-w-0 truncate ${item ? "font-medium text-[var(--text)]" : "text-[var(--text-muted)]"}`}>
+                        {item ? formatPickedItemSummary(item) : "Klik untuk memilih bahan dari tabel..."}
+                      </span>
+                      <Search className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+                    </button>
                   </div>
 
                   <div className="min-w-0 space-y-1">
@@ -258,13 +270,10 @@ export function PlanRecipeLinesTab({
                     />
                     <div className="relative">
                       <input
-                        inputMode="decimal"
-                        disabled={disabled}
-                        value={line.qty_per_base_recipe}
+                        inputMode="decimal" disabled={disabled} value={line.qty_per_base_recipe}
                         {...zeroSelectInputProps}
                         onChange={(e) => updateLine(idx, { qty_per_base_recipe: sanitizeDecimalInput(e.target.value) })}
-                        placeholder="0"
-                        aria-label={`Jumlah bahan dalam ${unitLabel}`}
+                        placeholder="0" aria-label={`Jumlah bahan dalam ${unitLabel}`}
                         className={`${NUM_INPUT_CLS} pr-11`}
                       />
                       <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded bg-[var(--surface-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-muted)]">
@@ -302,16 +311,9 @@ export function PlanRecipeLinesTab({
                 <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <StudioFieldLabel
-                        label="Grup Substitusi"
-                        guide={STUDIO_FIELD_GUIDES.subGroup}
-                      />
+                      <StudioFieldLabel label="Grup Substitusi" guide={STUDIO_FIELD_GUIDES.subGroup} />
                       {!disabled && !isSubRecipe ? (
-                        <button
-                          type="button"
-                          onClick={() => setQuickSgLineIdx(idx)}
-                          className="text-[10.5px] font-semibold text-[var(--primary)] hover:underline"
-                        >
+                        <button type="button" onClick={() => setQuickSgLineIdx(idx)} className="text-[10.5px] font-semibold text-[var(--primary)] hover:underline">
                           + Buat Grup
                         </button>
                       ) : null}
@@ -447,18 +449,10 @@ export function PlanRecipeLinesTab({
         </div>
       )}
 
+      <InventoryItemPickerModal open={pickerLineKey !== null} auth={auth} categories={categories} disabledIds={pickerDisabledIds} onClose={() => setPickerLineKey(null)} onSelect={handlePickItem} />
       <SubstitutionGroupQuickCreateModal
-        open={quickSgLineIdx !== null}
-        auth={auth}
-        onClose={() => setQuickSgLineIdx(null)}
-        onCreated={(created) => {
-          if (quickSgLineIdx !== null) {
-            updateLine(quickSgLineIdx, {
-              substitution_group_id: created.id,
-              disable_substitution: false,
-            });
-          }
-        }}
+        open={quickSgLineIdx !== null} auth={auth} onClose={() => setQuickSgLineIdx(null)}
+        onCreated={(created) => { if (quickSgLineIdx !== null) updateLine(quickSgLineIdx, { substitution_group_id: created.id, disable_substitution: false }); }}
       />
     </SurfaceCard>
   );

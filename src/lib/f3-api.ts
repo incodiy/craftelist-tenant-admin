@@ -256,13 +256,42 @@ export interface HppSimulationDto {
   expanded_lines: ExpandedLineDto[];
 }
 
+export interface InventoryItemListQuery {
+  page?: number;
+  perPage?: number;
+  itemType?: InventoryItemType | "";
+  excludeType?: InventoryItemType | "";
+  categoryId?: string;
+  search?: string;
+  ids?: string[];
+}
+
+export function buildInventoryItemQueryString(query: InventoryItemListQuery = {}): string {
+  const qs = new URLSearchParams();
+  qs.set("page", String(Math.max(1, Math.floor(query.page ?? 1))));
+  qs.set("per_page", String(Math.min(100, Math.max(1, Math.floor(query.perPage ?? 20)))));
+  if (query.itemType) qs.set("item_type", query.itemType);
+  if (query.excludeType) qs.set("exclude_type", query.excludeType);
+  if (query.categoryId?.trim()) qs.set("category_id", query.categoryId.trim());
+  if (query.search?.trim()) qs.set("search", query.search.trim());
+  if (query.ids && query.ids.length > 0) qs.set("ids", query.ids.slice(0, 100).join(","));
+  return qs.toString();
+}
+
+export function listInventoryItemsPage(
+  auth: TenantAuthOptions,
+  query: InventoryItemListQuery = {},
+  signal?: AbortSignal,
+) {
+  const qs = buildInventoryItemQueryString(query);
+  return tenantRequest<InventoryItemDto[]>(`/inventory-items?${qs}`, { method: "GET", signal }, auth);
+}
+
 export function listInventoryItems(
   auth: TenantAuthOptions,
   itemType?: InventoryItemType | "",
 ) {
-  const qs = new URLSearchParams({ page: "1", per_page: "100" });
-  if (itemType) qs.set("item_type", itemType);
-  return tenantRequest<InventoryItemDto[]>(`/inventory-items?${qs.toString()}`, { method: "GET" }, auth);
+  return listInventoryItemsPage(auth, { page: 1, perPage: 100, itemType });
 }
 
 export function createInventoryItem(auth: TenantAuthOptions, payload: UpsertInventoryItemPayload) {

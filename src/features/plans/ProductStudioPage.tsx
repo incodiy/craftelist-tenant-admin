@@ -22,7 +22,7 @@ import {
   Trash2,
 } from "@craftelist/ui/primitives";
 import { tenantRequest } from "@/lib/api-client";
-import { listInventoryItems, type MasterRefItem } from "@/lib/f3-api";
+import { type MasterRefItem } from "@/lib/f3-api";
 import {
   clonePlanScenario,
   createProductPlan,
@@ -51,6 +51,7 @@ import { PlanRecipeLinesTab } from "./PlanRecipeLinesTab";
 import { PlanTargetTab } from "./PlanTargetTab";
 import { StudioCanvasSidebar } from "./StudioCanvasSidebar";
 import { StudioStepperBar } from "./StudioStepperBar";
+import { useInventoryItemLookup } from "./useInventoryItemLookup";
 import {
   useStudioCodeCheck,
   useStudioFullscreen,
@@ -116,15 +117,19 @@ export function ProductStudioPage({
     queryFn: () => tenantRequest<MasterRefItem[]>("/masters/units?page=1&per_page=100", { method: "GET" }, auth),
     enabled: authedOwner,
   });
-  const itemsQ = useQuery({
-    queryKey: ["tenant", "inventory-items", activeTenantId, "all"],
-    queryFn: () => listInventoryItems(auth),
-    enabled: authedOwner,
-  });
   const sgQ = useQuery({
     queryKey: ["tenant", "substitution-groups", activeTenantId],
     queryFn: () => listSubstitutionGroups(auth),
     enabled: authedOwner,
+  });
+  const selectedItemIds = useMemo(
+    () => scenForm.lines.map((l) => l.inventory_item_id).filter(Boolean),
+    [scenForm.lines],
+  );
+  const { itemMap, lookupError, retryLookup, registerItem } = useInventoryItemLookup({
+    enabled: authedOwner,
+    auth,
+    itemIds: selectedItemIds,
   });
 
   const plan = mode === "edit" ? planQ.data?.data : undefined;
@@ -353,7 +358,7 @@ export function ProductStudioPage({
         <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
         {catsQ.isError ? <ErrorState message={catsQ.error.message} onRetry={() => void catsQ.refetch()} /> : null}
         {unitsQ.isError ? <ErrorState message={unitsQ.error.message} onRetry={() => void unitsQ.refetch()} /> : null}
-        {itemsQ.isError ? <ErrorState message={itemsQ.error.message} onRetry={() => void itemsQ.refetch()} /> : null}
+        {lookupError ? <ErrorState message={lookupError.message} onRetry={retryLookup} /> : null}
 
         <StudioStepperBar
           hasIdentity={Boolean(planName.trim() && categoryId && outputUnitId)}
@@ -419,8 +424,9 @@ export function ProductStudioPage({
             {tab === "lines" ? (
               <PlanRecipeLinesTab
                 auth={auth}
-                lines={scenForm.lines} items={itemsQ.data?.data ?? []}
+                lines={scenForm.lines} itemMap={itemMap} categories={cats}
                 substitutionGroups={sgQ.data?.data ?? []} simulation={simData} disabled={isLaunched}
+                onRegisterItem={registerItem}
                 onChangeLines={(next) => setScenForm((prev) => ({ ...prev, lines: next }))}
                 onOpenPriceDrawer={(lineIdx, itemId) => setPriceDrawer({ open: true, lineIdx, itemId })}
               />
@@ -436,8 +442,10 @@ export function ProductStudioPage({
 
           <aside className="lg:sticky lg:top-20 lg:self-start">
             <StudioCanvasSidebar
+              auth={auth}
               planName={planName} planCode={planCode} categoryLabel={catLabel} unitLabel={unitLabel}
               fulfillmentMode={scenForm.fulfillment_mode} estPrepMinutes={estPrepMinutes}
+              scenario={scenForm}
               simulation={simData} prevHppUnitLow={prevHppLow} isLoading={simLoading} error={simError}
               hasLines={validLineCount > 0} disabled={isLaunched}
               onRetry={() => setScenForm((p) => ({ ...p }))}

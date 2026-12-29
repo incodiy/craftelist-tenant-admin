@@ -1,6 +1,9 @@
 import { tenantRequest, type TenantAuthOptions } from "./api-client";
 export * from "./product-studio-types";
 import type {
+  BepDefaultsDto,
+  BepPreviewRequest,
+  BepProjectionOutputDto,
   ItemPriceIntelligenceDto,
   ProductPlanStatus,
   SubstitutionGroupDto,
@@ -414,6 +417,22 @@ export function promoteProductPlan(auth: TenantAuthOptions, planId: string, payl
   return tenantRequest<PromotePlanResponseDto>(
     `/product-plans/${planId}/promote`,
     { method: "POST", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
+export function getProductPlanBepDefaults(auth: TenantAuthOptions) {
+  return tenantRequest<BepDefaultsDto>("/product-plans/bep-defaults", { method: "GET" }, auth);
+}
+
+export function previewProductPlanBep(
+  auth: TenantAuthOptions,
+  payload: BepPreviewRequest,
+  signal?: AbortSignal,
+) {
+  return tenantRequest<BepProjectionOutputDto>(
+    "/product-plans/bep-preview",
+    { method: "POST", body: JSON.stringify(payload), signal },
     auth,
   );
 }

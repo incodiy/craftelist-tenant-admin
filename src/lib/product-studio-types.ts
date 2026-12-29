@@ -120,3 +120,58 @@ export interface ItemPriceIntelligenceDto {
   substitution_alternatives: SubstitutionAlternativeDto[];
   skipped_candidate_warnings: string[];
 }
+
+export type BepLayerStatus =
+  | "OK"
+  | "INVALID_PRICE"
+  | "NON_POSITIVE_MARGIN"
+  | "ZERO_CAPITAL"
+  | "ZERO_DAILY_TARGET";
+
+export interface BepCapexAssetOptionDto {
+  id: string;
+  name: string;
+  acquisition_cost: string;
+  target_payback_months?: number | null;
+}
+
+export interface BepDefaultsDto {
+  capex_assets: BepCapexAssetOptionDto[];
+  total_capex_cost: string;
+  recurring_available: boolean;
+  recurring_expenses_monthly: string;
+  recurring_unavailable_reason?: string | null;
+  default_expense_share_pct: string;
+  default_capital_share_pct: string;
+}
+
+export interface BepPreviewRequest {
+  selling_price_unit: string;
+  hpp_batch_high: string;
+  variable_cost_per_unit: string;
+  active_hpp_unit_high: string;
+  monthly_fixed_cost: string;
+  expense_share_pct?: string;
+  capital_amount: string;
+  capital_share_pct?: string;
+  daily_target_units?: string | null;
+  target_payback_months?: string | null;
+}
+
+export interface BepProjectionOutputDto {
+  batch_status: BepLayerStatus;
+  bep_batch_units?: number | null;
+  batch_revenue_at_bep?: string | null;
+  contribution_margin_unit: string;
+  allocated_monthly_fixed_cost: string;
+  monthly_ops_status: BepLayerStatus;
+  bep_monthly_units?: number | null;
+  bep_monthly_daily_avg?: string | null;
+  net_profit_unit_high: string;
+  effective_capital: string;
+  payback_status: BepLayerStatus;
+  payback_units?: number | null;
+  estimated_payback_days?: number | null;
+  estimated_payback_months?: string | null;
+  required_units_per_day?: number | null;
+}
