@@ -1,14 +1,15 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ActionButton,
+  DetailDrawer,
   ErrorState,
   FileText,
+  Package,
   SkeletonBlock,
-  SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { getPrivateAssetSignedUrl } from "@/lib/f5-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
@@ -34,6 +35,7 @@ export function PaymentProofModal({
   const token = useTenantContextStore((s) => s.accessToken);
   const tenantId = useTenantContextStore((s) => s.activeTenantId);
   const [pdfOpen, setPdfOpen] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
 
   const proofQuery = useQuery({
     queryKey: ["private-asset-signed-url", tenantId, assetId],
@@ -46,21 +48,32 @@ export function PaymentProofModal({
   const expiresIn = proofQuery.data?.data?.expires_in_seconds;
   const isPdf = Boolean(signedUrl && isPdfSignedUrl(signedUrl));
 
+  useEffect(() => {
+    setImgFailed(false);
+  }, [signedUrl]);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md">
-      <SurfaceCard className="w-full max-w-lg space-y-4">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h2 className="text-base font-bold text-[var(--text)]">Bukti Pembayaran</h2>
-            <p className="font-mono text-xs text-[var(--text-muted)]">{orderNo}</p>
-          </div>
-          {expiresIn ? (
+    <>
+      <DetailDrawer
+        open
+        onClose={onClose}
+        variant="modal"
+        maxWidthClass="max-w-lg"
+        title="Bukti Pembayaran"
+        subtitle={orderNo}
+        badge={
+          expiresIn ? (
             <span className="rounded-full bg-[var(--info-bg)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--info-fg)]">
               Signed URL · {Math.round(expiresIn / 60)} mnt
             </span>
-          ) : null}
-        </div>
-
+          ) : null
+        }
+        footer={
+          <ActionButton type="button" variant="secondary" onClick={onClose}>
+            Tutup
+          </ActionButton>
+        }
+      >
         {proofQuery.isLoading ? (
           <SkeletonBlock className="h-64 w-full rounded-xl" />
         ) : proofQuery.isError ? (
@@ -73,7 +86,7 @@ export function PaymentProofModal({
             onRetry={() => void proofQuery.refetch()}
           />
         ) : signedUrl ? (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {isPdf ? (
               <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] p-6 text-center">
                 <FileText className="h-10 w-10 text-[var(--primary)]" aria-hidden="true" />
@@ -87,11 +100,21 @@ export function PaymentProofModal({
                   Buka Pembaca PDF
                 </ActionButton>
               </div>
+            ) : imgFailed ? (
+              <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] p-6 text-center text-xs text-[var(--text-muted)]">
+                <Package className="h-8 w-8 opacity-60" aria-hidden="true" />
+                <p className="font-semibold text-[var(--text)]">Pratinjau gambar gagal dimuat</p>
+                <p>Tautan mungkin kedaluwarsa atau penyimpanan sedang gangguan.</p>
+                <ActionButton type="button" variant="secondary" onClick={() => void proofQuery.refetch()}>
+                  Muat Ulang Tautan
+                </ActionButton>
+              </div>
             ) : (
               <div className="flex max-h-96 items-center justify-center overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] p-2">
                 <img
                   src={signedUrl}
                   alt={`Bukti transfer ${orderNo}`}
+                  onError={() => setImgFailed(true)}
                   className="max-h-80 w-auto rounded-lg object-contain"
                 />
               </div>
@@ -109,13 +132,7 @@ export function PaymentProofModal({
             </div>
           </div>
         ) : null}
-
-        <div className="flex justify-end">
-          <ActionButton type="button" onClick={onClose}>
-            Tutup
-          </ActionButton>
-        </div>
-      </SurfaceCard>
+      </DetailDrawer>
 
       {isPdf && signedUrl ? (
         <CraftPdfViewerModal
@@ -125,6 +142,6 @@ export function PaymentProofModal({
           onOpenChange={setPdfOpen}
         />
       ) : null}
-    </div>
+    </>
   );
 }

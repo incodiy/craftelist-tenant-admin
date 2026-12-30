@@ -8,7 +8,7 @@ import {
   StatusBadge,
 } from "@craftelist/ui/primitives";
 import type { OrderItem, OrderPayment } from "@/lib/f5-api";
-import { humanizeLabel, PAYMENT_KIND_LABELS, VERIFICATION_META } from "./orderColumns";
+import { formatOrderDateTime, humanizeLabel, PAYMENT_KIND_LABELS, VERIFICATION_META } from "./orderColumns";
 
 export function OrderItemDetailDrawer({
   item,
@@ -59,10 +59,12 @@ export function OrderItemDetailDrawer({
 
 export function OrderPaymentDetailDrawer({
   payment,
+  timeZone,
   onClose,
   onOpenProof,
 }: {
   payment: OrderPayment | null;
+  timeZone?: string;
   onClose: () => void;
   onOpenProof: (assetId: string) => void;
 }) {
@@ -105,7 +107,7 @@ export function OrderPaymentDetailDrawer({
             { label: "Status Verifikasi", value: vMeta?.label ?? payment.verification_status },
             {
               label: "Waktu Bayar",
-              value: payment.paid_at ? new Date(payment.paid_at).toLocaleString("id-ID") : null,
+              value: payment.paid_at ? formatOrderDateTime(payment.paid_at, timeZone) : null,
               mono: true,
               fullWidth: true,
             },

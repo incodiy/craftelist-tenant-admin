@@ -3222,6 +3222,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/po-quotas/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generator massal kuota harian PO (maksimal 90 hari, opsi lewati hari libur) */
+        post: operations["bulkUpsertPoQuotas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/po-quotas/{quota_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Perbarui batas kuota atau status tutup hari libur (is_closed) jadwal PO */
+        patch: operations["updatePoQuota"];
+        trace?: never;
+    };
+    "/orders/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan KPI pesanan server-authoritative lintas seluruh data terfilter */
+        get: operations["getOrdersSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orders": {
         parameters: {
             query?: never;
@@ -6522,6 +6573,32 @@ export interface components {
             /** Format: date */
             target_date: string;
             quota_limit: number;
+            is_closed?: boolean;
+        };
+        UpdatePoQuotaRequest: {
+            quota_limit?: number;
+            is_closed?: boolean;
+        };
+        BulkUpsertPoQuotaRequest: {
+            /** Format: uuid */
+            outlet_id: string;
+            /** Format: date */
+            date_from: string;
+            /** Format: date */
+            date_to: string;
+            quota_limit: number;
+            skip_weekdays?: number[];
+            overwrite_existing?: boolean;
+        };
+        BulkPoQuotaResultDto: {
+            affected_count: number;
+            skipped_count: number;
+        };
+        BulkPoQuotaResultEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["BulkPoQuotaResultDto"];
         };
         PoQuotaDto: components["schemas"]["UpsertPoQuotaRequest"] & {
             /** Format: uuid */
@@ -6529,6 +6606,7 @@ export interface components {
             quota_reserved: number;
             quota_confirmed: number;
             quota_available: number;
+            is_closed: boolean;
         };
         PoQuotaEnvelope: {
             /** @constant */
@@ -6608,12 +6686,42 @@ export interface components {
             privacy_consent_accepted?: boolean | null;
             items: components["schemas"]["OrderItemInput"][];
         };
+        OrderProductionBatchDto: {
+            /** Format: uuid */
+            batch_id: string;
+            batch_code: string;
+            status: string;
+            allocated_qty: components["schemas"]["DecimalString"];
+        };
+        OrderSummaryDto: {
+            total: number;
+            po_count: number;
+            walk_in_count: number;
+            awaiting_count: number;
+            confirmed_count: number;
+            in_prod_count: number;
+            ready_count: number;
+            completed_count: number;
+            terminal_count: number;
+            outstanding_count: number;
+            gross_total: components["schemas"]["DecimalString"];
+            paid_total: components["schemas"]["DecimalString"];
+            outstanding_total: components["schemas"]["DecimalString"];
+            total_direct_cogs?: components["schemas"]["DecimalString"];
+        };
+        OrderSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["OrderSummaryDto"];
+        };
         OrderDto: {
             /** Format: uuid */
             id: string;
             order_no: string;
             /** Format: uuid */
             outlet_id: string;
+            outlet_name?: string | null;
             /** Format: uuid */
             cashier_shift_id?: string | null;
             /** @enum {string} */
@@ -6649,6 +6757,7 @@ export interface components {
             estimated_ready_at?: string | null;
             customer_name?: string | null;
             customer_phone?: string | null;
+            customer_email?: string | null;
             delivery_address?: string | null;
             /** Format: uuid */
             courier_id?: string | null;
@@ -6662,6 +6771,10 @@ export interface components {
             delivery_status: "NOT_REQUIRED" | "PENDING_DISPATCH" | "OUT_FOR_DELIVERY" | "DELIVERED";
             /** @enum {string|null} */
             void_reason_kind?: "INPUT_ERROR_UNHANDLED" | "DAMAGED_FOOD_RETURN" | "CUSTOMER_CANCEL_PO" | null;
+            /** Format: date-time */
+            voided_at?: string | null;
+            /** Format: date-time */
+            refunded_at?: string | null;
             offline_stock_conflict: boolean;
             notes?: string | null;
             /** Format: date-time */
@@ -6670,6 +6783,7 @@ export interface components {
             created_at: string;
             items?: components["schemas"]["OrderItemDto"][];
             payments?: components["schemas"]["OrderPaymentDto"][];
+            production_batches?: components["schemas"]["OrderProductionBatchDto"][];
         };
         OrderEnvelope: {
             /** @constant */
@@ -6695,6 +6809,7 @@ export interface components {
             /** Format: uuid */
             cashier_shift_id?: string | null;
             counter_confirmed?: boolean;
+            complete_if_paid?: boolean;
         };
         OrderPaymentDto: components["schemas"]["AddOrderPaymentRequest"] & {
             /** Format: uuid */
@@ -6722,6 +6837,7 @@ export interface components {
         TransitionOrderStatusRequest: {
             /** @enum {string} */
             target_status: "CONFIRMED" | "IN_PRODUCTION" | "READY" | "COMPLETED";
+            mark_delivered?: boolean;
         };
         VoidOrRefundOrderRequest: {
             /** @enum {string} */
@@ -7713,6 +7829,8 @@ export interface components {
         NotificationLogDto: {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            order_id?: string | null;
             /** @enum {string} */
             channel: "FCM_PUSH" | "EMAIL" | "WHATSAPP";
             event_type: string;
@@ -7739,6 +7857,7 @@ export interface components {
             /** @enum {string} */
             event_type: "DIGITAL_RECEIPT" | "PO_CONFIRMED" | "PO_IN_PRODUCTION" | "PO_READY" | "PO_BALANCE_REMINDER";
             recipient?: string | null;
+            force_resend?: boolean;
         };
         OrderNotificationResultDto: {
             /** Format: uuid */
@@ -15494,15 +15613,97 @@ export interface operations {
             };
         };
     };
+    bulkUpsertPoQuotas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkUpsertPoQuotaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkPoQuotaResultEnvelope"];
+                };
+            };
+        };
+    };
+    updatePoQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quota_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePoQuotaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoQuotaEnvelope"];
+                };
+            };
+        };
+    };
+    getOrdersSummary: {
+        parameters: {
+            query?: {
+                q?: string;
+                outlet_id?: string;
+                order_type?: "WALK_IN" | "PRE_ORDER";
+                fulfillment_type?: "PICKUP" | "DELIVERY";
+                date_from?: string;
+                date_to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSummaryEnvelope"];
+                };
+            };
+        };
+    };
     listOrders: {
         parameters: {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
                 outlet_id?: string;
                 status?: string;
                 order_type?: "WALK_IN" | "PRE_ORDER";
+                fulfillment_type?: "PICKUP" | "DELIVERY";
                 pickup_date?: string;
+                date_from?: string;
+                date_to?: string;
+                has_balance_due?: boolean;
             };
             header?: never;
             path?: never;
@@ -15740,6 +15941,7 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
+                order_id?: string;
                 channel?: "FCM_PUSH" | "EMAIL" | "WHATSAPP";
                 status?: "QUEUED" | "SENT" | "FAILED";
                 event_type?: string;

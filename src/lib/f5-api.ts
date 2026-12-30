@@ -4,9 +4,12 @@ import { tenantRequest, type TenantAuthOptions } from "./api-client";
 export type CashierShift = components["schemas"]["CashierShiftDto"];
 export type ShiftSummary = components["schemas"]["ShiftSummaryDto"];
 export type PoQuota = components["schemas"]["PoQuotaDto"];
+export type BulkPoQuotaResult = components["schemas"]["BulkPoQuotaResultDto"];
 export type OrderItemModifier = components["schemas"]["OrderItemModifierDto"];
 export type OrderItem = components["schemas"]["OrderItemDto"];
 export type OrderPayment = components["schemas"]["OrderPaymentDto"];
+export type OrderProductionBatch = components["schemas"]["OrderProductionBatchDto"];
+export type OrderSummary = components["schemas"]["OrderSummaryDto"];
 export type OrderRecord = components["schemas"]["OrderDto"];
 
 export interface SignedAssetUrl {
@@ -101,7 +104,7 @@ export function listPoQuotas(
 
 export function upsertPoQuota(
   auth: TenantAuthOptions,
-  payload: { outlet_id: string; target_date: string; quota_limit: number },
+  payload: { outlet_id: string; target_date: string; quota_limit: number; is_closed?: boolean },
 ) {
   return tenantRequest<PoQuota>(
     "/po-quotas",
@@ -110,22 +113,76 @@ export function upsertPoQuota(
   );
 }
 
-export function listOrders(
+export function updatePoQuota(
   auth: TenantAuthOptions,
-  params?: {
-    outletId?: string;
-    status?: string;
-    orderType?: string;
-    pickupDate?: string;
-    page?: number;
-    perPage?: number;
+  quotaId: string,
+  payload: { quota_limit?: number; is_closed?: boolean },
+) {
+  return tenantRequest<PoQuota>(
+    `/po-quotas/${quotaId}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
+export function bulkUpsertPoQuotas(
+  auth: TenantAuthOptions,
+  payload: {
+    outlet_id: string;
+    date_from: string;
+    date_to: string;
+    quota_limit: number;
+    skip_weekdays: number[];
+    overwrite_existing?: boolean;
   },
 ) {
+  return tenantRequest<BulkPoQuotaResult>(
+    "/po-quotas/bulk",
+    { method: "POST", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
+export interface ListOrdersParams {
+  q?: string;
+  outletId?: string;
+  status?: string;
+  orderType?: string;
+  fulfillmentType?: string;
+  pickupDate?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  hasBalanceDue?: boolean;
+  page?: number;
+  perPage?: number;
+}
+
+export function getOrdersSummary(
+  auth: TenantAuthOptions,
+  params?: Pick<ListOrdersParams, "q" | "outletId" | "orderType" | "fulfillmentType" | "dateFrom" | "dateTo">,
+) {
   const qs = new URLSearchParams();
+  if (params?.q?.trim()) qs.set("q", params.q.trim());
+  if (params?.outletId) qs.set("outlet_id", params.outletId);
+  if (params?.orderType) qs.set("order_type", params.orderType);
+  if (params?.fulfillmentType) qs.set("fulfillment_type", params.fulfillmentType);
+  if (params?.dateFrom) qs.set("date_from", params.dateFrom);
+  if (params?.dateTo) qs.set("date_to", params.dateTo);
+  const q = qs.toString();
+  return tenantRequest<OrderSummary>(`/orders/summary${q ? `?${q}` : ""}`, { method: "GET" }, auth);
+}
+
+export function listOrders(auth: TenantAuthOptions, params?: ListOrdersParams) {
+  const qs = new URLSearchParams();
+  if (params?.q?.trim()) qs.set("q", params.q.trim());
   if (params?.outletId) qs.set("outlet_id", params.outletId);
   if (params?.status) qs.set("status", params.status);
   if (params?.orderType) qs.set("order_type", params.orderType);
+  if (params?.fulfillmentType) qs.set("fulfillment_type", params.fulfillmentType);
   if (params?.pickupDate) qs.set("pickup_date", params.pickupDate);
+  if (params?.dateFrom) qs.set("date_from", params.dateFrom);
+  if (params?.dateTo) qs.set("date_to", params.dateTo);
+  if (params?.hasBalanceDue) qs.set("has_balance_due", "true");
   if (params?.page) qs.set("page", String(params.page));
   if (params?.perPage) qs.set("per_page", String(params.perPage));
   const q = qs.toString();
@@ -185,6 +242,7 @@ export function addOrderPayment(
     amount: string;
     cashier_shift_id?: string;
     counter_confirmed?: boolean;
+    complete_if_paid?: boolean;
   },
   idemKey: string,
 ) {
@@ -217,10 +275,11 @@ export function transitionOrderStatus(
   auth: TenantAuthOptions,
   orderId: string,
   targetStatus: "CONFIRMED" | "IN_PRODUCTION" | "READY" | "COMPLETED",
+  markDelivered?: boolean,
 ) {
   return tenantRequest<OrderRecord>(
     `/orders/${orderId}/status`,
-    { method: "PATCH", body: JSON.stringify({ target_status: targetStatus }) },
+    { method: "PATCH", body: JSON.stringify({ target_status: targetStatus, mark_delivered: markDelivered }) },
     auth,
   );
 }
@@ -254,6 +313,7 @@ export function voidOrRefundOrder(
     action: "VOID" | "REFUND" | "DP_FORFEIT";
     void_reason_kind: "INPUT_ERROR_UNHANDLED" | "DAMAGED_FOOD_RETURN" | "CUSTOMER_CANCEL_PO";
     refund_amount?: string;
+    refund_payment_method_id?: string;
     reason: string;
   },
   idemKey: string,

@@ -11,6 +11,7 @@ export type OrderNotificationEventType =
 
 export interface NotificationLogRecord {
   id: string;
+  order_id: string | null;
   channel: NotificationChannel;
   event_type: string;
   dedup_key: string | null;
@@ -25,6 +26,7 @@ export interface SendOrderNotificationPayload {
   channel: "EMAIL" | "WHATSAPP";
   event_type: OrderNotificationEventType;
   recipient?: string;
+  force_resend?: boolean;
 }
 
 export interface OrderNotificationResult {
@@ -39,9 +41,10 @@ export interface OrderNotificationResult {
 
 export function listNotificationLogs(
   auth: TenantAuthOptions,
-  params?: { channel?: string; status?: string; eventType?: string; perPage?: number },
+  params?: { orderId?: string; channel?: string; status?: string; eventType?: string; perPage?: number },
 ) {
   const qs = new URLSearchParams({ per_page: String(params?.perPage ?? 30) });
+  if (params?.orderId) qs.set("order_id", params.orderId);
   if (params?.channel) qs.set("channel", params.channel);
   if (params?.status) qs.set("status", params.status);
   if (params?.eventType) qs.set("event_type", params.eventType);
