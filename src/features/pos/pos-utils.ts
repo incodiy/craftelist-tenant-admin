@@ -1,13 +1,9 @@
 import type { PromotionRecord } from "@/lib/f6b-api";
-import type { ProductModifierGroupWithItems } from "@/lib/pos-api";
+import type { ProductModifierGroupWithItems, VariantAvailabilityDto } from "@/lib/pos-api";
+
+export * from "./pos-storage-utils";
 
 export const SCALE = BigInt(10000);
-export const POS_DISPLAY_CHANNEL = "craftelist-pos-display";
-export const POS_DISPLAY_STORAGE_KEY = "craftelist:pos:display:latest";
-export const POS_DISPLAY_OPEN_MODE_KEY = "craftelist:pos:display-open-mode";
-export const POS_DISPLAY_REQUEST_STATE = "REQUEST_STATE";
-
-export type DisplayOpenMode = "window" | "tab";
 
 export const COURIER_KIND_LABELS: Record<string, string> = {
   INTERNAL: "Kurir Internal",
@@ -72,6 +68,8 @@ export interface PosCartLine {
   name: string;
   imageUrl?: string | null;
   unitPrice: string;
+  productFulfillmentMode?: string;
+  availableQty?: string | null;
   prepTimeMinutes: number;
   poLeadTimeHours?: number;
   recipePrepMinutes?: number;
@@ -81,48 +79,16 @@ export interface PosCartLine {
   modifiers: PosCartModifier[];
 }
 
-export interface HeldCart {
-  id: string;
-  label: string;
-  savedAt: string;
-  orderType: "WALK_IN" | "PRE_ORDER";
-  fulfillmentType: "PICKUP" | "DELIVERY";
-  pickupDate: string;
-  productionStartDate?: string;
-  servingTime?: string;
-  courierId?: string;
-  promoCode: string;
-  deliveryZoneId: string;
-  deliveryAddress: string;
-  lines: PosCartLine[];
-}
-
-export interface PosDisplaySnapshot {
-  tenantName: string;
-  outletName: string;
-  mode: "IDLE" | "CART" | "PAYMENT" | "RECEIPT";
-  orderType: "WALK_IN" | "PRE_ORDER";
-  lines: Array<{
-    name: string;
-    qty: number;
-    lineTotal: string;
-    imageUrl?: string | null;
-    modifiers: string[];
-  }>;
-  subtotal: string;
-  discount: string;
-  deliveryFee: string;
-  serviceCharge: string;
-  tax: string;
-  total: string;
-  paymentMethodName?: string;
-  staticQrisUrl?: string | null;
-  cashTendered?: string;
-  change?: string;
-  orderNo?: string;
-  queueLabel?: string | null;
-  estimatedReadyAt?: string | null;
-  updatedAt: string;
+export interface CartConflictItem {
+  lineKey: string;
+  variantId: string;
+  name: string;
+  sku: string;
+  reason: "INCOMPATIBLE_MODE" | "OUT_OF_STOCK" | "INSUFFICIENT_STOCK" | "INACTIVE" | "PRICE_CHANGED";
+  message: string;
+  currentQty: number;
+  maxAllowedQty: number;
+  latestPrice?: string;
 }
 
 /** Parses a decimal string into exact `scale=4` BigInt (matching Rust `rust_decimal`). */
@@ -177,20 +143,6 @@ export function formatQtyBadge(raw?: string | null): string {
   return `${intPart.toLocaleString("id-ID")},${trimmed}`;
 }
 
-export function formatEtaTime(iso?: string | null): string | null {
-  if (!iso) return null;
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return null;
-  return dt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
-}
-
-export function formatEtaMinutesFromNow(iso?: string | null, nowMs = Date.now()): number | null {
-  if (!iso) return null;
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return null;
-  return Math.max(1, Math.ceil((dt.getTime() - nowMs) / 60000));
-}
-
 export function stripHtmlPreview(html?: string | null, maxLen = 90): string {
   if (!html) return "";
   const plain = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -214,6 +166,7 @@ export function validatePromoForCart(
   promoCodeInput: string,
   subtotalScaled: bigint,
   todayIso: string,
+  totalQty = 0,
 ): { matched: PromotionRecord | null; valid: boolean; reason: string | null } {
   const code = promoCodeInput.trim().toUpperCase();
   if (!code) return { matched: null, valid: true, reason: null };
@@ -228,11 +181,10 @@ export function validatePromoForCart(
   }
   const minOrder = parseDecimalToScaled(promo.min_order_amount);
   if (subtotalScaled < minOrder) {
-    return {
-      matched: promo,
-      valid: false,
-      reason: `Minimum belanja ${formatScaledRupiah(minOrder)} untuk kode ini.`,
-    };
+    return { matched: promo, valid: false, reason: `Minimum belanja ${formatScaledRupiah(minOrder)} untuk kode ini.` };
+  }
+  if (promo.promo_type === "BUNDLE" && totalQty < 2) {
+    return { matched: promo, valid: false, reason: "Promo bundling memerlukan minimal 2 item di keranjang." };
   }
   return { matched: promo, valid: true, reason: null };
 }
@@ -306,103 +258,6 @@ export function validateModifierSelection(
   return { valid: true, error: null };
 }
 
-export function publishDisplayState(snapshot: PosDisplaySnapshot): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(POS_DISPLAY_STORAGE_KEY, JSON.stringify(snapshot));
-  } catch {
-    // Storage quota guard — display snapshot contains zero tokens/PII
-  }
-  if (typeof BroadcastChannel === "undefined") return;
-  try {
-    const ch = new BroadcastChannel(POS_DISPLAY_CHANNEL);
-    ch.postMessage(snapshot);
-    ch.close();
-  } catch {
-    // Non-critical cross-tab display broadcast
-  }
-}
-
-export function loadDisplaySnapshot(): PosDisplaySnapshot | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(POS_DISPLAY_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as PosDisplaySnapshot;
-    return parsed && typeof parsed === "object" && "mode" in parsed ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-export function loadDisplayOpenMode(): DisplayOpenMode {
-  if (typeof window === "undefined") return "window";
-  try {
-    const saved = window.localStorage.getItem(POS_DISPLAY_OPEN_MODE_KEY);
-    return saved === "tab" ? "tab" : "window";
-  } catch {
-    return "window";
-  }
-}
-
-export function saveDisplayOpenMode(mode: DisplayOpenMode): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(POS_DISPLAY_OPEN_MODE_KEY, mode);
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-/**
- * Calculates server-aligned suggested PO `serving_at` and optional `production_start_date`
- * based on max `po_lead_time_hours` and batch `estimated_prep_minutes` across cart items.
- */
-export function computePoScheduleDefaults(
-  lines: Array<Pick<PosCartLine, "prepTimeMinutes" | "poLeadTimeHours" | "recipePrepMinutes">>,
-  now: Date = new Date(),
-): {
-  maxLeadHours: number;
-  maxPrepMinutes: number;
-  servingDateIso: string;
-  servingTimeLocal: string;
-  productionStartDateIso: string;
-} {
-  const maxLeadHours = lines.reduce((m, l) => Math.max(m, Math.max(0, l.poLeadTimeHours ?? 0)), 0);
-  const maxPrepMinutes = lines.reduce(
-    (m, l) => Math.max(m, Math.max(l.recipePrepMinutes ?? 0, l.prepTimeMinutes ?? 0)),
-    0,
-  );
-  const serving = new Date(now.getTime());
-  if (maxLeadHours > 0) {
-    serving.setMinutes(serving.getMinutes() + maxLeadHours * 60);
-    const rem = serving.getMinutes() % 30;
-    if (rem > 0) serving.setMinutes(serving.getMinutes() + (30 - rem));
-    serving.setSeconds(0, 0);
-  } else {
-    serving.setDate(serving.getDate() + 1);
-    serving.setHours(9, 0, 0, 0);
-  }
-  const toIsoDate = (d: Date) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const toLocalTime = (d: Date) =>
-    `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  const start = new Date(serving.getTime() - maxPrepMinutes * 60_000);
-  const todayIso = toIsoDate(now);
-  const rawStartIso = toIsoDate(start);
-  return {
-    maxLeadHours,
-    maxPrepMinutes,
-    servingDateIso: toIsoDate(serving),
-    servingTimeLocal: toLocalTime(serving),
-    productionStartDateIso: rawStartIso < todayIso ? todayIso : rawStartIso,
-  };
-}
-
-/**
- * Resolves effective delivery fee preview: zone flat_fee takes precedence;
- * courier default_fee acts as fallback when no zone is selected.
- */
 export function resolvePreviewDeliveryFee(
   zoneFlatFee?: string | null,
   courierDefaultFee?: string | null,
@@ -416,68 +271,131 @@ export function resolvePreviewDeliveryFee(
   return "0";
 }
 
-function heldCartStorageKey(tenantId: string, outletId: string): string {
-  return `craftelist:pos:held:${tenantId}:${outletId}`;
-}
-
-export function loadHeldCarts(tenantId: string, outletId: string): HeldCart[] {
-  if (typeof window === "undefined" || !tenantId || !outletId) return [];
-  try {
-    const raw = window.localStorage.getItem(heldCartStorageKey(tenantId, outletId));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as HeldCart[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveHeldCarts(tenantId: string, outletId: string, carts: HeldCart[]): void {
-  if (typeof window === "undefined" || !tenantId || !outletId) return;
-  try {
-    window.localStorage.setItem(heldCartStorageKey(tenantId, outletId), JSON.stringify(carts.slice(0, 12)));
-  } catch {
-    // Storage quota guard
-  }
-}
-
 export function isWalkInStockExceeded(
   orderType: "WALK_IN" | "PRE_ORDER",
   availableQty: string | number | null | undefined,
   currentQty: number,
 ): boolean {
   if (orderType !== "WALK_IN" || availableQty === null || availableQty === undefined || availableQty === "") return false;
-  return BigInt(currentQty + 1) * BigInt(10000) > parseDecimalToScaled(availableQty);
+  return BigInt(currentQty + 1) * SCALE > parseDecimalToScaled(availableQty);
 }
 
-const POS_QUEUE_URL_KEY = "craftelist:pos:queue-url";
-
-/** Persists the non-sensitive public queue URL (slug + outlet) so sidebar launches work without a session. */
-export function saveQueueUrl(url: string): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(POS_QUEUE_URL_KEY, url);
-  } catch {
-    // Ignore storage errors
+/**
+ * Generates clean, unique quick-cash denominations (`Uang Pas` + rounded bills) with zero duplicates (`P1-7`).
+ */
+export function buildUniqueQuickCashOptions(payableWhole: number): Array<{ label: string; val: number }> {
+  const base = Math.max(0, Math.round(payableWhole));
+  if (base === 0) return [{ label: "Uang Pas", val: 0 }];
+  const seen = new Set<number>([base]);
+  const out: Array<{ label: string; val: number }> = [{ label: "Uang Pas", val: base }];
+  const candidates = [
+    Math.ceil(base / 10_000) * 10_000,
+    Math.ceil(base / 20_000) * 20_000,
+    Math.ceil(base / 50_000) * 50_000,
+    Math.ceil(base / 100_000) * 100_000,
+    base + 10_000,
+  ];
+  for (const val of candidates) {
+    if (val > base && !seen.has(val)) {
+      seen.add(val);
+      out.push({ label: `Rp ${val.toLocaleString("id-ID")}`, val });
+    }
+    if (out.length >= 4) break;
   }
+  return out;
 }
 
-export function loadQueueUrl(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage.getItem(POS_QUEUE_URL_KEY);
-  } catch {
-    return null;
+/**
+ * Evaluates cart lines against fresh backend availability (`P0-11` tab switch & `P1-11` HeldCart recall).
+ */
+export function evaluateCartConflicts(
+  lines: PosCartLine[],
+  availList: VariantAvailabilityDto[],
+  targetOrderType: "WALK_IN" | "PRE_ORDER",
+): CartConflictItem[] {
+  const byVariant = new Map(availList.map((a) => [a.variant_id, a]));
+  const totalByVariant = new Map<string, number>();
+  for (const l of lines) {
+    totalByVariant.set(l.variantId, (totalByVariant.get(l.variantId) ?? 0) + l.qty);
   }
-}
-
-/** Opens a POS secondary screen following the active Jendela/Tab preference. Returns false if blocked. */
-export function openPosExternalView(path: string, windowName: string, mode: DisplayOpenMode): boolean {
-  const win =
-    mode === "window"
-      ? window.open(path, windowName, "popup=yes,width=1280,height=800,menubar=no,toolbar=no,location=no,status=no")
-      : window.open(path, "_blank", "noopener");
-  if (!win) return false;
-  if (mode === "window") win.focus();
-  return true;
+  const conflicts: CartConflictItem[] = [];
+  for (const l of lines) {
+    const info = byVariant.get(l.variantId);
+    if (!info || !info.product_available || !info.is_active) {
+      conflicts.push({
+        lineKey: l.lineKey,
+        variantId: l.variantId,
+        name: l.name,
+        sku: l.sku,
+        reason: "INACTIVE",
+        message: "Produk/varian sudah nonaktif atau dihapus.",
+        currentQty: l.qty,
+        maxAllowedQty: 0,
+      });
+      continue;
+    }
+    if (!info.mode_compatible) {
+      conflicts.push({
+        lineKey: l.lineKey,
+        variantId: l.variantId,
+        name: l.name,
+        sku: l.sku,
+        reason: "INCOMPATIBLE_MODE",
+        message:
+          targetOrderType === "WALK_IN"
+            ? "Khusus Pre-Order — tidak tersedia untuk Walk-In."
+            : "Khusus Ready Stock (Walk-In) — tidak tersedia untuk Pre-Order.",
+        currentQty: l.qty,
+        maxAllowedQty: 0,
+        latestPrice: info.selling_price,
+      });
+      continue;
+    }
+    if (targetOrderType === "WALK_IN") {
+      const availWhole = Number(parseDecimalToScaled(info.available_qty) / SCALE);
+      const requested = totalByVariant.get(l.variantId) ?? l.qty;
+      if (availWhole <= 0) {
+        conflicts.push({
+          lineKey: l.lineKey,
+          variantId: l.variantId,
+          name: l.name,
+          sku: l.sku,
+          reason: "OUT_OF_STOCK",
+          message: "Stok Walk-In habis di outlet aktif.",
+          currentQty: l.qty,
+          maxAllowedQty: 0,
+          latestPrice: info.selling_price,
+        });
+        continue;
+      }
+      if (requested > availWhole) {
+        conflicts.push({
+          lineKey: l.lineKey,
+          variantId: l.variantId,
+          name: l.name,
+          sku: l.sku,
+          reason: "INSUFFICIENT_STOCK",
+          message: `Sisa stok ${availWhole} (di keranjang ${requested}).`,
+          currentQty: l.qty,
+          maxAllowedQty: availWhole,
+          latestPrice: info.selling_price,
+        });
+        continue;
+      }
+    }
+    if (parseDecimalToScaled(l.unitPrice) !== parseDecimalToScaled(info.selling_price)) {
+      conflicts.push({
+        lineKey: l.lineKey,
+        variantId: l.variantId,
+        name: l.name,
+        sku: l.sku,
+        reason: "PRICE_CHANGED",
+        message: `Harga diperbarui: ${formatDecimalRupiah(l.unitPrice)} → ${formatDecimalRupiah(info.selling_price)}.`,
+        currentQty: l.qty,
+        maxAllowedQty: l.qty,
+        latestPrice: info.selling_price,
+      });
+    }
+  }
+  return conflicts;
 }

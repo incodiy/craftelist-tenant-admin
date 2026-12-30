@@ -413,6 +413,13 @@ export function OutletFormPage({
             </div>
             <div className="space-y-2.5 pt-1">
               <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/30 p-3 text-xs">
+                <input type="checkbox" checked={values.auto_complete_walk_in_ready} onChange={(e) => setValues((p) => ({ ...p, auto_complete_walk_in_ready: e.target.checked }))} className="mt-0.5 h-4 w-4 accent-[var(--primary)]" />
+                <span>
+                  <span className="block font-semibold text-[var(--text)]">Auto-Selesai Walk-In Siap Saji (POS)</span>
+                  <span className="text-[var(--text-muted)]">Pesanan Walk-In lunas dengan waktu persiapan 0 menit langsung berstatus Selesai (masuk omzet Cockpit) tanpa menekan tombol Serahkan. Nonaktifkan jika setiap pesanan wajib diserahkan lewat Antrian TV.</span>
+                </span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/30 p-3 text-xs">
                 <input type="checkbox" checked={values.strict_po_material_check} onChange={(e) => setValues((p) => ({ ...p, strict_po_material_check: e.target.checked }))} className="mt-0.5 h-4 w-4 accent-[var(--primary)]" />
                 <span>
                   <span className="block font-semibold text-[var(--text)]">Validasi Ketat Bahan Baku PO</span>

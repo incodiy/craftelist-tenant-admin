@@ -1,15 +1,35 @@
 "use client";
 
 import { useState } from "react";
-import { ActionButton, DetailDrawer, Printer, Send } from "@craftelist/ui/primitives";
+import {
+  ActionButton,
+  DetailDrawer,
+  Printer,
+  Send,
+} from "@craftelist/ui/primitives";
 import type { TenantAuthOptions } from "@/lib/api-client";
 import { sendOrderNotification, type OrderRecord } from "@/lib/f5-api";
 import {
   ORDER_STATUS_LABELS,
   formatDecimalRupiah,
   formatEtaTime,
+  getTzShortLabel,
+  loadReceiptPaperWidth,
   parseDecimalToScaled,
+  saveReceiptPaperWidth,
+  type ReceiptPaperWidth,
 } from "./pos-utils";
+
+interface PosReceiptPreviewProps {
+  auth: TenantAuthOptions;
+  order: OrderRecord;
+  tenantName: string;
+  outletName: string;
+  outletAddress?: string | null;
+  timezone?: string;
+  paymentMethodName?: string;
+  onClose: () => void;
+}
 
 export function PosReceiptPreview({
   auth,
@@ -17,26 +37,27 @@ export function PosReceiptPreview({
   tenantName,
   outletName,
   outletAddress,
+  timezone,
   paymentMethodName,
   onClose,
-}: {
-  auth: TenantAuthOptions;
-  order: OrderRecord;
-  tenantName: string;
-  outletName: string;
-  outletAddress?: string | null;
-  paymentMethodName?: string;
-  onClose: () => void;
-}) {
-  const [recipient, setRecipient] = useState(order.customer_phone ?? "");
+}: PosReceiptPreviewProps) {
+  const [paper, setPaper] = useState<ReceiptPaperWidth>(() => loadReceiptPaperWidth());
+  const [waPhone, setWaPhone] = useState(order.customer_phone ?? "");
   const [sending, setSending] = useState(false);
   const [waResult, setWaResult] = useState<{ kind: "success" | "error"; text: string; url?: string | null } | null>(null);
 
-  const etaFormatted = formatEtaTime(order.estimated_ready_at);
+  const etaFormatted = formatEtaTime(order.estimated_ready_at, timezone);
+  const tzLabel = getTzShortLabel(timezone);
+  const hasBalance = parseDecimalToScaled(order.balance_due) > BigInt(0);
+
+  function switchPaper(next: ReceiptPaperWidth) {
+    setPaper(next);
+    saveReceiptPaperWidth(next);
+  }
 
   async function handleSendWa() {
-    if (!recipient.trim()) {
-      setWaResult({ kind: "error", text: "Isi nomor WhatsApp tujuan terlebih dahulu." });
+    if (!waPhone.trim()) {
+      setWaResult({ kind: "error", text: "Masukkan nomor WhatsApp pelanggan terlebih dahulu." });
       return;
     }
     setSending(true);
@@ -45,15 +66,15 @@ export function PosReceiptPreview({
       const res = await sendOrderNotification(auth, order.id, {
         channel: "WHATSAPP",
         event_type: "DIGITAL_RECEIPT",
-        recipient: recipient.trim(),
+        recipient: waPhone.trim(),
       });
       setWaResult({
         kind: "success",
-        text: `Struk siap dikirim ke ${res.data.recipient_masked}.`,
+        text: `Struk dicatat untuk dikirim ke ${res.data.recipient_masked}.`,
         url: res.data.whatsapp_share_url,
       });
     } catch (err) {
-      setWaResult({ kind: "error", text: err instanceof Error ? err.message : "Gagal menyiapkan pesan WA." });
+      setWaResult({ kind: "error", text: err instanceof Error ? err.message : "Gagal mengirim struk." });
     } finally {
       setSending(false);
     }
@@ -64,24 +85,55 @@ export function PosReceiptPreview({
       open
       onClose={onClose}
       variant="modal"
-      maxWidthClass="max-w-sm"
-      title="Struk Transaksi"
-      subtitle={`Nomor pesanan ${order.order_no}`}
+      maxWidthClass="max-w-md"
+      title={`Struk ${order.order_no}`}
+      subtitle="Pratinjau thermal siap cetak (58mm / 80mm) dan kirim WhatsApp."
     >
       <div className="space-y-4">
-        <div className="mx-auto w-[280px] rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-4 font-mono text-xs text-[var(--text)] print:w-full print:border-0">
-          <div className="text-center text-sm font-bold">{tenantName}</div>
+        <div className="flex items-center justify-between gap-2 text-xs print:hidden">
+          <span className="font-semibold text-[var(--text-muted)]">Lebar Kertas Thermal</span>
+          <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] p-0.5">
+            {(["58mm", "80mm"] as const).map((w) => (
+              <button
+                key={w}
+                type="button"
+                onClick={() => switchPaper(w)}
+                className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
+                  paper === w
+                    ? "bg-[var(--primary)] text-[var(--primary-fg)]"
+                    : "text-[var(--text-muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                {w}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div
+          className={`pos-receipt-print-area ${
+            paper === "58mm" ? "pos-receipt-58mm max-w-[240px]" : "pos-receipt-80mm max-w-full"
+          } mx-auto rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-elevated)]/40 p-4 font-mono text-xs text-[var(--text)]`}
+        >
+          <div className="text-center font-bold">{tenantName || "Craftelist Bakery"}</div>
           <div className="text-center text-[11px] text-[var(--text-muted)]">{outletName}</div>
           {outletAddress ? (
             <div className="text-center text-[10px] text-[var(--text-muted)]">{outletAddress}</div>
           ) : null}
           <div className="mt-1 text-center text-[11px] text-[var(--text-muted)]">{order.order_no}</div>
+          {order.customer_name ? (
+            <div className="mt-0.5 text-center text-[10px] text-[var(--text-muted)]">
+              Pelanggan: {order.customer_name}
+            </div>
+          ) : null}
           {order.queue_label ? (
             <div className="mt-2 rounded-lg border border-[var(--primary)]/40 bg-[var(--primary)]/10 py-1.5 text-center">
               <div className="text-[10px] uppercase text-[var(--text-muted)]">Nomor Antrian</div>
               <div className="text-xl font-bold text-[var(--primary)]">#{order.queue_label}</div>
               {etaFormatted ? (
-                <div className="text-[10px] text-[var(--text-muted)]">Estimasi siap ±{etaFormatted} WIB</div>
+                <div className="text-[10px] text-[var(--text-muted)]">
+                  Estimasi siap ±{etaFormatted} {tzLabel}
+                </div>
               ) : null}
             </div>
           ) : null}
@@ -106,7 +158,7 @@ export function PosReceiptPreview({
             <span>{formatDecimalRupiah(order.subtotal_amount)}</span>
           </div>
           {parseDecimalToScaled(order.discount_amount) > BigInt(0) ? (
-            <div className="flex justify-between tabular-nums">
+            <div className="flex justify-between text-[var(--success-fg)] tabular-nums">
               <span>DISKON</span>
               <span>-{formatDecimalRupiah(order.discount_amount)}</span>
             </div>
@@ -129,7 +181,8 @@ export function PosReceiptPreview({
               <span>{formatDecimalRupiah(order.tax_amount)}</span>
             </div>
           ) : null}
-          <div className="mt-1 flex justify-between text-sm font-bold tabular-nums">
+          <div className="my-2 border-t border-dashed border-[var(--border)]" />
+          <div className="flex justify-between font-bold tabular-nums">
             <span>TOTAL</span>
             <span>{formatDecimalRupiah(order.total_amount)}</span>
           </div>
@@ -137,20 +190,29 @@ export function PosReceiptPreview({
             <span>DIBAYAR{paymentMethodName ? ` (${paymentMethodName})` : ""}</span>
             <span>{formatDecimalRupiah(order.paid_amount)}</span>
           </div>
+          {hasBalance ? (
+            <div className="flex justify-between font-bold text-[var(--danger-fg)] tabular-nums">
+              <span>SISA TAGIHAN</span>
+              <span>{formatDecimalRupiah(order.balance_due)}</span>
+            </div>
+          ) : null}
           <div className="mt-2 text-center text-[10px] text-[var(--text-muted)]">
             Status: {ORDER_STATUS_LABELS[order.status] ?? order.status}
           </div>
+          <div className="mt-1 text-center text-[10px] text-[var(--text-muted)]">
+            Terima kasih telah berbelanja!
+          </div>
         </div>
 
-        <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-2.5 print:hidden">
-          <div className="text-[11px] font-semibold text-[var(--text)]">Kirim Struk via WhatsApp</div>
+        <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/30 p-3 print:hidden">
+          <div className="text-[11px] font-semibold text-[var(--text)]">Kirim Struk Digital (WhatsApp)</div>
           <div className="flex gap-2">
             <input
               type="tel"
-              value={recipient}
-              onChange={(e) => setRecipient(e.target.value)}
-              placeholder="0812xxxxxxxx"
-              className="min-h-9 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 font-mono text-xs"
+              placeholder="62812xxxxxxx"
+              value={waPhone}
+              onChange={(e) => setWaPhone(e.target.value)}
+              className="min-h-9 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs"
             />
             <ActionButton
               type="button"
@@ -176,7 +238,7 @@ export function PosReceiptPreview({
 
         <div className="flex gap-2 print:hidden">
           <ActionButton type="button" onClick={() => window.print()} className="flex-1">
-            <Printer className="mr-1.5 h-4 w-4" /> Cetak Struk
+            <Printer className="mr-1.5 h-4 w-4" /> Cetak Struk ({paper})
           </ActionButton>
           <ActionButton type="button" variant="secondary" onClick={onClose}>
             Tutup

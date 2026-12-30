@@ -17,6 +17,7 @@ export interface OutletDto {
   production_source_warehouse_id?: string | null;
   production_source_warehouse_name?: string | null;
   strict_po_material_check: boolean;
+  auto_complete_walk_in_ready?: boolean;
   daily_po_quota: number;
   po_cutoff_time?: string | null;
   po_reservation_ttl_minutes: number;
@@ -49,6 +50,7 @@ export interface CreateOutletPayload {
   directory_opt_in?: boolean;
   production_source_warehouse_id?: string | null;
   strict_po_material_check?: boolean;
+  auto_complete_walk_in_ready?: boolean;
   daily_po_quota?: number;
   po_cutoff_time?: string | null;
   po_reservation_ttl_minutes?: number;
@@ -64,6 +66,7 @@ export interface UpdateOutletStatusPayload {
   is_open?: boolean;
   directory_opt_in?: boolean;
   strict_po_material_check?: boolean;
+  auto_complete_walk_in_ready?: boolean;
   daily_po_quota?: number;
   po_cutoff_time?: string | null;
   clear_cutoff_time?: boolean;

@@ -14,6 +14,7 @@ import {
   StatCard,
   StatusBadge,
 } from "@craftelist/ui/primitives";
+import { FormattedNumberInput } from "@/components/FormattedNumberInput";
 import { SalesSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
 import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
@@ -29,7 +30,8 @@ import {
   type ShiftSummary,
 } from "@/lib/f5-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
-import { SHIFT_STATUS_LABELS, formatDecimalRupiah } from "./pos-utils";
+import { ShiftCloseModal } from "./ShiftCloseModal";
+import { SHIFT_STATUS_LABELS, formatDateTimeInTz, formatDecimalRupiah } from "./pos-utils";
 
 interface OutletOption {
   id: string;
@@ -38,16 +40,8 @@ interface OutletOption {
 
 type ShiftRow = CashierShift & Record<string, unknown>;
 
-function formatDateTime(val?: string | null): string {
-  if (!val) return "—";
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("id-ID", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+function formatDateTime(val?: string | null, tz?: string): string {
+  return formatDateTimeInTz(val, tz);
 }
 
 export function ShiftsConsole() {
@@ -56,14 +50,12 @@ export function ShiftsConsole() {
   const { activeOutletId, outletIdParam } = useActiveOutlet();
   const [shifts, setShifts] = useState<CashierShift[]>([]);
   const [outlets, setOutlets] = useState<OutletOption[]>([]);
+  const [tenantTz, setTenantTz] = useState("Asia/Jakarta");
   const [outletId, setOutletId] = useState("");
   const [openModalVisible, setOpenModalVisible] = useState(false);
   const [openingCash, setOpeningCash] = useState("");
   const [closingShift, setClosingShift] = useState<CashierShift | null>(null);
-  const [actualCash, setActualCash] = useState("");
-  const [varianceReason, setVarianceReason] = useState("");
   const [summaryTarget, setSummaryTarget] = useState<ShiftSummary | null>(null);
-  const [summaryLoading, setSummaryLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -75,13 +67,15 @@ export function ShiftsConsole() {
     setLoadError(null);
     try {
       const auth = { token, tenantId };
-      const [sRes, oRes] = await Promise.all([
+      const [sRes, oRes, profRes] = await Promise.all([
         listShifts(auth, { outletId: outletIdParam }),
         tenantRequest<OutletOption[]>("/outlets?per_page=50", { method: "GET" }, auth),
+        tenantRequest<{ timezone?: string }>("/tenant/profile", { method: "GET" }, auth),
       ]);
       setShifts(sRes.data ?? []);
       const list = oRes.data ?? [];
       setOutlets(list);
+      if (profRes.data?.timezone) setTenantTz(profRes.data.timezone);
       setOutletId((prev) => activeOutletId || prev || list[0]?.id || "");
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Gagal memuat data shift.");
@@ -116,19 +110,16 @@ export function ShiftsConsole() {
     }
   }
 
-  async function handleClose(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function handleConfirmClose(actualCashVal: string, varianceReasonVal?: string) {
     if (!token || !tenantId || !closingShift) return;
     setBusy(true);
     setFeedback(null);
     try {
       await closeShift({ token, tenantId }, closingShift.id, {
-        actual_counted_cash: actualCash,
-        variance_reason: varianceReason.trim() || undefined,
+        actual_counted_cash: actualCashVal,
+        variance_reason: varianceReasonVal,
       });
       setClosingShift(null);
-      setActualCash("");
-      setVarianceReason("");
       setFeedback({ kind: "success", text: "Shift kasir berhasil dikunci dan ditutup." });
       await loadData();
     } catch (err) {
@@ -140,15 +131,12 @@ export function ShiftsConsole() {
 
   async function openSummary(shiftId: string) {
     if (!token || !tenantId) return;
-    setSummaryLoading(true);
     setFeedback(null);
     try {
       const res = await getShiftSummary({ token, tenantId }, shiftId);
       setSummaryTarget(res.data);
     } catch (err) {
       setFeedback({ kind: "error", text: err instanceof Error ? err.message : "Gagal memuat ringkasan shift." });
-    } finally {
-      setSummaryLoading(false);
     }
   }
 
@@ -273,8 +261,8 @@ export function ShiftsConsole() {
             label_en: "Window",
             render: (v, row) => (
               <div className="font-mono text-[11px] tabular-nums">
-                <div>{formatDateTime(String(v))}</div>
-                <div className="text-[var(--text-muted)]">{row.closed_at ? formatDateTime(row.closed_at) : "Berjalan"}</div>
+                <div>{formatDateTime(String(v), tenantTz)}</div>
+                <div className="text-[var(--text-muted)]">{row.closed_at ? formatDateTime(row.closed_at, tenantTz) : "Berjalan"}</div>
               </div>
             ),
           },
@@ -316,10 +304,7 @@ export function ShiftsConsole() {
               row.status === "OPEN" ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    setClosingShift(row);
-                    setActualCash(row.opening_cash);
-                  }}
+                  onClick={() => setClosingShift(row)}
                   className="h-8 rounded-lg bg-[var(--primary)] px-2.5 text-[11px] font-semibold text-[var(--primary-fg)] hover:bg-[var(--primary-hover)]"
                 >
                   Tutup
@@ -351,15 +336,13 @@ export function ShiftsConsole() {
           />
           <label htmlFor="shift-cash" className="block space-y-1.5">
             <span className="text-xs font-semibold text-[var(--text)]">Modal Kas Awal (Rp) *</span>
-            <input
+            <FormattedNumberInput
               id="shift-cash"
-              type="number"
-              min="0"
-              step="1000"
+              allowDecimal={false}
               required
               value={openingCash}
-              onChange={(e) => setOpeningCash(e.target.value)}
-              placeholder="Contoh: 200000"
+              onValueChange={setOpeningCash}
+              placeholder="Contoh: 200.000"
               className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums"
             />
           </label>
@@ -415,51 +398,13 @@ export function ShiftsConsole() {
         ) : null}
       </DetailDrawer>
 
-      <DetailDrawer
-        open={Boolean(closingShift)}
+      <ShiftCloseModal
+        shift={closingShift}
+        auth={token && tenantId ? { token, tenantId } : null}
+        busy={busy}
         onClose={() => setClosingShift(null)}
-        variant="modal"
-        maxWidthClass="max-w-md"
-        title="Tutup Shift Kasir"
-        subtitle={closingShift ? `Modal awal: ${formatDecimalRupiah(closingShift.opening_cash)}` : undefined}
-      >
-        {closingShift ? (
-          <form onSubmit={handleClose} className="space-y-3 text-sm">
-            <p className="text-xs text-[var(--text-muted)]">
-              Jika uang fisik berbeda dari ekspektasi sistem, alasan selisih wajib diisi (SP-08).
-            </p>
-            <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[var(--text)]">Uang Fisik Dihitung (Rp)</span>
-              <input
-                type="number"
-                min="0"
-                required
-                value={actualCash}
-                onChange={(e) => setActualCash(e.target.value)}
-                className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono tabular-nums"
-              />
-            </label>
-            <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[var(--text)]">Alasan Selisih (bila tidak seimbang)</span>
-              <input
-                type="text"
-                value={varianceReason}
-                onChange={(e) => setVarianceReason(e.target.value)}
-                placeholder="Contoh: kembalian kurang Rp 2.000"
-                className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"
-              />
-            </label>
-            <div className="flex gap-2">
-              <ActionButton type="submit" disabled={busy} className="flex-1">
-                {busy ? "Mengunci..." : "Kunci & Tutup Shift"}
-              </ActionButton>
-              <ActionButton type="button" variant="secondary" onClick={() => setClosingShift(null)}>
-                Batal
-              </ActionButton>
-            </div>
-          </form>
-        ) : null}
-      </DetailDrawer>
+        onConfirm={(cash, reason) => void handleConfirmClose(cash, reason)}
+      />
     </section>
   );
 }

@@ -37,6 +37,7 @@ export function PosProductDetailModal({
   const [selectedVariantId, setSelectedVariantId] = useState("");
   const [modGroups, setModGroups] = useState<ProductModifierGroupWithItems[]>([]);
   const [loadingMods, setLoadingMods] = useState(false);
+  const [modError, setModError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || !product) return;
@@ -44,12 +45,16 @@ export function PosProductDetailModal({
     setSelectedVariantId(firstActive?.id ?? "");
     let cancelled = false;
     setLoadingMods(true);
+    setModError(null);
     loadProductModifierGroups(auth, product.id)
       .then((res) => {
         if (!cancelled) setModGroups(res);
       })
-      .catch(() => {
-        if (!cancelled) setModGroups([]);
+      .catch((err) => {
+        if (!cancelled) {
+          setModGroups([]);
+          setModError(err instanceof Error ? err.message : "Gagal memuat opsi modifier produk.");
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingMods(false);
@@ -61,8 +66,9 @@ export function PosProductDetailModal({
 
   if (!product) return null;
   const variant = product.variants.find((v) => v.id === selectedVariantId) ?? product.variants[0];
+  const hasStockInfo = variant?.available_qty !== undefined && variant?.available_qty !== null;
   const stockQty = variant ? parseDecimalToScaled(variant.available_qty) : BigInt(0);
-  const outOfStock = orderType === "WALK_IN" && variant?.available_qty !== undefined && stockQty <= BigInt(0);
+  const outOfStock = orderType === "WALK_IN" && hasStockInfo && stockQty <= BigInt(0);
 
   return (
     <DetailDrawer
@@ -79,7 +85,7 @@ export function PosProductDetailModal({
           </ActionButton>
           <ActionButton
             type="button"
-            disabled={!variant || outOfStock || loadingMods}
+            disabled={!variant || outOfStock || loadingMods || Boolean(modError)}
             onClick={() => variant && onPickVariant(product, variant, modGroups)}
           >
             {outOfStock
@@ -118,6 +124,11 @@ export function PosProductDetailModal({
           )}
 
           <div className="space-y-1.5">
+            {modError ? (
+              <p className="rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3 py-2 text-xs font-medium text-[var(--danger-fg)]">
+                {modError}
+              </p>
+            ) : null}
             <div className="text-xs font-semibold text-[var(--text)]">Pilih Varian</div>
             <div className="grid gap-2">
               {product.variants.map((v) => {

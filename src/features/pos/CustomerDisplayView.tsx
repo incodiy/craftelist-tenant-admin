@@ -5,6 +5,8 @@ import {
   AlertTriangle,
   CheckCircle2,
   ItemThumbnail,
+  Maximize2,
+  Minimize2,
   Monitor,
   StatusBadge,
 } from "@craftelist/ui/primitives";
@@ -12,8 +14,10 @@ import {
   ORDER_TYPE_LABELS,
   POS_DISPLAY_CHANNEL,
   POS_DISPLAY_REQUEST_STATE,
+  formatClockInTz,
   formatDecimalRupiah,
   formatEtaTime,
+  getTzShortLabel,
   loadDisplaySnapshot,
   type PosDisplaySnapshot,
 } from "./pos-utils";
@@ -22,20 +26,30 @@ export function CustomerDisplayView() {
   const [snap, setSnap] = useState<PosDisplaySnapshot | null>(null);
   const [qrisBrokenUrl, setQrisBrokenUrl] = useState<string | null>(null);
   const [clock, setClock] = useState("");
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const tz = snap?.timezone;
 
   useEffect(() => {
-    const tick = () =>
-      setClock(
-        new Date().toLocaleTimeString("id-ID", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-        }),
-      );
+    const tick = () => setClock(formatClockInTz(new Date(), tz, true));
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
+  }, [tz]);
+
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+    } else {
+      void document.documentElement.requestFullscreen?.();
+    }
+  }
 
   useEffect(() => {
     const cached = loadDisplaySnapshot();
@@ -52,7 +66,8 @@ export function CustomerDisplayView() {
     return () => ch.close();
   }, []);
 
-  const etaTime = formatEtaTime(snap?.estimatedReadyAt);
+  const etaTime = formatEtaTime(snap?.estimatedReadyAt, tz);
+  const tzLabel = getTzShortLabel(tz);
   const qrisFailed = Boolean(snap?.staticQrisUrl && qrisBrokenUrl === snap.staticQrisUrl);
 
   return (
@@ -75,6 +90,14 @@ export function CustomerDisplayView() {
           <span className="font-mono text-lg font-bold tabular-nums text-[var(--primary)]">
             {clock}
           </span>
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            title={isFullscreen ? "Keluar layar penuh" : "Layar penuh kiosk"}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text)] hover:border-[var(--primary)]"
+          >
+            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+          </button>
         </div>
       </header>
 
@@ -103,7 +126,7 @@ export function CustomerDisplayView() {
               </div>
               {etaTime ? (
                 <div className="mt-2 text-sm text-[var(--text-muted)]">
-                  Estimasi siap pukul <strong className="text-[var(--text)]">{etaTime} WIB</strong>
+                  Estimasi siap pukul <strong className="text-[var(--text)]">{etaTime} {tzLabel}</strong>
                 </div>
               ) : null}
             </div>

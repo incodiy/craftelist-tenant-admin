@@ -2300,6 +2300,40 @@ export interface paths {
         patch: operations["updateInventoryItem"];
         trace?: never;
     };
+    "/products/check-availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cek ulang ketersediaan stok, kompatibilitas mode (WALK_IN/PRE_ORDER), harga, min_stock_alert, dan tautan R&D */
+        post: operations["checkVariantsAvailability"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar referensi pelanggan tenant (bebas kolom NPWP terenkripsi) untuk pencarian kasir POS */
+        get: operations["listTenantCustomers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products": {
         parameters: {
             query?: never;
@@ -4773,6 +4807,7 @@ export interface components {
             /** Format: uuid */
             production_source_warehouse_id?: string | null;
             strict_po_material_check?: boolean;
+            auto_complete_walk_in_ready?: boolean;
             daily_po_quota?: number;
             po_cutoff_time?: string | null;
             po_reservation_ttl_minutes?: number;
@@ -4795,6 +4830,7 @@ export interface components {
             production_source_warehouse_id?: string | null;
             clear_warehouse?: boolean;
             strict_po_material_check?: boolean;
+            auto_complete_walk_in_ready?: boolean;
             daily_po_quota?: number;
             po_cutoff_time?: string | null;
             clear_cutoff_time?: boolean;
@@ -4804,6 +4840,7 @@ export interface components {
             is_open?: boolean;
             directory_opt_in?: boolean;
             strict_po_material_check?: boolean;
+            auto_complete_walk_in_ready?: boolean;
             daily_po_quota?: number;
             po_cutoff_time?: string | null;
             clear_cutoff_time?: boolean;
@@ -4831,6 +4868,7 @@ export interface components {
             production_source_warehouse_id?: string | null;
             production_source_warehouse_name?: string | null;
             strict_po_material_check: boolean;
+            auto_complete_walk_in_ready: boolean;
             daily_po_quota: number;
             po_cutoff_time?: string | null;
             po_reservation_ttl_minutes: number;
@@ -6654,10 +6692,17 @@ export interface components {
             amount: components["schemas"]["DecimalString"];
             /** Format: uuid */
             proof_asset_id?: string;
+            /** Format: uuid */
+            cashier_shift_id?: string | null;
+            counter_confirmed?: boolean;
         };
         OrderPaymentDto: components["schemas"]["AddOrderPaymentRequest"] & {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            cashier_shift_id?: string | null;
+            /** Format: uuid */
+            confirmed_by_user_id?: string | null;
             /** @enum {string} */
             verification_status: "AUTO_VERIFIED" | "PENDING_MANUAL" | "VERIFIED" | "REJECTED";
             /** Format: date-time */
@@ -6684,7 +6729,48 @@ export interface components {
             /** @enum {string} */
             void_reason_kind: "INPUT_ERROR_UNHANDLED" | "DAMAGED_FOOD_RETURN" | "CUSTOMER_CANCEL_PO";
             refund_amount?: components["schemas"]["DecimalString"];
+            /** Format: uuid */
+            refund_payment_method_id?: string | null;
             reason: string;
+        };
+        CheckAvailabilityRequest: {
+            /** Format: uuid */
+            outlet_id: string;
+            /** @enum {string} */
+            order_type: "WALK_IN" | "PRE_ORDER";
+            variant_ids: string[];
+        };
+        VariantAvailabilityDto: {
+            /** Format: uuid */
+            variant_id: string;
+            /** Format: uuid */
+            product_id: string;
+            /** Format: uuid */
+            linked_inventory_item_id: string;
+            product_name: string;
+            variant_name: string;
+            sku_code: string;
+            product_fulfillment_mode: string;
+            is_ready_stock_enabled: boolean;
+            is_preorder_enabled: boolean;
+            is_active: boolean;
+            product_available: boolean;
+            mode_compatible: boolean;
+            selling_price: components["schemas"]["DecimalString"];
+            available_qty: components["schemas"]["DecimalString"];
+            has_expiring_soon: boolean;
+            min_stock_alert?: components["schemas"]["DecimalString"];
+            /** Format: uuid */
+            source_plan_id?: string | null;
+        };
+        TenantCustomerRefDto: {
+            /** Format: uuid */
+            id: string;
+            display_name: string;
+            phone?: string | null;
+            email?: string | null;
+            total_orders_count: number;
+            is_b2b: boolean;
         };
         UpdateOrderDeliveryRequest: {
             /** Format: uuid */
@@ -6751,7 +6837,7 @@ export interface components {
                 direct_cogs_actual: components["schemas"]["DecimalString"];
                 gross_profit: components["schemas"]["DecimalString"];
                 business_operational_expense: components["schemas"]["DecimalString"];
-                payroll_expense?: components["schemas"]["DecimalString"];
+                payroll_expense: components["schemas"]["DecimalString"];
                 waste_spoilage_expense: components["schemas"]["DecimalString"];
                 dp_forfeit_other_income: components["schemas"]["DecimalString"];
                 net_business_profit: components["schemas"]["DecimalString"];
@@ -7347,6 +7433,7 @@ export interface components {
             /** Format: uuid */
             outlet_id: string;
             outlet_name: string;
+            timezone: string;
             /** Format: date */
             queue_date: string;
             preparing: components["schemas"]["PublicQueueItemDto"][];
@@ -13598,6 +13685,65 @@ export interface operations {
             };
         };
     };
+    checkVariantsAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckAvailabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["VariantAvailabilityDto"][];
+                    };
+                };
+            };
+        };
+    };
+    listTenantCustomers: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["PageParam"];
+                per_page?: components["parameters"]["PerPageParam"];
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["TenantCustomerRefDto"][];
+                        meta: components["schemas"]["PaginatedMeta"];
+                    };
+                };
+            };
+        };
+    };
     listProducts: {
         parameters: {
             query?: {
@@ -15701,7 +15847,8 @@ export interface operations {
                 preset?: "today" | "7d" | "30d" | "month" | "3m" | "6m" | "9m" | "1y" | "custom";
                 date_from?: string;
                 date_to?: string;
-                channel?: "WEB_POS" | "STOREFRONT_WEB" | "DESKTOP_POS" | "MOBILE_POS";
+                channel?: "WEB_POS" | "STOREFRONT_WEB" | "DESKTOP_POS" | "MOBILE_POS" | "CUSTOMER_APP";
+                refresh?: boolean;
             };
             header?: never;
             path?: never;
@@ -15742,7 +15889,8 @@ export interface operations {
                 preset?: string;
                 date_from?: string;
                 date_to?: string;
-                channel?: string;
+                channel?: "WEB_POS" | "STOREFRONT_WEB" | "DESKTOP_POS" | "MOBILE_POS" | "CUSTOMER_APP";
+                order_type?: "PRE_ORDER" | "WALK_IN";
                 payment_method_id?: string;
                 order_status?: string;
                 entry_kind?: string;

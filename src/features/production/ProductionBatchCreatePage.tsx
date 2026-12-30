@@ -82,6 +82,21 @@ export function ProductionBatchCreatePage() {
     () => (recipesQ.data?.data ?? []).filter((r) => r.is_active),
     [recipesQ.data],
   );
+
+  // Pre-fill outlet & matching active recipe when navigated from POS Out-of-Stock popover (P1-16).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const qOutlet = sp.get("outlet_id")?.trim();
+    const qItem = sp.get("item_id")?.trim();
+    if (qOutlet && !outletId && (outletsQ.data?.data ?? []).some((o) => o.id === qOutlet)) {
+      setOutletId(qOutlet);
+    }
+    if (qItem && !recipeId && activeRecipes.length > 0) {
+      const matched = activeRecipes.find((r) => r.output_inventory_item_id === qItem);
+      if (matched) setRecipeId(matched.id);
+    }
+  }, [outletsQ.data, activeRecipes, outletId, recipeId]);
   const selectedRecipe = useMemo(
     () => activeRecipes.find((r) => r.id === recipeId) ?? null,
     [activeRecipes, recipeId],

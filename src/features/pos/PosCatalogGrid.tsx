@@ -1,16 +1,18 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useState, type RefObject } from "react";
 import {
   ActionButton,
   AlertTriangle,
+  ArrowRight,
   Clock,
   EmptyState,
   Eye,
   InfoTooltip,
-  ItemThumbnail,
   Package,
+  Pencil,
   Plus,
   QrCode,
   Search,
@@ -20,12 +22,8 @@ import {
   Trash2,
   X,
 } from "@craftelist/ui/primitives";
-
-const CraftBarcodeScannerModal = dynamic(
-  () => import("@craftelist/ui/media").then((m) => m.CraftBarcodeScannerModal),
-  { ssr: false },
-);
-import type { MasterRefItem, ProductDto, ProductVariantDto } from "@/lib/f3-api";
+import type { MasterRefItem } from "@/lib/f3-api";
+import type { PosProductDto } from "@/lib/pos-api";
 import {
   formatDecimalRupiah,
   formatQtyBadge,
@@ -33,6 +31,13 @@ import {
   parseDecimalToScaled,
   stripHtmlPreview,
 } from "./pos-utils";
+
+const CraftBarcodeScannerModal = dynamic(
+  () => import("@craftelist/ui/media").then((m) => m.CraftBarcodeScannerModal),
+  { ssr: false },
+);
+
+type PosVariant = PosProductDto["variants"][number];
 
 interface PosCatalogGridProps {
   searchRef: RefObject<HTMLInputElement | null>;
@@ -43,18 +48,21 @@ interface PosCatalogGridProps {
   categoryId: string;
   onCategoryChange: (id: string) => void;
   orderType: "WALK_IN" | "PRE_ORDER";
+  outletId: string;
+  userRole: string;
+  isSuperadmin: boolean;
   inStockOnly: boolean;
   onInStockOnlyChange: (val: boolean) => void;
-  products: ProductDto[];
+  products: PosProductDto[];
   qtyByVariant: Map<string, number>;
   page: number;
   totalPages: number;
   totalCount: number;
   loading: boolean;
   onPageChange: (nextPage: number) => void;
-  onQuickAdd: (product: ProductDto, variant: ProductVariantDto) => void;
+  onQuickAdd: (product: PosProductDto, variant: PosVariant) => void;
   onDecrementVariant: (variantId: string) => void;
-  onOpenDetail: (product: ProductDto) => void;
+  onOpenDetail: (product: PosProductDto) => void;
 }
 
 export function PosCatalogGrid({
@@ -66,6 +74,9 @@ export function PosCatalogGrid({
   categoryId,
   onCategoryChange,
   orderType,
+  outletId,
+  userRole,
+  isSuperadmin,
   inStockOnly,
   onInStockOnlyChange,
   products,
@@ -80,6 +91,13 @@ export function PosCatalogGrid({
   onOpenDetail,
 }: PosCatalogGridProps) {
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [manageVariantId, setManageVariantId] = useState<string | null>(null);
+  const [failedImgUrls, setFailedImgUrls] = useState<Set<string>>(() => new Set());
+  const normRole = userRole.trim().toUpperCase();
+  const canManageCatalog =
+    isSuperadmin || normRole === "OWNER" || normRole === "ADMIN_OUTLET" || normRole === "ADMIN";
+  const canRestock = canManageCatalog || normRole === "KITCHEN_WAREHOUSE";
+
   const flatCards = products.flatMap((p) =>
     p.variants
       .filter((v) => v.is_active)
@@ -119,32 +137,31 @@ export function PosCatalogGrid({
             title="Scan barcode/QR produk lewat kamera atau file gambar"
             className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 px-3 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
           >
-            <QrCode className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Scan</span>
+            <QrCode className="h-4 w-4" /> Scan
           </button>
-          {search ? (
-            <button
-              type="button"
-              onClick={() => onSearchChange("")}
-              className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-[var(--border)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]"
-            >
-              <X className="h-3.5 w-3.5" /> Reset
-            </button>
-          ) : null}
           {orderType === "WALK_IN" ? (
-            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/50 px-3 text-xs font-semibold text-[var(--text)]">
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 px-3 text-xs font-semibold text-[var(--text)]">
               <input
                 type="checkbox"
                 checked={inStockOnly}
                 onChange={(e) => onInStockOnlyChange(e.target.checked)}
-                className="accent-[var(--primary)]"
+                className="h-4 w-4 rounded accent-[var(--primary)]"
               />
               Stok Tersedia
             </label>
           ) : null}
+          {search ? (
+            <button
+              type="button"
+              onClick={() => onSearchChange("")}
+              className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-[var(--border)] px-3 text-xs font-semibold text-[var(--text-muted)] hover:border-[var(--primary)] hover:text-[var(--text)]"
+            >
+              <X className="h-3.5 w-3.5" /> Reset
+            </button>
+          ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
             onClick={() => onCategoryChange("")}
@@ -177,9 +194,9 @@ export function PosCatalogGrid({
       </div>
 
       {loading ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2">
           {Array.from({ length: 6 }).map((_, i) => (
-            <SkeletonBlock key={i} className="h-52 w-full rounded-2xl" />
+            <SkeletonBlock key={i} className="h-40 w-full rounded-2xl" />
           ))}
         </div>
       ) : flatCards.length === 0 ? (
@@ -188,14 +205,22 @@ export function PosCatalogGrid({
           description="Coba ubah filter kategori, kata kunci, atau nonaktifkan filter Stok Tersedia."
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2">
           {flatCards.map(({ product, variant }) => {
             const inCart = qtyByVariant.get(variant.id) ?? 0;
             const hasStockInfo = variant.available_qty !== undefined && variant.available_qty !== null;
             const stockScaled = parseDecimalToScaled(variant.available_qty);
+            const minAlertScaled = variant.min_stock_alert ? parseDecimalToScaled(variant.min_stock_alert) : BigInt(0);
+            const isLowStock =
+              hasStockInfo && stockScaled > BigInt(0) && minAlertScaled > BigInt(0) && stockScaled <= minAlertScaled;
             const isOutOfStock = orderType === "WALK_IN" && hasStockInfo && stockScaled <= BigInt(0);
-            const excerpt = stripHtmlPreview(product.description, 72);
+            const excerpt = stripHtmlPreview(product.description, 78);
             const atStockLimit = !isOutOfStock && isWalkInStockExceeded(orderType, variant.available_qty, inCart);
+            const manageOpen = manageVariantId === variant.id;
+            const qsRestock = new URLSearchParams({
+              item_id: variant.linked_inventory_item_id,
+              ...(outletId ? { outlet_id: outletId } : {}),
+            }).toString();
 
             return (
               <div
@@ -212,59 +237,97 @@ export function PosCatalogGrid({
                     onQuickAdd(product, variant);
                   }
                 }}
-                className={`group flex flex-col justify-between overflow-hidden rounded-2xl border transition select-none ${
+                className={`group relative flex min-h-[168px] items-stretch overflow-visible rounded-2xl border transition select-none ${
                   isOutOfStock
-                    ? "cursor-not-allowed border-[var(--border)] bg-[var(--surface-elevated)]/40 opacity-70"
+                    ? "border-[var(--border)] bg-[var(--surface-elevated)]/40"
                     : inCart > 0
                       ? "cursor-pointer border-[var(--primary)] bg-[var(--primary)]/5 shadow-sm"
                       : "cursor-pointer border-[var(--border)] bg-[var(--surface-elevated)]/60 hover:-translate-y-0.5 hover:border-[var(--primary)] hover:shadow-md"
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 border-b border-[var(--border)]/60 bg-[var(--surface)]/70 px-3 py-2">
-                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <span className="inline-block rounded bg-[var(--surface-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-muted)]">
-                      {variant.sku_code}
+                {/* Full-height left photo column (per Screenshot_6.png) */}
+                <div className="relative w-[40%] min-w-[136px] max-w-[188px] shrink-0 overflow-hidden rounded-l-[15px] bg-[var(--surface)]">
+                  {product.image_public_url && !failedImgUrls.has(product.image_public_url) ? (
+                    <img
+                      src={product.image_public_url}
+                      alt={product.name}
+                      loading="lazy"
+                      onError={() => {
+                        const badUrl = product.image_public_url;
+                        if (!badUrl) return;
+                        setFailedImgUrls((prev) => {
+                          if (prev.has(badUrl)) return prev;
+                          const next = new Set(prev);
+                          next.add(badUrl);
+                          return next;
+                        });
+                      }}
+                      className={`h-full w-full object-cover transition duration-300 group-hover:scale-105 ${
+                        isOutOfStock ? "opacity-55 grayscale-[45%]" : ""
+                      }`}
+                    />
+                  ) : (
+                    <div
+                      title={product.image_public_url ? "Foto gagal dimuat" : "Belum ada foto"}
+                      className="flex h-full w-full flex-col items-center justify-center gap-1 bg-[var(--surface-elevated)] text-[var(--text-muted)]"
+                    >
+                      <Package className="h-7 w-7 opacity-55" />
+                      <span className="text-[10px] font-medium">
+                        {product.image_public_url ? "Gagal Muat" : "No Foto"}
+                      </span>
+                    </div>
+                  )}
+                  {isOutOfStock ? (
+                    <span className="absolute left-2 top-2 rounded-md bg-[var(--danger)] px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-[var(--danger-fg)] shadow-sm">
+                      HABIS
                     </span>
-                    {inCart > 0 ? (
-                      <span className="rounded-full bg-[var(--primary)] px-2 py-0.5 text-[10px] font-bold text-[var(--primary-fg)] tabular-nums">
-                        {inCart}×
-                      </span>
-                    ) : null}
-                    {variant.has_expiring_soon && !isOutOfStock ? (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--warning-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--warning-fg)]">
-                        <AlertTriangle className="h-2.5 w-2.5" /> ≤7h
-                      </span>
-                    ) : null}
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={`Lihat detail ${product.name}`}
-                    title="Lihat detail & deskripsi lengkap"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpenDetail(product);
-                    }}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                  </button>
+                  ) : inCart > 0 ? (
+                    <span className="absolute left-2 top-2 rounded-full bg-[var(--primary)] px-2 py-0.5 text-[10px] font-bold text-[var(--primary-fg)] shadow-sm tabular-nums">
+                      {inCart}×
+                    </span>
+                  ) : null}
+                  {variant.has_expiring_soon && !isOutOfStock ? (
+                    <span className="absolute bottom-2 left-2 inline-flex items-center gap-0.5 rounded-full bg-[var(--warning-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--warning-fg)] shadow-sm">
+                      <AlertTriangle className="h-2.5 w-2.5" /> ≤7h
+                    </span>
+                  ) : null}
                 </div>
 
-                <div className="flex flex-1 items-start justify-between gap-3 p-3">
-                  <div className="min-w-0 flex-1">
+                {/* Right product info column */}
+                <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 p-3">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-block truncate rounded bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-muted)] border border-[var(--border)]/60">
+                        {variant.sku_code}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Lihat detail ${product.name}`}
+                        title="Lihat detail & deskripsi lengkap"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenDetail(product);
+                        }}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
                     <div className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text)]">
                       {product.name} — {variant.name}
                     </div>
                     {excerpt ? (
-                      <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                      <p className="line-clamp-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
                         {excerpt}
                       </p>
                     ) : null}
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                       {orderType === "WALK_IN" && hasStockInfo ? (
                         <StatusBadge
                           label={isOutOfStock ? "Stok Habis" : `Stok ${formatQtyBadge(variant.available_qty)}`}
-                          tone={isOutOfStock ? "danger" : stockScaled <= BigInt(50000) ? "warning" : "success"}
+                          tone={isOutOfStock ? "danger" : isLowStock ? "warning" : "success"}
                         />
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
@@ -280,64 +343,109 @@ export function PosCatalogGrid({
                       </span>
                     </div>
                   </div>
-                  <div className="shrink-0 overflow-hidden rounded-xl border border-[var(--border)]/70">
-                    <ItemThumbnail
-                      src={product.image_public_url}
-                      alt={product.name}
-                      size="lg"
-                      itemType="FINISHED_GOOD"
-                    />
-                  </div>
-                </div>
 
-                <div className="flex items-center justify-between gap-2 border-t border-[var(--border)]/50 px-3 py-2.5">
-                  <span className="font-mono text-sm font-bold text-[var(--primary)] tabular-nums">
-                    {formatDecimalRupiah(variant.selling_price)}
-                  </span>
-                  {isOutOfStock ? (
-                    <span className="inline-flex min-h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--text-muted)]">
-                      Habis
+                  <div className="relative flex items-center justify-between gap-2 border-t border-[var(--border)]/50 pt-2">
+                    <span className="font-mono text-sm font-bold text-[var(--primary)] tabular-nums">
+                      {formatDecimalRupiah(variant.selling_price)}
                     </span>
-                  ) : inCart >= 1 ? (
-                    <div
-                      className="flex items-center gap-1"
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                    {isOutOfStock ? (
+                      canRestock ? (
+                        <div className="relative" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => setManageVariantId((prev) => (prev === variant.id ? null : variant.id))}
+                            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--primary)]/50 bg-[var(--primary)]/10 px-2.5 text-[11px] font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)]/20"
+                          >
+                            <Pencil className="h-3 w-3" /> Kelola
+                          </button>
+                          {manageOpen ? (
+                            <div className="absolute bottom-10 right-0 z-30 w-56 space-y-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1.5 text-xs shadow-xl">
+                              <Link
+                                href={`/production/batches/create?${qsRestock}`}
+                                className="flex items-center gap-2 rounded-lg px-2.5 py-2 font-medium text-[var(--text)] hover:bg-[var(--surface-elevated)]"
+                              >
+                                <Plus className="h-3.5 w-3.5 text-[var(--primary)]" /> Catat Produksi (+ Stok)
+                              </Link>
+                              <Link
+                                href={`/inventory/purchases/create?${qsRestock}`}
+                                className="flex items-center gap-2 rounded-lg px-2.5 py-2 font-medium text-[var(--text)] hover:bg-[var(--surface-elevated)]"
+                              >
+                                <Package className="h-3.5 w-3.5 text-[var(--success-fg)]" /> Terima / Beli Stok
+                              </Link>
+                              <Link
+                                href="/inventory/transfers/create"
+                                className="flex items-center gap-2 rounded-lg px-2.5 py-2 font-medium text-[var(--text)] hover:bg-[var(--surface-elevated)]"
+                              >
+                                <ArrowRight className="h-3.5 w-3.5 text-[var(--info-fg)]" /> Transfer Antar Outlet
+                              </Link>
+                              <Link
+                                href="/inventory/opnames/create"
+                                className="flex items-center gap-2 rounded-lg px-2.5 py-2 font-medium text-[var(--text)] hover:bg-[var(--surface-elevated)]"
+                              >
+                                <AlertTriangle className="h-3.5 w-3.5 text-[var(--warning-fg)]" /> Stok Opname Fisik
+                              </Link>
+                              {canManageCatalog ? (
+                                <Link
+                                  href={`/catalog/products/${product.id}/edit`}
+                                  className="flex items-center gap-2 rounded-lg border-t border-[var(--border)] px-2.5 py-2 font-semibold text-[var(--primary)] hover:bg-[var(--surface-elevated)]"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" /> Edit Produk Katalog
+                                </Link>
+                              ) : null}
+                              {canManageCatalog && product.source_plan_id ? (
+                                <Link
+                                  href={`/catalog/plans/${product.source_plan_id}`}
+                                  className="block rounded-lg px-2.5 py-1.5 text-[11px] text-[var(--text-muted)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text)]"
+                                >
+                                  Lihat Rencana R&amp;D →
+                                </Link>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <span className="inline-flex min-h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                          Habis
+                        </span>
+                      )
+                    ) : inCart >= 1 ? (
+                      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          aria-label={`Kurangi atau hapus ${product.name} dari keranjang`}
+                          title={inCart === 1 ? "Hapus dari keranjang" : "Kurangi 1"}
+                          onClick={() => onDecrementVariant(variant.id)}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger-fg)] transition hover:opacity-85"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="w-6 text-center font-mono text-xs font-bold text-[var(--text)] tabular-nums">
+                          {inCart}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Tambah ${product.name}`}
+                          title={atStockLimit ? "Batas stok tercapai" : "Tambah 1"}
+                          disabled={atStockLimit}
+                          onClick={() => onQuickAdd(product, variant)}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ) : (
                       <button
                         type="button"
-                        aria-label={`Kurangi atau hapus ${product.name} dari keranjang`}
-                        title={inCart === 1 ? "Hapus dari keranjang" : "Kurangi 1"}
-                        onClick={() => onDecrementVariant(variant.id)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger-fg)] transition hover:opacity-85"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onQuickAdd(product, variant);
+                        }}
+                        className="min-h-8 rounded-lg bg-[var(--primary)] px-2.5 text-[11px] font-semibold text-[var(--primary-fg)] transition hover:bg-[var(--primary-hover)]"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        + Tambah
                       </button>
-                      <span className="w-6 text-center font-mono text-xs font-bold text-[var(--text)] tabular-nums">
-                        {inCart}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Tambah ${product.name}`}
-                        title={atStockLimit ? "Batas stok tercapai" : "Tambah 1"}
-                        disabled={atStockLimit}
-                        onClick={() => onQuickAdd(product, variant)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onQuickAdd(product, variant);
-                      }}
-                      className="min-h-8 rounded-lg bg-[var(--primary)] px-2.5 text-[11px] font-semibold text-[var(--primary-fg)] transition hover:bg-[var(--primary-hover)]"
-                    >
-                      + Tambah
-                    </button>
-                  )}
+                    )}
+                  </div>
                 </div>
               </div>
             );

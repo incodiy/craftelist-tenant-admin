@@ -5,14 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  ActionButton,
-  ArrowLeft,
-  ContextualGuideBanner,
-  EmptyState,
-  ErrorState,
-  MoneyText,
-  StatusBadge,
-  SurfaceCard,
+  ActionButton, ArrowLeft, ContextualGuideBanner, EmptyState, ErrorState,
+  MoneyText, StatusBadge, SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { tenantRequest } from "@/lib/api-client";
 import { listInventoryItems } from "@/lib/f3-api";
@@ -20,15 +14,9 @@ import { createIdempotencyKey, createPurchase, type PurchasePaymentStatus } from
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { PAY_STATUS_META, sumDecimalStrings, type FeedbackState } from "./inventory-labels";
 import {
-  addDaysToIsoDate,
-  compareDecimalStrings,
-  filterLocationsForOutlet,
-  findDuplicateLotCodes,
-  getLocalTodayIso,
-  type PurchaseOutletRef,
-  type PurchasePaymentMethodRef,
-  type PurchaseStorageLocationRef,
-  type PurchaseSupplierRef,
+  addDaysToIsoDate, compareDecimalStrings, filterLocationsForOutlet, findDuplicateLotCodes,
+  getLocalTodayIso, type PurchaseOutletRef, type PurchasePaymentMethodRef,
+  type PurchaseStorageLocationRef, type PurchaseSupplierRef,
 } from "./purchase-form-utils";
 import { PurchaseHeaderCard } from "./PurchaseHeaderCard";
 import { PurchaseItemLineCard, type DraftPurchaseLine } from "./PurchaseItemLineCard";
@@ -133,6 +121,40 @@ export function PurchaseCreatePage() {
   useEffect(() => {
     if (!outletId && outlets.length > 0) setOutletId(outlets[0].id);
   }, [outletId, outlets]);
+
+  // Pre-fill outlet & finished good / item line when navigated from POS Out-of-Stock popover (P1-16).
+  const prefilledRef = useRef(false);
+  useEffect(() => {
+    if (prefilledRef.current || typeof window === "undefined" || outlets.length === 0 || allItems.length === 0) {
+      return;
+    }
+    const sp = new URLSearchParams(window.location.search);
+    const qOutlet = sp.get("outlet_id")?.trim();
+    const qItem = sp.get("item_id")?.trim();
+    if (!qOutlet && !qItem) {
+      prefilledRef.current = true;
+      return;
+    }
+    const resolvedOutlet = qOutlet && outlets.some((o) => o.id === qOutlet) ? qOutlet : outlets[0].id;
+    setOutletId(resolvedOutlet);
+    if (qItem && allItems.some((it) => it.id === qItem)) {
+      const item = allItems.find((it) => it.id === qItem);
+      if (item && item.item_type !== "RAW_MATERIAL" && item.item_type !== "PACKAGING") {
+        setIncludeNonRaw(true);
+      }
+      const validLocs = filterLocationsForOutlet(allLocations, resolvedOutlet);
+      setLines((prev) => {
+        if (prev.length === 0 || prev[0].inventory_item_id) return prev;
+        const first = {
+          ...prev[0],
+          inventory_item_id: qItem,
+          storage_location_id: validLocs[0]?.id ?? prev[0].storage_location_id,
+        };
+        return [first, ...prev.slice(1)];
+      });
+    }
+    prefilledRef.current = true;
+  }, [outlets, allItems, allLocations]);
 
   const refLoading =
     outletsQ.isLoading || suppliersQ.isLoading || locsQ.isLoading || itemsQ.isLoading || pmQ.isLoading;

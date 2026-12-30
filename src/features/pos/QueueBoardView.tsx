@@ -9,6 +9,8 @@ import {
   CraftSelect,
   EmptyState,
   ErrorState,
+  Maximize2,
+  Minimize2,
   SkeletonBlock,
   StatusBadge,
   Tv,
@@ -16,7 +18,7 @@ import {
 import { readApiBaseUrl } from "@/lib/env";
 import { getPosTenantProfile, listPosOutlets, type PosOutletOption } from "@/lib/pos-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
-import { formatEtaTime } from "./pos-utils";
+import { formatClockInTz, formatEtaTime, getTzShortLabel } from "./pos-utils";
 
 interface PublicQueueItem {
   queue_label: string;
@@ -28,6 +30,7 @@ interface PublicQueueItem {
 interface PublicQueueBoard {
   outlet_id: string;
   outlet_name: string;
+  timezone?: string;
   queue_date: string;
   preparing: PublicQueueItem[];
   ready: PublicQueueItem[];
@@ -50,6 +53,10 @@ export function QueueBoardView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [clock, setClock] = useState("");
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const tz = board?.timezone;
+  const tzLabel = getTzShortLabel(tz);
 
   useEffect(() => {
     hydrate();
@@ -57,12 +64,25 @@ export function QueueBoardView() {
   }, [hydrate]);
 
   useEffect(() => {
-    const tick = () =>
-      setClock(new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }));
+    const tick = () => setClock(`${formatClockInTz(new Date(), tz)} ${getTzShortLabel(tz)}`);
     tick();
     const id = setInterval(tick, 10000);
     return () => clearInterval(id);
+  }, [tz]);
+
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+    } else {
+      void document.documentElement.requestFullscreen?.();
+    }
+  }
 
   const auth = useMemo(() => (token && tenantId ? { token, tenantId } : null), [token, tenantId]);
 
@@ -168,6 +188,14 @@ export function QueueBoardView() {
             />
           ) : null}
           <StatusBadge label={clock} tone="info" dot />
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            title={isFullscreen ? "Keluar layar penuh" : "Layar penuh TV"}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text)] hover:border-[var(--primary)]"
+          >
+            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+          </button>
         </div>
       </header>
 
@@ -204,7 +232,7 @@ export function QueueBoardView() {
                     </div>
                     <div className="mt-1 text-xs font-semibold text-[var(--text-muted)]">
                       {item.order_type === "PRE_ORDER" ? "Pre-Order" : "Walk-In"}
-                      {item.estimated_ready_at ? ` · ±${formatEtaTime(item.estimated_ready_at)} WIB` : ""}
+                      {item.estimated_ready_at ? ` · ±${formatEtaTime(item.estimated_ready_at, tz)} ${tzLabel}` : ""}
                     </div>
                   </div>
                 ))}

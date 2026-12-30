@@ -20,6 +20,7 @@ interface PosOrderOptionsPanelProps {
   scheduleInvalid: boolean;
   poQuotaExceeded: boolean;
   poQuotaInfo: { remaining: number; limit: number } | null;
+  minDateIso?: string;
   deliveryZones: PosDeliveryZoneOption[];
   deliveryZoneId: string;
   couriers: PosCourierOption[];
@@ -67,6 +68,7 @@ export function PosOrderOptionsPanel(p: PosOrderOptionsPanelProps) {
               <CraftDateInput
                 ariaLabel="Tanggal Saji Pre-Order"
                 value={p.pickupDate}
+                min={p.minDateIso}
                 allowClear={false}
                 onChange={p.onPickupDateChange}
               />

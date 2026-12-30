@@ -35,6 +35,7 @@ export interface OutletFormValues {
   production_source_warehouse_id: string;
   directory_opt_in: boolean;
   strict_po_material_check: boolean;
+  auto_complete_walk_in_ready: boolean;
   daily_po_quota: string;
   po_cutoff_time: string;
   po_reservation_ttl_minutes: string;
@@ -176,6 +177,7 @@ export function buildCreateOutletPayload(v: OutletFormValues): CreateOutletPaylo
     directory_opt_in: v.directory_opt_in,
     production_source_warehouse_id: v.production_source_warehouse_id || null,
     strict_po_material_check: v.strict_po_material_check,
+    auto_complete_walk_in_ready: v.auto_complete_walk_in_ready,
     daily_po_quota: Number(v.daily_po_quota || "0"),
     po_cutoff_time: v.po_cutoff_time.trim() || null,
     po_reservation_ttl_minutes: Number(v.po_reservation_ttl_minutes || "45"),
@@ -240,6 +242,9 @@ export function buildPartialOutletPatch(
   if (next.strict_po_material_check !== initial.strict_po_material_check) {
     patch.strict_po_material_check = next.strict_po_material_check;
   }
+  if (next.auto_complete_walk_in_ready !== Boolean(initial.auto_complete_walk_in_ready)) {
+    patch.auto_complete_walk_in_ready = next.auto_complete_walk_in_ready;
+  }
   if (quota !== initial.daily_po_quota) patch.daily_po_quota = quota;
   if (ttl !== initial.po_reservation_ttl_minutes) patch.po_reservation_ttl_minutes = ttl;
 
@@ -264,6 +269,7 @@ export function outletToFormValues(outlet: OutletDto): OutletFormValues {
     production_source_warehouse_id: outlet.production_source_warehouse_id ?? "",
     directory_opt_in: outlet.directory_opt_in,
     strict_po_material_check: outlet.strict_po_material_check,
+    auto_complete_walk_in_ready: Boolean(outlet.auto_complete_walk_in_ready),
     daily_po_quota: String(outlet.daily_po_quota),
     po_cutoff_time: outlet.po_cutoff_time ?? "",
     po_reservation_ttl_minutes: String(outlet.po_reservation_ttl_minutes),
@@ -284,6 +290,7 @@ export function createEmptyOutletFormValues(): OutletFormValues {
     production_source_warehouse_id: "",
     directory_opt_in: false,
     strict_po_material_check: false,
+    auto_complete_walk_in_ready: false,
     daily_po_quota: "0",
     po_cutoff_time: "",
     po_reservation_ttl_minutes: "45",

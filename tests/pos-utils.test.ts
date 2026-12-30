@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import type { PromotionRecord } from "../src/lib/f6b-api";
 import {
   buildCartLineKey,
+  buildUniqueQuickCashOptions,
+  buildZonedIsoString,
   computePoScheduleDefaults,
   computePosPricing,
+  evaluateCartConflicts,
   formatDecimalRupiah,
   formatQtyBadge,
   formatScaledRupiah,
+  getTodayIsoInTimezone,
   parseDecimalToScaled,
   resolvePreviewDeliveryFee,
   stripHtmlPreview,
@@ -156,5 +160,65 @@ describe("isWalkInStockExceeded", () => {
   it("never blocks PRE_ORDER or unknown stock", () => {
     expect(_exceeded("PRE_ORDER", "0", 9)).toBe(false);
     expect(_exceeded("WALK_IN", null, 9)).toBe(false);
+  });
+});
+
+describe("POS P0/P1 overhaul helpers", () => {
+  it("rejects BUNDLE promo when totalQty < 2 and accepts at >= 2 (P1-1)", () => {
+    const bundle: PromotionRecord = {
+      id: "pr-b",
+      code: "BUND2",
+      promo_type: "BUNDLE",
+      discount_value: "10000.0000",
+      min_order_amount: "0.0000",
+      quota_total: 10,
+      quota_used: 0,
+      valid_from: "2026-01-01T00:00:00Z",
+      valid_until: "2026-12-31T23:59:59Z",
+      is_active: true,
+    };
+    expect(validatePromoForCart(bundle, "BUND2", BigInt(500000000), "2026-06-01", 1).valid).toBe(false);
+    expect(validatePromoForCart(bundle, "BUND2", BigInt(500000000), "2026-06-01", 2).valid).toBe(true);
+  });
+
+  it("generates unique quick-cash denominations without duplicates (P1-7)", () => {
+    const opts50 = buildUniqueQuickCashOptions(50_000);
+    const vals50 = opts50.map((o) => o.val);
+    expect(vals50[0]).toBe(50_000);
+    expect(new Set(vals50).size).toBe(vals50.length);
+    const opts45 = buildUniqueQuickCashOptions(45_000);
+    expect(opts45[1].val).toBe(50_000);
+  });
+
+  it("converts tenant wall-clock time accurately across WIB/WITA/WIT (P0-14)", () => {
+    expect(buildZonedIsoString("2026-12-30", "01:00", "Asia/Jakarta")).toBe("2026-12-29T18:00:00.000Z");
+    expect(buildZonedIsoString("2026-12-30", "01:00", "Asia/Makassar")).toBe("2026-12-29T17:00:00.000Z");
+    expect(getTodayIsoInTimezone("Asia/Jakarta", new Date("2026-12-29T18:00:00.000Z"))).toBe("2026-12-30");
+  });
+
+  it("detects mode incompatibility, out-of-stock, insufficient stock, and price drift on tab switch (P0-11, P1-11)", () => {
+    const lines: PosCartLine[] = [
+      { ...sampleLine, lineKey: "v-po::", variantId: "v-po", qty: 2, unitPrice: "30000.0000" },
+      { ...sampleLine, lineKey: "v-oos::", variantId: "v-oos", qty: 1, unitPrice: "20000.0000" },
+      { ...sampleLine, lineKey: "v-low::", variantId: "v-low", qty: 5, unitPrice: "15000.0000" },
+      { ...sampleLine, lineKey: "v-prc::", variantId: "v-prc", qty: 1, unitPrice: "10000.0000" },
+    ];
+    const baseAvail = {
+      product_id: "p1", linked_inventory_item_id: "i1", product_name: "Test", variant_name: "Reg",
+      sku_code: "SKU", is_ready_stock_enabled: true, is_preorder_enabled: true, is_active: true,
+      product_available: true, has_expiring_soon: false,
+    };
+    const conflicts = evaluateCartConflicts(lines, [
+      { ...baseAvail, variant_id: "v-po", product_fulfillment_mode: "MADE_TO_ORDER_PO", mode_compatible: false, selling_price: "30000.0000", available_qty: "0.0000" },
+      { ...baseAvail, variant_id: "v-oos", product_fulfillment_mode: "HYBRID", mode_compatible: true, selling_price: "20000.0000", available_qty: "0.0000" },
+      { ...baseAvail, variant_id: "v-low", product_fulfillment_mode: "HYBRID", mode_compatible: true, selling_price: "15000.0000", available_qty: "2.0000" },
+      { ...baseAvail, variant_id: "v-prc", product_fulfillment_mode: "HYBRID", mode_compatible: true, selling_price: "12000.0000", available_qty: "10.0000" },
+    ], "WALK_IN");
+    expect(conflicts.map((c) => c.reason)).toEqual([
+      "INCOMPATIBLE_MODE",
+      "OUT_OF_STOCK",
+      "INSUFFICIENT_STOCK",
+      "PRICE_CHANGED",
+    ]);
   });
 });

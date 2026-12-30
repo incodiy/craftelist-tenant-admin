@@ -141,6 +141,7 @@ export function createOrder(
   payload: {
     outlet_id: string;
     cashier_shift_id?: string;
+    customer_id?: string;
     delivery_zone_id?: string;
     courier_id?: string;
     delivery_driver_name?: string;
@@ -182,6 +183,8 @@ export function addOrderPayment(
     payment_method_id: string;
     payment_kind: "FULL" | "DEPOSIT_DP" | "BALANCE_SETTLEMENT";
     amount: string;
+    cashier_shift_id?: string;
+    counter_confirmed?: boolean;
   },
   idemKey: string,
 ) {

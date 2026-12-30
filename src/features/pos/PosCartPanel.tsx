@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   ActionButton,
   AlertTriangle,
+  ConfirmDialog,
   DetailDrawer,
   InfoTooltip,
   ItemThumbnail,
@@ -12,26 +13,38 @@ import {
   SurfaceCard,
   Trash2,
 } from "@craftelist/ui/primitives";
-import type { PosCourierOption, PosDeliveryZoneOption } from "@/lib/pos-api";
+import type { TenantAuthOptions } from "@/lib/api-client";
+import type { PromotionRecord } from "@/lib/f6b-api";
+import type {
+  PosCourierOption,
+  PosCustomerOption,
+  PosDeliveryZoneOption,
+} from "@/lib/pos-api";
+import { PosCustomerPicker } from "./PosCustomerPicker";
 import { PosOrderOptionsPanel } from "./PosOrderOptionsPanel";
 import {
   computeLineUnitScaled,
   formatScaledRupiah,
+  validatePromoForCart,
   type HeldCart,
   type PosCartLine,
   type PosPricingResult,
 } from "./pos-utils";
 
 interface PosCartPanelProps {
+  auth: TenantAuthOptions | null;
   cart: PosCartLine[];
   orderType: "WALK_IN" | "PRE_ORDER";
   fulfillmentType: "PICKUP" | "DELIVERY";
   pickupDate: string;
   productionStartDate: string;
   servingTime: string;
+  minDateIso?: string;
   poLeadHint: { maxLeadHours: number; maxPrepMinutes: number };
   promoCode: string;
+  activePromos: PromotionRecord[];
   promoStatus: { valid: boolean; reason: string | null };
+  todayIso: string;
   deliveryZones: PosDeliveryZoneOption[];
   deliveryZoneId: string;
   couriers: PosCourierOption[];
@@ -40,12 +53,16 @@ interface PosCartPanelProps {
   driverPhone: string;
   trackingRef: string;
   deliveryAddress: string;
+  originLat?: number;
+  originLng?: number;
   poQuotaInfo: { remaining: number; limit: number } | null;
+  selectedCustomer: PosCustomerOption | null;
   pricing: PosPricingResult;
   totalItems: number;
   totalQuotaWeight: number;
   hasActiveShift: boolean;
   outletIsOpen: boolean;
+  isOnline: boolean;
   heldCarts: HeldCart[];
   pendingOrderNo: string | null;
   onOrderTypeChange: (next: "WALK_IN" | "PRE_ORDER") => void;
@@ -59,6 +76,7 @@ interface PosCartPanelProps {
   onDriverPhoneChange: (val: string) => void;
   onTrackingRefChange: (val: string) => void;
   onDeliveryAddressChange: (val: string) => void;
+  onCustomerChange: (c: PosCustomerOption | null) => void;
   onPromoCodeChange: (next: string) => void;
   onUpdateQty: (idx: number, delta: number) => void;
   onUpdateNotes: (idx: number, notes: string) => void;
@@ -71,11 +89,13 @@ interface PosCartPanelProps {
 
 export function PosCartPanel(props: PosCartPanelProps) {
   const {
-    cart, orderType, fulfillmentType, pickupDate, productionStartDate, promoCode,
-    promoStatus, deliveryZoneId, courierId, poQuotaInfo, pricing, totalItems,
-    totalQuotaWeight, hasActiveShift, outletIsOpen, heldCarts, pendingOrderNo,
+    auth, cart, orderType, fulfillmentType, pickupDate, productionStartDate, promoCode,
+    activePromos, promoStatus, todayIso, deliveryZoneId, courierId, poQuotaInfo, pricing,
+    totalItems, totalQuotaWeight, hasActiveShift, outletIsOpen, isOnline, heldCarts,
+    pendingOrderNo, selectedCustomer,
   } = props;
   const [heldOpen, setHeldOpen] = useState(false);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   const outletBlocksWalkIn = orderType === "WALK_IN" && !outletIsOpen;
   const poQuotaExceeded =
@@ -85,13 +105,14 @@ export function PosCartPanel(props: PosCartPanelProps) {
     Boolean(productionStartDate && pickupDate && productionStartDate > pickupDate);
   const deliveryMissing = fulfillmentType === "DELIVERY" && !deliveryZoneId && !courierId;
   const canSubmit =
-    Boolean(pendingOrderNo) ||
-    (cart.length > 0 &&
-      hasActiveShift &&
-      !outletBlocksWalkIn &&
-      !poQuotaExceeded &&
-      !scheduleInvalid &&
-      !deliveryMissing);
+    isOnline &&
+    (Boolean(pendingOrderNo) ||
+      (cart.length > 0 &&
+        hasActiveShift &&
+        !outletBlocksWalkIn &&
+        !poQuotaExceeded &&
+        !scheduleInvalid &&
+        !deliveryMissing));
 
   return (
     <SurfaceCard className="flex flex-col justify-between gap-4 lg:sticky lg:top-6 lg:self-start">
@@ -128,7 +149,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
             {cart.length > 0 && !pendingOrderNo ? (
               <button
                 type="button"
-                onClick={props.onClear}
+                onClick={() => setConfirmClearOpen(true)}
                 className="text-[11px] font-semibold text-[var(--danger-fg)] hover:underline"
               >
                 Kosongkan
@@ -136,6 +157,13 @@ export function PosCartPanel(props: PosCartPanelProps) {
             ) : null}
           </div>
         </div>
+
+        <PosCustomerPicker
+          auth={auth}
+          value={selectedCustomer}
+          disabled={Boolean(pendingOrderNo)}
+          onChange={props.onCustomerChange}
+        />
 
         {pendingOrderNo ? (
           <div className="flex items-start gap-2 rounded-xl border border-[var(--warning)]/40 bg-[var(--warning-bg)] p-2.5 text-xs text-[var(--warning-fg)]">
@@ -181,7 +209,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
             </button>
             <InfoTooltip
               title="Pintasan Mode Pre-Order"
-              content="Tekan F8 untuk berpindah cepat antara mode Walk-In dan Pre-Order."
+              content="Tekan F8 untuk berpindah cepat antara mode Walk-In dan Pre-Order. Item yang tidak kompatibel akan ditinjau otomatis."
             />
           </div>
         </div>
@@ -192,6 +220,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
           pickupDate={props.pickupDate}
           productionStartDate={props.productionStartDate}
           servingTime={props.servingTime}
+          minDateIso={props.minDateIso}
           poLeadHint={props.poLeadHint}
           scheduleInvalid={scheduleInvalid}
           poQuotaExceeded={poQuotaExceeded}
@@ -204,6 +233,8 @@ export function PosCartPanel(props: PosCartPanelProps) {
           driverPhone={props.driverPhone}
           trackingRef={props.trackingRef}
           deliveryAddress={props.deliveryAddress}
+          originLat={props.originLat}
+          originLng={props.originLng}
           pendingOrderLocked={Boolean(pendingOrderNo)}
           onFulfillmentChange={props.onFulfillmentChange}
           onPickupDateChange={props.onPickupDateChange}
@@ -282,7 +313,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
       </div>
 
       <div className="space-y-3 border-t border-[var(--border)] pt-3">
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <label className="text-[11px] font-semibold text-[var(--text-muted)]">
             Kode Promo / Voucher (opsional)
           </label>
@@ -294,6 +325,32 @@ export function PosCartPanel(props: PosCartPanelProps) {
             onChange={(e) => props.onPromoCodeChange(e.target.value.toUpperCase())}
             className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 font-mono text-xs uppercase"
           />
+          {activePromos.length > 0 && !pendingOrderNo ? (
+            <div className="flex flex-wrap gap-1">
+              {activePromos.slice(0, 6).map((p) => {
+                const check = validatePromoForCart(p, p.code, pricing.subtotal, todayIso, totalItems);
+                const selected = promoCode.trim().toUpperCase() === p.code.toUpperCase();
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    title={check.reason ?? `Terapkan promo ${p.code}`}
+                    onClick={() => props.onPromoCodeChange(selected ? "" : p.code.toUpperCase())}
+                    className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold transition ${
+                      selected
+                        ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-fg)]"
+                        : check.valid
+                          ? "border-[var(--success)]/40 bg-[var(--success-bg)] text-[var(--success-fg)] hover:border-[var(--primary)]"
+                          : "border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {p.code}
+                    {p.promo_type === "BUNDLE" ? " · ≥2 item" : ""}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
           {promoCode.trim() ? (
             <p className={`text-[11px] ${promoStatus.valid ? "text-[var(--success-fg)]" : "text-[var(--danger-fg)]"}`}>
               {promoStatus.valid ? "Kode promo aktif dan diterapkan." : promoStatus.reason}
@@ -343,26 +400,42 @@ export function PosCartPanel(props: PosCartPanelProps) {
             onClick={props.onCheckout}
             className="min-h-11 flex-1"
           >
-            {pendingOrderNo
-              ? `Ulangi Pembayaran #${pendingOrderNo}`
-              : !hasActiveShift
-                ? "Buka Shift Dulu untuk Bayar"
-                : outletBlocksWalkIn
-                  ? "Outlet Sedang Tutup"
-                  : poQuotaExceeded
-                    ? "Kuota PO Tidak Mencukupi"
-                    : scheduleInvalid
-                      ? "Perbaiki Jadwal PO"
-                      : deliveryMissing
-                        ? "Pilih Zona / Kurir"
-                        : "Bayar Sekarang"}
+            {!isOnline
+              ? "Luring — Transaksi Dijeda"
+              : pendingOrderNo
+                ? `Ulangi Pembayaran #${pendingOrderNo}`
+                : !hasActiveShift
+                  ? "Buka Shift Dulu untuk Bayar"
+                  : outletBlocksWalkIn
+                    ? "Outlet Sedang Tutup"
+                    : poQuotaExceeded
+                      ? "Kuota PO Tidak Mencukupi"
+                      : scheduleInvalid
+                        ? "Perbaiki Jadwal PO"
+                        : deliveryMissing
+                          ? "Pilih Zona / Kurir"
+                          : "Bayar Sekarang"}
           </ActionButton>
           <InfoTooltip
             title="Pintasan Bayar Sekarang"
-            content="Tekan F4 untuk langsung membuka dialog pembayaran saat keranjang terisi."
+            content="Tekan F4 untuk langsung membuka dialog pembayaran saat seluruh validasi keranjang terpenuhi."
           />
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmClearOpen}
+        title="Kosongkan Keranjang?"
+        description={`Semua ${totalItems} item di keranjang aktif akan dihapus. Gunakan tombol Parkir jika ingin menyimpannya sementara.`}
+        confirmLabel="Ya, Kosongkan"
+        cancelLabel="Batal"
+        danger
+        onCancel={() => setConfirmClearOpen(false)}
+        onConfirm={() => {
+          setConfirmClearOpen(false);
+          props.onClear();
+        }}
+      />
 
       <DetailDrawer
         open={heldOpen}
@@ -370,7 +443,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
         variant="modal"
         maxWidthClass="max-w-lg"
         title="Keranjang Tersimpan (Parkir)"
-        subtitle="Pilih pesanan yang diparkir untuk dilanjutkan kembali di layar kasir."
+        subtitle="Pilih pesanan yang diparkir untuk dilanjutkan; harga & stok akan dicek ulang ke server."
       >
         <div className="space-y-2">
           {heldCarts.map((hc) => (

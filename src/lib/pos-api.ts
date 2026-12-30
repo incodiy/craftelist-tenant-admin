@@ -14,7 +14,10 @@ export interface PosOutletOption {
   name: string;
   address?: string | null;
   city?: string | null;
+  latitude?: string | null;
+  longitude?: string | null;
   is_open: boolean;
+  auto_complete_walk_in_ready?: boolean;
   daily_po_quota: number;
   po_cutoff_time?: string | null;
 }
@@ -52,9 +55,44 @@ export interface PosPaymentMethodOption {
 export interface PosTenantProfile {
   business_name: string;
   slug: string;
+  timezone?: string;
   tax_enabled: boolean;
   tax_rate_pct: string;
   service_charge_pct: string;
+}
+
+export interface VariantAvailabilityDto {
+  variant_id: string;
+  product_id: string;
+  linked_inventory_item_id: string;
+  product_name: string;
+  variant_name: string;
+  sku_code: string;
+  product_fulfillment_mode: string;
+  is_ready_stock_enabled: boolean;
+  is_preorder_enabled: boolean;
+  is_active: boolean;
+  product_available: boolean;
+  mode_compatible: boolean;
+  selling_price: string;
+  available_qty: string;
+  has_expiring_soon: boolean;
+  min_stock_alert?: string | null;
+  source_plan_id?: string | null;
+}
+
+export interface PosCustomerOption {
+  id: string;
+  display_name: string;
+  phone?: string | null;
+  email?: string | null;
+  total_orders_count: number;
+  is_b2b: boolean;
+}
+
+export interface PosProductDto extends ProductDto {
+  source_plan_id?: string | null;
+  variants: Array<ProductDto["variants"][number] & { min_stock_alert?: string | null }>;
 }
 
 export interface ProductModifierGroupWithItems extends ModifierGroupDto {
@@ -82,7 +120,37 @@ export function listPosProducts(auth: TenantAuthOptions, params: ListPosProducts
   if (params.fulfillmentMode) qs.set("fulfillment_mode", params.fulfillmentMode);
   if (params.outletId) qs.set("outlet_id", params.outletId);
   if (params.inStockOnly) qs.set("in_stock_only", "true");
-  return tenantRequest<ProductDto[]>(`/products?${qs.toString()}`, { method: "GET" }, auth);
+  return tenantRequest<PosProductDto[]>(`/products?${qs.toString()}`, { method: "GET" }, auth);
+}
+
+export function checkVariantsAvailability(
+  auth: TenantAuthOptions,
+  payload: { outlet_id: string; order_type: "WALK_IN" | "PRE_ORDER"; variant_ids: string[] },
+) {
+  return tenantRequest<VariantAvailabilityDto[]>(
+    "/products/check-availability",
+    { method: "POST", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
+export function listPosCustomers(auth: TenantAuthOptions, q?: string) {
+  const qs = new URLSearchParams({ per_page: "20" });
+  if (q?.trim()) qs.set("q", q.trim());
+  return tenantRequest<PosCustomerOption[]>(`/customers?${qs.toString()}`, { method: "GET" }, auth);
+}
+
+export async function fetchModifierCatalog(
+  auth: TenantAuthOptions,
+): Promise<{ groups: ModifierGroupDto[]; modifiers: ModifierDto[] }> {
+  const [groupsRes, modsRes] = await Promise.all([
+    listModifierGroups(auth),
+    listModifiers(auth),
+  ]);
+  return {
+    groups: groupsRes.data ?? [],
+    modifiers: modsRes.data ?? [],
+  };
 }
 
 export function listPosCategories(auth: TenantAuthOptions) {
@@ -135,17 +203,15 @@ export function getPosTenantProfile(auth: TenantAuthOptions) {
 export async function loadProductModifierGroups(
   auth: TenantAuthOptions,
   productId: string,
+  cachedCatalog?: { groups: ModifierGroupDto[]; modifiers: ModifierDto[] },
 ): Promise<ProductModifierGroupWithItems[]> {
-  const [linkRes, groupsRes, modsRes] = await Promise.all([
-    getProductModifierGroups(auth, productId),
-    listModifierGroups(auth),
-    listModifiers(auth),
-  ]);
+  const linkRes = await getProductModifierGroups(auth, productId);
   const linkedIds = linkRes.data?.modifier_group_ids ?? [];
   if (linkedIds.length === 0) return [];
-  const groupById = new Map((groupsRes.data ?? []).map((g) => [g.id, g]));
+  const catalog = cachedCatalog ?? (await fetchModifierCatalog(auth));
+  const groupById = new Map(catalog.groups.map((g) => [g.id, g]));
   const modsByGroup = new Map<string, ModifierDto[]>();
-  for (const mod of modsRes.data ?? []) {
+  for (const mod of catalog.modifiers) {
     const arr = modsByGroup.get(mod.modifier_group_id) ?? [];
     arr.push(mod);
     modsByGroup.set(mod.modifier_group_id, arr);
