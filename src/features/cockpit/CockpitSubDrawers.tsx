@@ -41,7 +41,7 @@ export function CashEntryDetailDrawer({
       footer={
         <>
           <Link
-            href="/finance?tab=ledger"
+            href="/finance/ledger"
             className="inline-flex min-h-9 items-center rounded-xl bg-[var(--primary)] px-3.5 text-xs font-semibold text-[var(--primary-fg)]"
           >
             Buka Buku Kas →

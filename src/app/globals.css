@@ -98,6 +98,32 @@
   html {
     scrollbar-gutter: stable;
   }
+
+  /* Semantic WCAG AA chart palette adapting cleanly to Light & Dark themes */
+  :root,
+  [data-theme="light"] {
+    --chart-violet: #6D28D9;
+    --chart-teal: #0F766E;
+    --chart-indigo: #3730A3;
+    --chart-slate: #475569;
+  }
+
+  [data-theme="dark"] {
+    --chart-violet: #C084FC;
+    --chart-teal: #2DD4BF;
+    --chart-indigo: #818CF8;
+    --chart-slate: #94A3B8;
+  }
+
+  /* Prevent Firefox/Chromium default white focus outline box on Recharts SVG hover/click */
+  .recharts-wrapper,
+  .recharts-wrapper:focus,
+  .recharts-surface,
+  .recharts-surface:focus,
+  .recharts-wrapper svg:focus,
+  .recharts-wrapper *:focus {
+    outline: none;
+  }
 }
 
 @keyframes craftTabPanelEnter {

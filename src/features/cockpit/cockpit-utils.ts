@@ -49,6 +49,7 @@ export const CHANNEL_LABELS: Record<string, string> = {
   STOREFRONT_WEB: "Storefront Online",
   DESKTOP_POS: "Desktop POS",
   MOBILE_POS: "Mobile POS",
+  CUSTOMER_APP: "Aplikasi Pelanggan",
 };
 
 export const ORDER_STATUS_LABELS: Record<string, string> = {
@@ -85,27 +86,42 @@ export const CASH_SEGMENT_META: Record<
   OPERATIONAL_EXPENSE: {
     label: "Operasional Dapur & Toko",
     shortLabel: "OpEx",
-    color: "#E0865B",
+    color: "var(--primary)",
   },
   SUPPLIER_PAYMENT: {
     label: "Pembayaran Supplier",
     shortLabel: "Supplier",
-    color: "#60A5FA",
+    color: "var(--info)",
+  },
+  PAYROLL_EXPENSE: {
+    label: "Gaji & Payroll",
+    shortLabel: "Payroll",
+    color: "var(--chart-teal)",
+  },
+  EMPLOYEE_CASH_ADVANCE: {
+    label: "Kasbon Karyawan",
+    shortLabel: "Kasbon",
+    color: "var(--chart-indigo)",
   },
   CAPEX_OUT: {
     label: "Investasi Aset (CapEx)",
     shortLabel: "CapEx",
-    color: "#C084FC",
+    color: "var(--chart-violet)",
+  },
+  REFUND_OUT: {
+    label: "Refund Pelanggan",
+    shortLabel: "Refund",
+    color: "var(--danger)",
   },
   OWNER_DRAW: {
     label: "Tarik Pribadi (Owner)",
     shortLabel: "Pribadi",
-    color: "#FBBF24",
+    color: "var(--warning)",
   },
   OTHER_OUT: {
     label: "Pengeluaran Bisnis Lain",
     shortLabel: "Lainnya",
-    color: "#94A3B8",
+    color: "var(--chart-slate)",
   },
 };
 
@@ -119,6 +135,8 @@ export const ENTRY_KIND_LABELS: Record<string, string> = {
   REFUND_OUT: "Refund Pelanggan",
   CAPITAL_INJECTION: "Suntikan Modal",
   CAPEX_OUT: "Investasi CapEx",
+  EMPLOYEE_CASH_ADVANCE: "Kasbon Karyawan",
+  PAYROLL_EXPENSE: "Gaji & Payroll",
 };
 
 export const PAYMENT_KIND_LABELS: Record<string, string> = {
@@ -140,10 +158,10 @@ export const LOT_HEALTH_META: Record<
   string,
   { label: string; color: string; href: string }
 > = {
-  HEALTHY: { label: "Aman (>7 Hari)", color: "#22C55E", href: "/inventory?tab=lots" },
-  EXPIRING_7D: { label: "Segera Exp (≤7h)", color: "#F59E0B", href: "/inventory?tab=lots" },
-  EXPIRED: { label: "Kedaluwarsa", color: "#EF4444", href: "/inventory?tab=lots" },
-  CONFLICT: { label: "Konflik Stok", color: "#DC2626", href: "/inventory?tab=alerts" },
+  HEALTHY: { label: "Aman (>7 Hari)", color: "var(--success)", href: "/inventory?tab=lots" },
+  EXPIRING_7D: { label: "Segera Exp (≤7h)", color: "var(--warning)", href: "/inventory?tab=lots" },
+  EXPIRED: { label: "Kedaluwarsa", color: "var(--danger)", href: "/inventory?tab=lots" },
+  CONFLICT: { label: "Konflik Stok", color: "var(--danger)", href: "/inventory?tab=alerts" },
 };
 
 export const ALERT_CATEGORY_META: Record<
@@ -175,13 +193,13 @@ export const ALERT_CATEGORY_META: Record<
 };
 
 export const DONUT_PALETTE = [
-  "#E0865B",
-  "#60A5FA",
-  "#4ADE80",
-  "#C084FC",
-  "#FBBF24",
-  "#F87171",
-  "#38BDF8",
+  "var(--primary)",
+  "var(--info)",
+  "var(--success)",
+  "var(--chart-violet)",
+  "var(--warning)",
+  "var(--danger)",
+  "var(--chart-teal)",
 ];
 
 export function toNum(val: string | number | null | undefined): number {
@@ -205,21 +223,32 @@ export function formatRpCompact(val: string | number): string {
   return `${sign}Rp ${Math.round(abs)}`;
 }
 
-export function formatDateId(iso: string | null | undefined): string {
+export function formatDateId(iso: string | null | undefined, timeZone?: string): string {
   if (!iso) return "—";
-  const d = new Date(iso.length === 10 ? `${iso}T00:00:00+07:00` : iso);
+  const d = new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);
   if (Number.isNaN(d.getTime())) return iso;
   return new Intl.DateTimeFormat("id-ID", {
     day: "2-digit",
     month: "short",
     year: "numeric",
-    timeZone: "Asia/Jakarta",
+    timeZone: iso.length === 10 ? "UTC" : (timeZone || undefined),
   }).format(d);
 }
 
-export function getJakartaTodayIso(): string {
+export function formatTimeId(ts: number, timeZone?: string): string {
+  if (!ts) return "—";
+  return new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+    timeZone: timeZone || undefined,
+  }).format(new Date(ts));
+}
+
+export function getTenantTodayIso(timeZone?: string): string {
   return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
+    timeZone: timeZone || undefined,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -259,6 +288,16 @@ export interface WaterfallStep {
   isTotal: boolean;
 }
 
+export function buildProfitFormulaText(pnl: CockpitPnlSummary): string {
+  const gp = formatRpExact(pnl.gross_profit);
+  const opex = formatRpExact(pnl.business_operational_expense);
+  const payroll = formatRpExact(pnl.payroll_expense ?? "0");
+  const waste = formatRpExact(pnl.waste_spoilage_expense);
+  const forfeit = formatRpExact(pnl.dp_forfeit_other_income);
+  const net = formatRpExact(pnl.net_business_profit);
+  return `Laba Kotor ${gp} − OpEx ${opex} − Payroll ${payroll} − Waste ${waste} + DP Hangus ${forfeit} = ${net}`;
+}
+
 export function buildWaterfallSteps(pnl: CockpitPnlSummary): WaterfallStep[] {
   const gross = toNum(pnl.gross_revenue_completed);
   const refund = toNum(pnl.refund_contra_revenue);
@@ -267,6 +306,7 @@ export function buildWaterfallSteps(pnl: CockpitPnlSummary): WaterfallStep[] {
   const gp = toNum(pnl.gross_profit);
   const waste = toNum(pnl.waste_spoilage_expense);
   const opex = toNum(pnl.business_operational_expense);
+  const payroll = toNum(pnl.payroll_expense ?? "0");
   const dpForfeit = toNum(pnl.dp_forfeit_other_income);
   const netProfit = toNum(pnl.net_business_profit);
 
@@ -283,26 +323,28 @@ export function buildWaterfallSteps(pnl: CockpitPnlSummary): WaterfallStep[] {
     },
   });
 
-  const s1 = stepDown("refund", "Refund", gross, refund, "#F87171");
-  const s2 = stepDown("cogs", "COGS Aktual", netRev, cogs, "#FB923C");
-  const s3 = stepDown("waste", "Waste", gp, waste, "#FBBF24");
-  const s4 = stepDown("opex", "OpEx Bisnis", s3.next, opex, "#C084FC");
+  const s1 = stepDown("refund", "Refund", gross, refund, "var(--danger)");
+  const s2 = stepDown("cogs", "COGS Aktual", netRev, cogs, "var(--accent)");
+  const s3 = stepDown("waste", "Waste", gp, waste, "var(--warning)");
+  const s4 = stepDown("opex", "OpEx", s3.next, opex, "var(--chart-violet)");
+  const s5 = stepDown("payroll", "Payroll", s4.next, payroll, "var(--chart-teal)");
 
   return [
-    { key: "gross", label: "Omzet Bruto", base: 0, amount: Math.max(0, gross), actualValue: gross, color: "#60A5FA", isTotal: true },
+    { key: "gross", label: "Omzet Bruto", base: 0, amount: Math.max(0, gross), actualValue: gross, color: "var(--info)", isTotal: true },
     s1.step,
-    { key: "net_rev", label: "Omzet Bersih", base: 0, amount: Math.max(0, netRev), actualValue: netRev, color: "#E0865B", isTotal: true },
+    { key: "net_rev", label: "Omzet Bersih", base: 0, amount: Math.max(0, netRev), actualValue: netRev, color: "var(--primary)", isTotal: true },
     s2.step,
-    { key: "gp", label: "Laba Kotor", base: 0, amount: Math.max(0, gp), actualValue: gp, color: "#34D399", isTotal: true },
+    { key: "gp", label: "Laba Kotor", base: 0, amount: Math.max(0, gp), actualValue: gp, color: "var(--success)", isTotal: true },
     s3.step,
     s4.step,
+    s5.step,
     {
       key: "forfeit",
       label: "DP Hangus",
-      base: Math.max(0, Math.min(s4.next, s4.next + dpForfeit)),
+      base: Math.max(0, Math.min(s5.next, s5.next + dpForfeit)),
       amount: Math.abs(dpForfeit),
       actualValue: dpForfeit,
-      color: "#38BDF8",
+      color: "var(--chart-indigo)",
       isTotal: false,
     },
     {
@@ -311,7 +353,7 @@ export function buildWaterfallSteps(pnl: CockpitPnlSummary): WaterfallStep[] {
       base: 0,
       amount: Math.abs(netProfit),
       actualValue: netProfit,
-      color: netProfit >= 0 ? "#22C55E" : "#EF4444",
+      color: netProfit >= 0 ? "var(--success)" : "var(--danger)",
       isTotal: true,
     },
   ];

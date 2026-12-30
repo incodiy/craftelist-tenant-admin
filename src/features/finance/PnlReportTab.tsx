@@ -217,8 +217,14 @@ export function PnlReportTab() {
             />
             <PnlRow
               label="Beban Operasional Bisnis"
-              hint="Gas, listrik, upah, kurir (tidak termasuk kas pribadi, belanja pemasok, dan aset)."
+              hint="Gas, listrik, sewa, kurir (tidak termasuk kas pribadi, belanja pemasok, dan aset)."
               value={`- ${formatIdr(data.business_operational_expense)}`}
+              emphasis="minus"
+            />
+            <PnlRow
+              label="Beban Gaji & Payroll"
+              hint="Pembayaran payroll terbayar (dipisah agar tidak terhitung ganda)."
+              value={`- ${formatIdr(data.payroll_expense ?? "0")}`}
               emphasis="minus"
             />
             <PnlRow

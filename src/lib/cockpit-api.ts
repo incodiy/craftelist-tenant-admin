@@ -18,6 +18,7 @@ export interface RevenueSeriesPoint {
   cash_in: string;
   direct_cogs: string;
   gross_profit: string;
+  refund_amount?: string;
   orders_count: number;
 }
 
@@ -71,7 +72,61 @@ export interface ProductionSummary {
   planned_count: number;
   in_progress_count: number;
   completed_period_count: number;
+  batch_waste_period?: string;
+  lot_write_off_waste_period?: string;
   waste_spoilage_period: string;
+}
+
+export interface ProductStudioPulse {
+  draft_plans_count: number;
+  ready_for_launch_count: number;
+  launched_plans_count: number;
+  margin_eroded_count: number;
+}
+
+export interface FixedCostBepPulse {
+  recurring_available: boolean;
+  recurring_unavailable_reason: string | null;
+  monthly_fixed_burn: string;
+  total_capex_active: string;
+  mtd_gross_profit: string;
+  bep_coverage_pct: string;
+  capex_count: number;
+}
+
+export interface HrPulse {
+  available: boolean;
+  unavailable_reason: string | null;
+  active_employees_count: number;
+  pending_leaves_count: number;
+  open_cash_advances_count: number;
+  open_cash_advances_balance: string;
+  latest_payroll_status: string | null;
+  latest_payroll_period: string | null;
+}
+
+export interface FinanceGlPulse {
+  available: boolean;
+  unavailable_reason: string | null;
+  gl_cutover_status: string;
+  draft_journals_count: number;
+  unbalanced_draft_journals_count: number;
+  pending_manual_payments_count: number;
+}
+
+export interface EnterprisePulse {
+  product_studio: ProductStudioPulse;
+  fixed_cost_bep: FixedCostBepPulse;
+  hr_summary: HrPulse;
+  finance_gl_summary: FinanceGlPulse;
+}
+
+export interface CashflowForecast30d {
+  po_expected_in_30d: string;
+  ap_due_30d: string;
+  recurring_due_30d: string;
+  recurring_included: boolean;
+  projected_net_30d: string;
 }
 
 export interface LastCompletedOrderHint {
@@ -96,6 +151,7 @@ export interface CockpitPnlSummary {
   direct_cogs_actual: string;
   gross_profit: string;
   business_operational_expense: string;
+  payroll_expense?: string;
   waste_spoilage_expense: string;
   dp_forfeit_other_income: string;
   net_business_profit: string;
@@ -147,6 +203,7 @@ export interface CockpitAlertItem {
 
 export interface OwnerCockpitData {
   as_of_date: string;
+  timezone?: string;
   period: CockpitPeriod;
   active_channel: string | null;
   today_revenue: string;
@@ -155,6 +212,7 @@ export interface OwnerCockpitData {
   po_deposit_liability: string;
   business_cash_out_month: string;
   personal_cash_out: string;
+  period_personal_cash_out?: string;
   supplier_payables_due: string;
   active_alerts_count: number;
   alerts_summary: CockpitAlertsSummary;
@@ -165,6 +223,7 @@ export interface OwnerCockpitData {
   period_business_cash_out: string;
   previous_business_cash_out: string;
   daily_series: RevenueSeriesPoint[];
+  previous_series?: RevenueSeriesPoint[];
   cash_out_breakdown: CashOutSegment[];
   channel_mix: ChannelMixItem[];
   payment_method_mix: PaymentMethodMixItem[];
@@ -172,6 +231,8 @@ export interface OwnerCockpitData {
   lot_health: LotHealthSegment[];
   next_payable_due: NextPayableDue | null;
   production_summary: ProductionSummary;
+  cashflow_forecast_30d?: CashflowForecast30d;
+  enterprise_pulse?: EnterprisePulse;
   last_completed_order_hint: LastCompletedOrderHint | null;
   outlets: OutletCockpitSummary[];
   top_skus: TopSkuProfit[];
@@ -224,8 +285,25 @@ export interface CockpitDrilldownData {
   payments: DrilldownPaymentRow[];
 }
 
+export interface PulseHrSummary {
+  active_employees_count: number;
+  pending_leaves_count: number;
+  open_cash_advances_count: number;
+  latest_payroll_status: string | null;
+  latest_payroll_period: string | null;
+}
+
+export interface PulseFinanceSummary {
+  pending_manual_payments_count: number;
+  unpaid_supplier_invoices_count: number;
+  gl_cutover_status: string | null;
+  draft_journals_count: number;
+  unbalanced_draft_journals_count: number;
+}
+
 export interface OperationalPulseData {
   as_of_date: string;
+  timezone?: string;
   active_shifts: Array<{
     shift_id: string;
     outlet_id: string;
@@ -260,6 +338,8 @@ export interface OperationalPulseData {
     outlet_name?: string | null;
     recommended_action?: string | null;
   }>;
+  hr_summary?: PulseHrSummary | null;
+  finance_summary?: PulseFinanceSummary | null;
 }
 
 export interface CockpitQueryParams {
@@ -268,6 +348,7 @@ export interface CockpitQueryParams {
   dateFrom?: string;
   dateTo?: string;
   channel?: string;
+  refresh?: boolean;
 }
 
 export function fetchOwnerCockpit(auth: TenantAuthOptions, params: CockpitQueryParams = {}) {
@@ -279,6 +360,7 @@ export function fetchOwnerCockpit(auth: TenantAuthOptions, params: CockpitQueryP
     qs.set("date_to", params.dateTo);
   }
   if (params.channel) qs.set("channel", params.channel);
+  if (params.refresh) qs.set("refresh", "true");
   const query = qs.toString();
   return tenantRequest<OwnerCockpitData>(
     `/finance/owner-cockpit${query ? `?${query}` : ""}`,
@@ -289,6 +371,7 @@ export function fetchOwnerCockpit(auth: TenantAuthOptions, params: CockpitQueryP
 
 export interface DrilldownQueryParams extends CockpitQueryParams {
   mode: "orders" | "cash_ledger" | "payments";
+  orderType?: "PRE_ORDER" | "WALK_IN";
   paymentMethodId?: string;
   orderStatus?: string;
   entryKind?: string;
@@ -303,6 +386,7 @@ export function fetchCockpitDrilldown(auth: TenantAuthOptions, params: Drilldown
   if (params.dateFrom) qs.set("date_from", params.dateFrom);
   if (params.dateTo) qs.set("date_to", params.dateTo);
   if (params.channel) qs.set("channel", params.channel);
+  if (params.orderType) qs.set("order_type", params.orderType);
   if (params.paymentMethodId) qs.set("payment_method_id", params.paymentMethodId);
   if (params.orderStatus) qs.set("order_status", params.orderStatus);
   if (params.entryKind) qs.set("entry_kind", params.entryKind);

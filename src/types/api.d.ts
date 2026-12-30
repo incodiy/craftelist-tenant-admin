@@ -6751,6 +6751,7 @@ export interface components {
                 direct_cogs_actual: components["schemas"]["DecimalString"];
                 gross_profit: components["schemas"]["DecimalString"];
                 business_operational_expense: components["schemas"]["DecimalString"];
+                payroll_expense?: components["schemas"]["DecimalString"];
                 waste_spoilage_expense: components["schemas"]["DecimalString"];
                 dp_forfeit_other_income: components["schemas"]["DecimalString"];
                 net_business_profit: components["schemas"]["DecimalString"];

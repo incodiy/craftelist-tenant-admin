@@ -13,6 +13,7 @@ import {
 import type { OwnerCockpitData } from "@/lib/cockpit-api";
 import {
   ALL_PERIOD_LABELS,
+  buildProfitFormulaText,
   calcDelta,
   CASH_SEGMENT_META,
   formatRpCompact,
@@ -122,6 +123,12 @@ export function CockpitKpiRow({
   const opexOut = data.cash_out_breakdown
     .filter((s) => s.segment_key === "OPERATIONAL_EXPENSE")
     .reduce((acc, s) => acc + toNum(s.amount), 0);
+  const payrollOut = data.cash_out_breakdown
+    .filter((s) => s.segment_key === "PAYROLL_EXPENSE")
+    .reduce((acc, s) => acc + toNum(s.amount), 0);
+  const kasbonOut = data.cash_out_breakdown
+    .filter((s) => s.segment_key === "EMPLOYEE_CASH_ADVANCE")
+    .reduce((acc, s) => acc + toNum(s.amount), 0);
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -169,8 +176,8 @@ export function CockpitKpiRow({
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-semibold text-[var(--text-muted)]">Laba Kotor &amp; Bersih</span>
             <InfoTooltip
-              title="Sinkron Laporan Laba Rugi"
-              content="Dihitung langsung dari mesin P&L server: Laba Bersih = Laba Kotor − Beban Operasional Bisnis − Waste/Spoilage + DP Hangus. Investasi CapEx & Tarik Pribadi dikecualikan."
+              title="Rumus Live Laba Bersih"
+              content={buildProfitFormulaText(data.period_pnl)}
             />
           </div>
           <DeltaPill
@@ -304,8 +311,22 @@ export function CockpitKpiRow({
           </div>
         </button>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 border-t border-[var(--border)]/60 pt-2 text-[10px] text-[var(--text-muted)]">
-          <span>OpEx <strong className="font-mono text-[var(--text)]">{formatRpCompact(opexOut)}</strong></span>
-          <span>CapEx <strong className="font-mono text-[var(--text)]">{formatRpCompact(capexOut)}</strong></span>
+          <button type="button" onClick={() => onJumpCash("OPERATIONAL_EXPENSE")} className="hover:text-[var(--primary)] hover:underline">
+            OpEx <strong className="font-mono text-[var(--text)]">{formatRpCompact(opexOut)}</strong>
+          </button>
+          {payrollOut > 0 ? (
+            <button type="button" onClick={() => onJumpCash("PAYROLL_EXPENSE")} className="hover:text-[var(--primary)] hover:underline">
+              Gaji <strong className="font-mono text-[var(--text)]">{formatRpCompact(payrollOut)}</strong>
+            </button>
+          ) : null}
+          {kasbonOut > 0 ? (
+            <button type="button" onClick={() => onJumpCash("EMPLOYEE_CASH_ADVANCE")} className="hover:text-[var(--primary)] hover:underline">
+              Kasbon <strong className="font-mono text-[var(--text)]">{formatRpCompact(kasbonOut)}</strong>
+            </button>
+          ) : null}
+          <button type="button" onClick={() => onJumpCash("CAPEX_OUT")} className="hover:text-[var(--primary)] hover:underline">
+            CapEx <strong className="font-mono text-[var(--text)]">{formatRpCompact(capexOut)}</strong>
+          </button>
           <button
             type="button"
             onClick={() => onJumpCash("OWNER_DRAW")}

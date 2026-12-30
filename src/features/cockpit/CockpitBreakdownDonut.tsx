@@ -151,10 +151,10 @@ export function CockpitBreakdownDonut({
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="relative h-[180px] w-full min-w-0">
+          <div className="relative h-[180px] w-full min-w-0 [&_.recharts-surface]:outline-none [&_.recharts-wrapper]:outline-none [&_svg]:outline-none">
             {mounted ? (
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
+                <PieChart accessibilityLayer={false}>
                   <Pie
                     data={slices}
                     dataKey="value"

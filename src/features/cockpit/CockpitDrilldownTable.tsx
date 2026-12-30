@@ -14,7 +14,7 @@ import {
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   fetchCockpitDrilldown,
   type DrilldownCashRow,
@@ -48,6 +48,7 @@ export interface CockpitDrilldownTableProps {
   dateFrom: string;
   dateTo: string;
   channel?: string | null;
+  orderType?: "PRE_ORDER" | "WALK_IN" | null;
   paymentMethodId?: string | null;
   orderStatus?: string | null;
   entryKind?: string | null;
@@ -61,6 +62,7 @@ export function CockpitDrilldownTable({
   dateFrom,
   dateTo,
   channel,
+  orderType,
   paymentMethodId,
   orderStatus,
   entryKind,
@@ -69,6 +71,11 @@ export function CockpitDrilldownTable({
   const [selectedOrder, setSelectedOrder] = useState<DrilldownOrderRow | null>(null);
   const [selectedCash, setSelectedCash] = useState<DrilldownCashRow | null>(null);
   const [selectedPayment, setSelectedPayment] = useState<DrilldownPaymentRow | null>(null);
+
+  // Reset pagination to page 1 whenever any cross-filter or mode changes.
+  useEffect(() => {
+    setPage(1);
+  }, [mode, outletId, dateFrom, dateTo, channel, orderType, paymentMethodId, orderStatus, entryKind]);
 
   const query = useQuery({
     queryKey: [
@@ -79,6 +86,7 @@ export function CockpitDrilldownTable({
       dateFrom,
       dateTo,
       channel ?? "",
+      orderType ?? "",
       paymentMethodId ?? "",
       orderStatus ?? "",
       entryKind ?? "",
@@ -92,6 +100,7 @@ export function CockpitDrilldownTable({
         dateFrom,
         dateTo,
         channel: channel ?? undefined,
+        orderType: orderType ?? undefined,
         paymentMethodId: paymentMethodId ?? undefined,
         orderStatus: orderStatus ?? undefined,
         entryKind: entryKind ?? undefined,

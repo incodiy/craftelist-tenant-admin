@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CraftTable } from "@craftelist/ui/table";
 import {
   DetailDrawer,
@@ -55,7 +55,15 @@ export function OrdersHub() {
 
   const { activeOutletId, outletIdParam, setActiveOutlet } = useActiveOutlet();
   const [kpiFilter, setKpiFilter] = useState<KpiFilter>("all");
+  const [urlStatusFilter, setUrlStatusFilter] = useState<string | null>(null);
   const [settleOrder, setSettleOrder] = useState<OrderRecord | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const raw = new URLSearchParams(window.location.search).get("status");
+    const norm = raw?.trim().toUpperCase();
+    if (norm) setUrlStatusFilter(norm);
+  }, []);
   const [voidOrder, setVoidOrder] = useState<OrderRecord | null>(null);
   const [proofTarget, setProofTarget] = useState<{ assetId: string; orderNo: string } | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -143,18 +151,19 @@ export function OrdersHub() {
   const columns = useMemo(() => buildOrderColumns(), []);
 
   const filteredRows = useMemo(() => {
+    const base = urlStatusFilter ? orders.filter((o) => o.status === urlStatusFilter) : orders;
     const list =
       kpiFilter === "awaiting"
-        ? orders.filter((o) => o.status === "AWAITING_VERIFICATION" || o.status === "PENDING_PAYMENT")
+        ? base.filter((o) => o.status === "AWAITING_VERIFICATION" || o.status === "PENDING_PAYMENT")
         : kpiFilter === "active"
-          ? orders.filter((o) => ["CONFIRMED", "IN_PRODUCTION", "READY"].includes(o.status))
+          ? base.filter((o) => ["CONFIRMED", "IN_PRODUCTION", "READY"].includes(o.status))
           : kpiFilter === "outstanding"
-            ? orders.filter(
+            ? base.filter(
                 (o) => !TERMINAL_ORDER_STATUSES.includes(o.status) && Number(o.balance_due ?? 0) > 0,
               )
-            : orders;
+            : base;
     return list as OrderTableRow[];
-  }, [orders, kpiFilter]);
+  }, [orders, kpiFilter, urlStatusFilter]);
 
   if (!enabled) {
     return (
@@ -259,6 +268,28 @@ export function OrdersHub() {
       />
 
       {displayError ? <ErrorState message={displayError} onRetry={() => void refreshAll()} /> : null}
+
+      {urlStatusFilter ? (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--primary)]/35 bg-[var(--primary)]/10 px-3.5 py-2 text-xs">
+          <span className="font-semibold text-[var(--primary)]">
+            Menampilkan pesanan berstatus: <span className="font-mono">{urlStatusFilter}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setUrlStatusFilter(null);
+              if (typeof window !== "undefined") {
+                const url = new URL(window.location.href);
+                url.searchParams.delete("status");
+                window.history.replaceState(null, "", url.pathname + url.search);
+              }
+            }}
+            className="font-bold text-[var(--danger-fg)] hover:underline"
+          >
+            Hapus Filter ×
+          </button>
+        </div>
+      ) : null}
 
       <CraftTable<OrderTableRow>
         tableId="tenant-orders-hub"

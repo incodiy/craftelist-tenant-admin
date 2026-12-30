@@ -46,8 +46,10 @@ interface TrendDatum {
   bucket_end: string;
   label: string;
   net_revenue: number;
+  prev_net_revenue?: number;
   cash_in: number;
   gross_profit: number;
+  refund_amount: number;
   orders_count: number;
   raw: RevenueSeriesPoint;
 }
@@ -83,6 +85,18 @@ function TrendTooltip({
             {formatRpExact(row.gross_profit)}
           </dd>
         </div>
+        {row.prev_net_revenue !== undefined ? (
+          <div className="flex items-center justify-between gap-4">
+            <dt className="font-sans text-[var(--text-muted)]">┄ Periode Lalu</dt>
+            <dd className="font-semibold text-[var(--text-muted)]">{formatRpExact(row.prev_net_revenue)}</dd>
+          </div>
+        ) : null}
+        {row.refund_amount > 0 ? (
+          <div className="flex items-center justify-between gap-4">
+            <dt className="font-sans text-[var(--danger-fg)]">Termasuk Refund</dt>
+            <dd className="font-semibold text-[var(--danger-fg)]">−{formatRpExact(row.refund_amount)}</dd>
+          </div>
+        ) : null}
         <div className="flex items-center justify-between gap-4 border-t border-[var(--border)]/60 pt-1">
           <dt className="font-sans text-[var(--text-muted)]">Order Selesai</dt>
           <dd className="font-semibold text-[var(--text)]">{row.orders_count}</dd>
@@ -120,17 +134,21 @@ export function CockpitHeroChart({
   onSelectBucket,
 }: CockpitHeroChartProps) {
   const [mounted, setMounted] = useState(false);
+  const [comparePrev, setComparePrev] = useState(false);
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  const trendData: TrendDatum[] = data.daily_series.map((p) => ({
+  const prevSeries = data.previous_series ?? [];
+  const trendData: TrendDatum[] = data.daily_series.map((p, idx) => ({
     bucket_start: p.bucket_start,
     bucket_end: p.bucket_end,
     label: p.label,
     net_revenue: toNum(p.net_revenue),
+    prev_net_revenue: comparePrev && prevSeries[idx] ? toNum(prevSeries[idx].net_revenue) : undefined,
     cash_in: toNum(p.cash_in),
     gross_profit: toNum(p.gross_profit),
+    refund_amount: toNum(p.refund_amount),
     orders_count: p.orders_count,
     raw: p,
   }));
@@ -166,18 +184,34 @@ export function CockpitHeroChart({
           </p>
         </div>
 
-        <CraftSlidingTabs
-          ariaLabel="Mode Grafik Utama"
-          activeId={mode}
-          onChange={(v) => onModeChange(v as HeroChartMode)}
-          tabs={[
-            { id: "trend", label: "Tren" },
-            { id: "waterfall", label: "Waterfall P&L" },
-          ]}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          {mode === "trend" && prevSeries.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setComparePrev((v) => !v)}
+              aria-pressed={comparePrev}
+              className={`min-h-8 rounded-lg border px-2.5 text-[11px] font-semibold transition ${
+                comparePrev
+                  ? "border-[var(--primary)] bg-[var(--primary)]/12 text-[var(--primary)]"
+                  : "border-[var(--border)] bg-[var(--surface-elevated)]/50 text-[var(--text-muted)] hover:text-[var(--text)]"
+              }`}
+            >
+              {comparePrev ? "✓ Bandingkan Periode Lalu" : "Bandingkan Periode Lalu"}
+            </button>
+          ) : null}
+          <CraftSlidingTabs
+            ariaLabel="Mode Grafik Utama"
+            activeId={mode}
+            onChange={(v) => onModeChange(v as HeroChartMode)}
+            tabs={[
+              { id: "trend", label: "Tren" },
+              { id: "waterfall", label: "Waterfall P&L" },
+            ]}
+          />
+        </div>
       </div>
 
-      <div className="h-[290px] w-full min-w-0">
+      <div className="h-[290px] w-full min-w-0 [&_.recharts-surface]:outline-none [&_.recharts-wrapper]:outline-none [&_svg]:outline-none">
         {!mounted ? (
           <div className="h-full w-full animate-pulse rounded-xl bg-[var(--surface-elevated)]" />
         ) : mode === "trend" ? (
@@ -190,6 +224,7 @@ export function CockpitHeroChart({
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={trendData}
+                accessibilityLayer={false}
                 margin={{ top: 10, right: 12, left: 0, bottom: 2 }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -207,7 +242,7 @@ export function CockpitHeroChart({
                   tickLine={false}
                   width={54}
                 />
-                <Tooltip content={<TrendTooltip />} />
+                <Tooltip content={<TrendTooltip />} cursor={{ fill: "var(--surface-elevated)", fillOpacity: 0.45 }} />
                 <ReferenceLine y={0} stroke="var(--border)" />
                 <Bar
                   dataKey="net_revenue"
@@ -238,7 +273,7 @@ export function CockpitHeroChart({
                   type="monotone"
                   dataKey="cash_in"
                   name="Kas Masuk Riil"
-                  stroke="#60A5FA"
+                  stroke="var(--info)"
                   strokeWidth={2}
                   dot={{ r: 2.5 }}
                   activeDot={{ r: 5 }}
@@ -247,12 +282,23 @@ export function CockpitHeroChart({
                   type="monotone"
                   dataKey="gross_profit"
                   name="Laba Kotor"
-                  stroke="#4ADE80"
+                  stroke="var(--success)"
                   strokeWidth={2}
                   strokeDasharray="4 3"
                   dot={false}
                   activeDot={{ r: 4 }}
                 />
+                {comparePrev ? (
+                  <Line
+                    type="monotone"
+                    dataKey="prev_net_revenue"
+                    name="Periode Lalu"
+                    stroke="var(--chart-slate)"
+                    strokeWidth={1.75}
+                    strokeDasharray="3 3"
+                    dot={false}
+                  />
+                ) : null}
               </ComposedChart>
             </ResponsiveContainer>
           )
@@ -260,6 +306,7 @@ export function CockpitHeroChart({
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={waterfallSteps}
+              accessibilityLayer={false}
               margin={{ top: 12, right: 12, left: 0, bottom: 16 }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -279,7 +326,7 @@ export function CockpitHeroChart({
                 tickLine={false}
                 width={54}
               />
-              <Tooltip content={<WaterfallTooltip />} />
+              <Tooltip content={<WaterfallTooltip />} cursor={{ fill: "var(--surface-elevated)", fillOpacity: 0.45 }} />
               <Bar dataKey="base" stackId="wf" fill="transparent" isAnimationActive={false} />
               <Bar dataKey="amount" stackId="wf" radius={[5, 5, 0, 0]} maxBarSize={36}>
                 {waterfallSteps.map((st) => (
@@ -297,11 +344,16 @@ export function CockpitHeroChart({
             <span className="h-2.5 w-2.5 rounded-sm bg-[var(--primary)]" /> Omzet Bersih
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-4 rounded-full bg-[#60A5FA]" /> Kas Masuk Riil
+            <span className="h-0.5 w-4 rounded-full bg-[var(--info)]" /> Kas Masuk Riil
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-4 rounded-full border-t-2 border-dashed border-[#4ADE80]" /> Laba Kotor
+            <span className="h-0.5 w-4 rounded-full border-t-2 border-dashed border-[var(--success)]" /> Laba Kotor
           </span>
+          {comparePrev ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-0.5 w-4 rounded-full border-t-2 border-dotted border-[var(--chart-slate)]" /> Periode Lalu
+            </span>
+          ) : null}
           <span className="ml-auto text-[10px]">Klik batang grafik untuk drill-down tanggal</span>
         </div>
       ) : null}
