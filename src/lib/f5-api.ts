@@ -5,6 +5,13 @@ export type CashierShift = components["schemas"]["CashierShiftDto"];
 export type ShiftSummary = components["schemas"]["ShiftSummaryDto"];
 export type PoQuota = components["schemas"]["PoQuotaDto"];
 export type BulkPoQuotaResult = components["schemas"]["BulkPoQuotaResultDto"];
+export type PoQuotaCalendar = components["schemas"]["PoQuotaCalendarDto"];
+export type PoQuotaCalendarDay = components["schemas"]["PoQuotaCalendarDayDto"];
+export type PoQuotaOrderRef = components["schemas"]["PoQuotaOrderRefDto"];
+export type ReconcilePoQuotaResult = components["schemas"]["ReconcilePoQuotaResultDto"];
+export type HolidayYearStatus = components["schemas"]["HolidayYearStatusDto"];
+export type HolidayEntryInput = components["schemas"]["HolidayEntryInput"];
+export type HolidaySyncResult = components["schemas"]["HolidaySyncResultDto"];
 export type OrderItemModifier = components["schemas"]["OrderItemModifierDto"];
 export type OrderItem = components["schemas"]["OrderItemDto"];
 export type OrderPayment = components["schemas"]["OrderPaymentDto"];
@@ -104,7 +111,7 @@ export function listPoQuotas(
 
 export function upsertPoQuota(
   auth: TenantAuthOptions,
-  payload: { outlet_id: string; target_date: string; quota_limit: number; is_closed?: boolean },
+  payload: { outlet_id: string; target_date: string; quota_limit: number; is_closed?: boolean; is_unlimited?: boolean },
 ) {
   return tenantRequest<PoQuota>(
     "/po-quotas",
@@ -116,11 +123,19 @@ export function upsertPoQuota(
 export function updatePoQuota(
   auth: TenantAuthOptions,
   quotaId: string,
-  payload: { quota_limit?: number; is_closed?: boolean },
+  payload: { quota_limit?: number; is_closed?: boolean; is_unlimited?: boolean },
 ) {
   return tenantRequest<PoQuota>(
     `/po-quotas/${quotaId}`,
     { method: "PATCH", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
+export function deletePoQuota(auth: TenantAuthOptions, quotaId: string) {
+  return tenantRequest<{ deleted: boolean; id: string }>(
+    `/po-quotas/${quotaId}`,
+    { method: "DELETE" },
     auth,
   );
 }
@@ -132,13 +147,59 @@ export function bulkUpsertPoQuotas(
     date_from: string;
     date_to: string;
     quota_limit: number;
+    is_unlimited?: boolean;
     skip_weekdays: number[];
+    skip_mode?: "CLOSE_AS_HOLIDAY" | "SKIP_WITHOUT_ROW";
     overwrite_existing?: boolean;
   },
 ) {
   return tenantRequest<BulkPoQuotaResult>(
     "/po-quotas/bulk",
     { method: "POST", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
+export function getPoQuotaCalendar(
+  auth: TenantAuthOptions,
+  params: { outletId: string; dateFrom?: string; days?: number },
+) {
+  const qs = new URLSearchParams({ outlet_id: params.outletId });
+  if (params.dateFrom) qs.set("date_from", params.dateFrom);
+  if (params.days) qs.set("days", String(params.days));
+  return tenantRequest<PoQuotaCalendar>(`/po-quotas/calendar?${qs.toString()}`, { method: "GET" }, auth);
+}
+
+export function listPoQuotaOrders(
+  auth: TenantAuthOptions,
+  params: { outletId: string; targetDate: string },
+) {
+  const qs = new URLSearchParams({ outlet_id: params.outletId, target_date: params.targetDate });
+  return tenantRequest<PoQuotaOrderRef[]>(`/po-quotas/orders?${qs.toString()}`, { method: "GET" }, auth);
+}
+
+export function reconcilePoQuotas(auth: TenantAuthOptions, outletId?: string | null) {
+  return tenantRequest<ReconcilePoQuotaResult>(
+    "/po-quotas/reconcile",
+    { method: "POST", body: JSON.stringify({ outlet_id: outletId || null }) },
+    auth,
+  );
+}
+
+export function getHolidaysYearStatus(auth: TenantAuthOptions, year?: number) {
+  const qs = year ? `?year=${year}` : "";
+  return tenantRequest<HolidayYearStatus>(`/po-quotas/holidays/status${qs}`, { method: "GET" }, auth);
+}
+
+export function syncHolidaysFromEnvFeed(auth: TenantAuthOptions, year?: number) {
+  const qs = year ? `?year=${year}` : "";
+  return tenantRequest<HolidaySyncResult>(`/po-quotas/holidays/sync${qs}`, { method: "POST" }, auth);
+}
+
+export function importTenantHolidays(auth: TenantAuthOptions, entries: HolidayEntryInput[]) {
+  return tenantRequest<HolidaySyncResult>(
+    "/po-quotas/holidays/import",
+    { method: "POST", body: JSON.stringify({ entries }) },
     auth,
   );
 }

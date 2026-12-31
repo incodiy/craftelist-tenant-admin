@@ -93,9 +93,11 @@ export function OutletFormSidebar({
           <div className="flex justify-between gap-3">
             <dt className="text-[var(--text-muted)]">Kuota PO Harian</dt>
             <dd className="font-mono tabular-nums text-[var(--text)]">
-              {Number(values.daily_po_quota || 0) > 0
-                ? `${values.daily_po_quota} unit`
-                : "Tak dibatasi"}
+              {values.po_quota_unlimited
+                ? "∞ Tanpa Batas"
+                : Number(values.daily_po_quota || 0) > 0
+                  ? `${values.daily_po_quota} unit`
+                  : "0 unit (Ditutup)"}
             </dd>
           </div>
           <div className="flex justify-between gap-3">

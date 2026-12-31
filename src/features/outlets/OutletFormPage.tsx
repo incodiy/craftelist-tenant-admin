@@ -394,8 +394,32 @@ export function OutletFormPage({
                 />
               </div>
               <label className="space-y-1.5 text-xs font-semibold text-[var(--text)]">
-                <span>Kuota PO Harian Default</span>
-                <input type="number" min={0} value={values.daily_po_quota} onChange={(e) => setValues((p) => ({ ...p, daily_po_quota: e.target.value }))} className={`${inputCls} font-mono tabular-nums`} />
+                <span>Kuota PO Harian Default (0 = Tutup)</span>
+                <input type="number" min={0} disabled={values.po_quota_unlimited} value={values.daily_po_quota} onChange={(e) => setValues((p) => ({ ...p, daily_po_quota: e.target.value }))} className={`${inputCls} font-mono tabular-nums disabled:opacity-50`} />
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 self-end rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/30 px-3 py-2.5 text-xs font-semibold text-[var(--text)]">
+                <input type="checkbox" checked={values.po_quota_unlimited} onChange={(e) => setValues((p) => ({ ...p, po_quota_unlimited: e.target.checked }))} className="h-4 w-4 accent-[var(--primary)]" />
+                <span>Kuota PO Tanpa Batas (∞)</span>
+              </label>
+              <div className="space-y-1.5 text-xs font-semibold text-[var(--text)] sm:col-span-2">
+                <span>Tutup Rutin Mingguan PO</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {[{ id: 1, s: "Sen" }, { id: 2, s: "Sel" }, { id: 3, s: "Rab" }, { id: 4, s: "Kam" }, { id: 5, s: "Jum" }, { id: 6, s: "Sab" }, { id: 7, s: "Min" }].map((w) => {
+                    const active = values.closed_weekdays.includes(w.id);
+                    return (
+                      <button key={w.id} type="button" onClick={() => setValues((p) => ({ ...p, closed_weekdays: active ? p.closed_weekdays.filter((d) => d !== w.id) : [...p.closed_weekdays, w.id] }))} className={`min-h-8 rounded-lg border px-2.5 font-semibold transition ${active ? "border-[var(--danger)]/50 bg-[var(--danger-bg)] text-[var(--danger-fg)]" : "border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-muted)]"}`}>
+                        {w.s}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/30 p-3 text-xs sm:col-span-2">
+                <input type="checkbox" checked={values.auto_close_national_holidays} onChange={(e) => setValues((p) => ({ ...p, auto_close_national_holidays: e.target.checked }))} className="mt-0.5 h-4 w-4 accent-[var(--primary)]" />
+                <span>
+                  <span className="block font-semibold text-[var(--text)]">Tutup PO Otomatis Saat Libur Nasional</span>
+                  <span className="text-[var(--text-muted)]">Mengacu dinamis ke tabel kalender libur nasional sesuai tahun berjalan (nonaktifkan jika outlet tetap buka saat hari besar).</span>
+                </span>
               </label>
               <div className="space-y-1.5 text-xs font-semibold text-[var(--text)]">
                 <span>Jam Cut-Off PO (opsional)</span>

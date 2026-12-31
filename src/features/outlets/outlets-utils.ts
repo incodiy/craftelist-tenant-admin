@@ -37,6 +37,9 @@ export interface OutletFormValues {
   strict_po_material_check: boolean;
   auto_complete_walk_in_ready: boolean;
   daily_po_quota: string;
+  po_quota_unlimited: boolean;
+  closed_weekdays: number[];
+  auto_close_national_holidays: boolean;
   po_cutoff_time: string;
   po_reservation_ttl_minutes: string;
   hours: OperatingHoursMap;
@@ -179,6 +182,9 @@ export function buildCreateOutletPayload(v: OutletFormValues): CreateOutletPaylo
     strict_po_material_check: v.strict_po_material_check,
     auto_complete_walk_in_ready: v.auto_complete_walk_in_ready,
     daily_po_quota: Number(v.daily_po_quota || "0"),
+    po_quota_unlimited: v.po_quota_unlimited,
+    closed_weekdays: v.closed_weekdays,
+    auto_close_national_holidays: v.auto_close_national_holidays,
     po_cutoff_time: v.po_cutoff_time.trim() || null,
     po_reservation_ttl_minutes: Number(v.po_reservation_ttl_minutes || "45"),
   };
@@ -246,6 +252,18 @@ export function buildPartialOutletPatch(
     patch.auto_complete_walk_in_ready = next.auto_complete_walk_in_ready;
   }
   if (quota !== initial.daily_po_quota) patch.daily_po_quota = quota;
+  if (next.po_quota_unlimited !== Boolean(initial.po_quota_unlimited)) {
+    patch.po_quota_unlimited = next.po_quota_unlimited;
+  }
+  if (
+    JSON.stringify([...next.closed_weekdays].sort((a, b) => a - b)) !==
+    JSON.stringify([...(initial.closed_weekdays ?? [])].sort((a, b) => a - b))
+  ) {
+    patch.closed_weekdays = next.closed_weekdays;
+  }
+  if (next.auto_close_national_holidays !== Boolean(initial.auto_close_national_holidays)) {
+    patch.auto_close_national_holidays = next.auto_close_national_holidays;
+  }
   if (ttl !== initial.po_reservation_ttl_minutes) patch.po_reservation_ttl_minutes = ttl;
 
   const nextHoursJson = serializeOperatingHours(next.hours);
@@ -271,6 +289,9 @@ export function outletToFormValues(outlet: OutletDto): OutletFormValues {
     strict_po_material_check: outlet.strict_po_material_check,
     auto_complete_walk_in_ready: Boolean(outlet.auto_complete_walk_in_ready),
     daily_po_quota: String(outlet.daily_po_quota),
+    po_quota_unlimited: Boolean(outlet.po_quota_unlimited),
+    closed_weekdays: outlet.closed_weekdays ?? [],
+    auto_close_national_holidays: Boolean(outlet.auto_close_national_holidays),
     po_cutoff_time: outlet.po_cutoff_time ?? "",
     po_reservation_ttl_minutes: String(outlet.po_reservation_ttl_minutes),
     hours: parseOperatingHours(outlet.operating_hours_json),
@@ -291,7 +312,10 @@ export function createEmptyOutletFormValues(): OutletFormValues {
     directory_opt_in: false,
     strict_po_material_check: false,
     auto_complete_walk_in_ready: false,
-    daily_po_quota: "0",
+    daily_po_quota: "40",
+    po_quota_unlimited: false,
+    closed_weekdays: [],
+    auto_close_national_holidays: false,
     po_cutoff_time: "",
     po_reservation_ttl_minutes: "45",
     hours: createDefaultOperatingHours(),

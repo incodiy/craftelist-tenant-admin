@@ -334,7 +334,11 @@ export function OutletsManager() {
               render: (_v, row) => (
                 <div className="max-w-[140px] space-y-0.5 text-[11px]">
                   <p className="truncate font-mono tabular-nums text-[var(--text)]">
-                    {row.daily_po_quota > 0 ? `${row.daily_po_quota}/hr` : "Bebas"}
+                    {row.po_quota_unlimited
+                      ? "∞/hr"
+                      : row.daily_po_quota > 0
+                        ? `${row.daily_po_quota}/hr`
+                        : "0/hr (Tutup)"}
                     {row.po_cutoff_time ? ` · ${row.po_cutoff_time}` : ""}
                   </p>
                   <p className="truncate text-[10px] text-[var(--text-muted)]">

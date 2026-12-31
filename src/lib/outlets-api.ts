@@ -19,6 +19,9 @@ export interface OutletDto {
   strict_po_material_check: boolean;
   auto_complete_walk_in_ready?: boolean;
   daily_po_quota: number;
+  po_quota_unlimited?: boolean;
+  closed_weekdays?: number[];
+  auto_close_national_holidays?: boolean;
   po_cutoff_time?: string | null;
   po_reservation_ttl_minutes: number;
   qr_token: string;
@@ -52,6 +55,9 @@ export interface CreateOutletPayload {
   strict_po_material_check?: boolean;
   auto_complete_walk_in_ready?: boolean;
   daily_po_quota?: number;
+  po_quota_unlimited?: boolean;
+  closed_weekdays?: number[];
+  auto_close_national_holidays?: boolean;
   po_cutoff_time?: string | null;
   po_reservation_ttl_minutes?: number;
 }
@@ -68,6 +74,9 @@ export interface UpdateOutletStatusPayload {
   strict_po_material_check?: boolean;
   auto_complete_walk_in_ready?: boolean;
   daily_po_quota?: number;
+  po_quota_unlimited?: boolean;
+  closed_weekdays?: number[];
+  auto_close_national_holidays?: boolean;
   po_cutoff_time?: string | null;
   clear_cutoff_time?: boolean;
   po_reservation_ttl_minutes?: number;

@@ -261,7 +261,11 @@ export function OutletDetailDrawer({
                 <p className="font-mono tabular-nums text-[var(--text-muted)]">
                   Kuota Harian:{" "}
                   <strong className="text-[var(--text)]">
-                    {d.daily_po_quota > 0 ? `${d.daily_po_quota} unit` : "Tak dibatasi"}
+                    {d.po_quota_unlimited
+                      ? "∞ Tanpa Batas"
+                      : d.daily_po_quota > 0
+                        ? `${d.daily_po_quota} unit`
+                        : "0 unit (Penuh / Tutup)"}
                   </strong>
                 </p>
                 <p className="font-mono tabular-nums text-[var(--text-muted)]">

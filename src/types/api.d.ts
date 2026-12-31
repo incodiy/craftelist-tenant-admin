@@ -3249,11 +3249,114 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** Reset override kuota PO tanggal tanpa pesanan aktif kembali ke default outlet */
+        delete: operations["deletePoQuota"];
+        options?: never;
+        head?: never;
+        /** Perbarui batas kuota, status tutup hari libur (is_closed), atau mode unlimited jadwal PO */
+        patch: operations["updatePoQuota"];
+        trace?: never;
+    };
+    "/po-quotas/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kalender kapasitas PO efektif (gabungan override DB, default outlet, tutup rutin, libur nasional, dan deteksi drift) */
+        get: operations["getPoQuotaCalendar"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Perbarui batas kuota atau status tutup hari libur (is_closed) jadwal PO */
-        patch: operations["updatePoQuota"];
+        patch?: never;
+        trace?: never;
+    };
+    "/po-quotas/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar pesanan PO aktual yang menggunakan slot kuota pada tanggal dan outlet tertentu */
+        get: operations["listPoQuotaOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/po-quotas/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rekonsiliasi counter quota_reserved dan quota_confirmed terhadap pesanan PO riil */
+        post: operations["reconcilePoQuotas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/po-quotas/holidays/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status ketersediaan kalender libur nasional & tenant untuk tahun tertentu */
+        get: operations["getHolidaysYearStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/po-quotas/holidays/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sinkronisasi libur nasional tahun berjalan dari HOLIDAY_FEED_URL (.env) */
+        post: operations["syncHolidaysFromEnvFeed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/po-quotas/holidays/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Impor massal jadwal libur khusus tenant ke public_holidays secara idempoten */
+        post: operations["importTenantHolidays"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/orders/summary": {
@@ -4860,6 +4963,9 @@ export interface components {
             strict_po_material_check?: boolean;
             auto_complete_walk_in_ready?: boolean;
             daily_po_quota?: number;
+            po_quota_unlimited?: boolean;
+            closed_weekdays?: number[];
+            auto_close_national_holidays?: boolean;
             po_cutoff_time?: string | null;
             po_reservation_ttl_minutes?: number;
         };
@@ -4883,6 +4989,9 @@ export interface components {
             strict_po_material_check?: boolean;
             auto_complete_walk_in_ready?: boolean;
             daily_po_quota?: number;
+            po_quota_unlimited?: boolean;
+            closed_weekdays?: number[];
+            auto_close_national_holidays?: boolean;
             po_cutoff_time?: string | null;
             clear_cutoff_time?: boolean;
             po_reservation_ttl_minutes?: number;
@@ -4893,6 +5002,9 @@ export interface components {
             strict_po_material_check?: boolean;
             auto_complete_walk_in_ready?: boolean;
             daily_po_quota?: number;
+            po_quota_unlimited?: boolean;
+            closed_weekdays?: number[];
+            auto_close_national_holidays?: boolean;
             po_cutoff_time?: string | null;
             clear_cutoff_time?: boolean;
             po_reservation_ttl_minutes?: number;
@@ -4921,6 +5033,9 @@ export interface components {
             strict_po_material_check: boolean;
             auto_complete_walk_in_ready: boolean;
             daily_po_quota: number;
+            po_quota_unlimited?: boolean;
+            closed_weekdays?: number[];
+            auto_close_national_holidays?: boolean;
             po_cutoff_time?: string | null;
             po_reservation_ttl_minutes: number;
             qr_token: string;
@@ -6574,10 +6689,12 @@ export interface components {
             target_date: string;
             quota_limit: number;
             is_closed?: boolean;
+            is_unlimited?: boolean;
         };
         UpdatePoQuotaRequest: {
             quota_limit?: number;
             is_closed?: boolean;
+            is_unlimited?: boolean;
         };
         BulkUpsertPoQuotaRequest: {
             /** Format: uuid */
@@ -6587,11 +6704,15 @@ export interface components {
             /** Format: date */
             date_to: string;
             quota_limit: number;
+            is_unlimited?: boolean;
             skip_weekdays?: number[];
+            /** @enum {string} */
+            skip_mode?: "CLOSE_AS_HOLIDAY" | "SKIP_WITHOUT_ROW";
             overwrite_existing?: boolean;
         };
         BulkPoQuotaResultDto: {
             affected_count: number;
+            closed_count: number;
             skipped_count: number;
         };
         BulkPoQuotaResultEnvelope: {
@@ -6607,6 +6728,142 @@ export interface components {
             quota_confirmed: number;
             quota_available: number;
             is_closed: boolean;
+            is_unlimited: boolean;
+        };
+        PoQuotaCalendarDayDto: {
+            /** Format: uuid */
+            quota_id?: string | null;
+            /** Format: date */
+            date: string;
+            weekday: number;
+            /** @enum {string} */
+            status: "AVAILABLE" | "FULL" | "CLOSED" | "UNLIMITED" | "CUTOFF_PASSED";
+            is_override: boolean;
+            is_closed: boolean;
+            is_unlimited: boolean;
+            is_recurring_closed: boolean;
+            closed_by_holiday: boolean;
+            holiday_name?: string | null;
+            holiday_is_national?: boolean | null;
+            quota_limit: number;
+            quota_reserved: number;
+            quota_confirmed: number;
+            quota_available: number;
+            actual_reserved: number;
+            actual_confirmed: number;
+            has_drift: boolean;
+        };
+        PoQuotaCalendarSummaryDto: {
+            total_days: number;
+            open_days: number;
+            closed_days: number;
+            full_days: number;
+            unlimited_days: number;
+            total_capacity: number;
+            total_used: number;
+            total_available: number;
+            drift_days: number;
+            total_drift_slots: number;
+        };
+        PoQuotaCalendarDto: {
+            /** Format: uuid */
+            outlet_id: string;
+            outlet_name: string;
+            /** Format: date */
+            today_iso: string;
+            daily_po_quota: number;
+            po_quota_unlimited: boolean;
+            closed_weekdays: number[];
+            auto_close_national_holidays: boolean;
+            po_cutoff_time?: string | null;
+            po_reservation_ttl_minutes: number;
+            summary: components["schemas"]["PoQuotaCalendarSummaryDto"];
+            days: components["schemas"]["PoQuotaCalendarDayDto"][];
+        };
+        PoQuotaCalendarEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PoQuotaCalendarDto"];
+        };
+        PoQuotaOrderRefDto: {
+            /** Format: uuid */
+            id: string;
+            order_no: string;
+            queue_label?: string | null;
+            status: string;
+            customer_name?: string | null;
+            fulfillment_type: string;
+            quota_weight: number;
+            /** @enum {string} */
+            counts_as: "RESERVED" | "CONFIRMED" | "RELEASED";
+            /** Format: date-time */
+            reservation_expires_at?: string | null;
+        };
+        PoQuotaOrderListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PoQuotaOrderRefDto"][];
+        };
+        ReconcilePoQuotaRequest: {
+            /** Format: uuid */
+            outlet_id?: string | null;
+        };
+        ReconcilePoQuotaResultDto: {
+            reconciled_count: number;
+            total_delta_reserved: number;
+            total_delta_confirmed: number;
+        };
+        ReconcilePoQuotaEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ReconcilePoQuotaResultDto"];
+        };
+        HolidayEntryInput: {
+            /** Format: date */
+            holiday_date: string;
+            name: string;
+            is_national?: boolean;
+        };
+        HolidayItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            holiday_date: string;
+            name: string;
+            is_national: boolean;
+            is_tenant_custom: boolean;
+        };
+        HolidayYearStatusDto: {
+            year: number;
+            total_holidays: number;
+            national_count: number;
+            tenant_count: number;
+            feed_configured: boolean;
+            holidays: components["schemas"]["HolidayItemDto"][];
+        };
+        HolidayYearStatusEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["HolidayYearStatusDto"];
+        };
+        ImportHolidaysRequest: {
+            entries: components["schemas"]["HolidayEntryInput"][];
+        };
+        HolidaySyncResultDto: {
+            year: number;
+            fetched_or_received: number;
+            inserted_count: number;
+            skipped_count: number;
+        };
+        HolidaySyncResultEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["HolidaySyncResultDto"];
         };
         PoQuotaEnvelope: {
             /** @constant */
@@ -7434,8 +7691,10 @@ export interface components {
             date: string;
             quota_limit: number;
             quota_remaining: number;
+            is_unlimited: boolean;
+            holiday_name?: string | null;
             /** @enum {string} */
-            status: "AVAILABLE" | "FULL" | "CUTOFF_PASSED";
+            status: "AVAILABLE" | "FULL" | "CLOSED" | "UNLIMITED" | "CUTOFF_PASSED";
             cutoff_time?: string | null;
         };
         PoSlotDayListEnvelope: {
@@ -15642,6 +15901,26 @@ export interface operations {
             };
         };
     };
+    deletePoQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quota_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     updatePoQuota: {
         parameters: {
             query?: never;
@@ -15664,6 +15943,145 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PoQuotaEnvelope"];
+                };
+            };
+        };
+    };
+    getPoQuotaCalendar: {
+        parameters: {
+            query: {
+                outlet_id: string;
+                date_from?: string;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoQuotaCalendarEnvelope"];
+                };
+            };
+        };
+    };
+    listPoQuotaOrders: {
+        parameters: {
+            query: {
+                outlet_id: string;
+                target_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoQuotaOrderListEnvelope"];
+                };
+            };
+        };
+    };
+    reconcilePoQuotas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReconcilePoQuotaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconcilePoQuotaEnvelope"];
+                };
+            };
+        };
+    };
+    getHolidaysYearStatus: {
+        parameters: {
+            query?: {
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolidayYearStatusEnvelope"];
+                };
+            };
+        };
+    };
+    syncHolidaysFromEnvFeed: {
+        parameters: {
+            query?: {
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolidaySyncResultEnvelope"];
+                };
+            };
+        };
+    };
+    importTenantHolidays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportHolidaysRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolidaySyncResultEnvelope"];
                 };
             };
         };

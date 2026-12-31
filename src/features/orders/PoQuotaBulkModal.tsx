@@ -1,19 +1,10 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ActionButton, CraftDateInput, CraftSelect, DetailDrawer } from "@craftelist/ui/primitives";
 import { FormattedNumberInput } from "@/components/FormattedNumberInput";
 import { addDaysToIsoDate } from "@/lib/date-utils";
-
-const WEEKDAYS = [
-  { id: 1, label: "Sen" },
-  { id: 2, label: "Sel" },
-  { id: 3, label: "Rab" },
-  { id: 4, label: "Kam" },
-  { id: 5, label: "Jum" },
-  { id: 6, label: "Sab" },
-  { id: 7, label: "Min" },
-];
+import { computeBulkPreview, WEEKDAY_OPTIONS } from "./poQuotaUtils";
 
 export function PoQuotaBulkModal({
   open,
@@ -35,7 +26,9 @@ export function PoQuotaBulkModal({
     date_from: string;
     date_to: string;
     quota_limit: number;
+    is_unlimited: boolean;
     skip_weekdays: number[];
+    skip_mode: "CLOSE_AS_HOLIDAY" | "SKIP_WITHOUT_ROW";
     overwrite_existing: boolean;
   }) => void;
 }) {
@@ -43,10 +36,22 @@ export function PoQuotaBulkModal({
   const [dateFrom, setDateFrom] = useState(todayIso);
   const [dateTo, setDateTo] = useState(() => addDaysToIsoDate(todayIso, 13));
   const [limit, setLimit] = useState("40");
+  const [isUnlimited, setIsUnlimited] = useState(false);
   const [skipDays, setSkipDays] = useState<number[]>([]);
+  const [skipMode, setSkipMode] = useState<"CLOSE_AS_HOLIDAY" | "SKIP_WITHOUT_ROW">("CLOSE_AS_HOLIDAY");
   const [overwrite, setOverwrite] = useState(false);
 
+  // Sync modal state whenever opened or outlet/timezone changes (fixes stale initial state P1-1)
+  useEffect(() => {
+    if (open) {
+      setOutletId(defaultOutletId || outlets[0]?.id || "");
+      setDateFrom(todayIso);
+      setDateTo(addDaysToIsoDate(todayIso, 13));
+    }
+  }, [open, defaultOutletId, todayIso, outlets]);
+
   const resolvedOutlet = outletId || defaultOutletId || outlets[0]?.id || "";
+  const preview = useMemo(() => computeBulkPreview(dateFrom, dateTo, skipDays), [dateFrom, dateTo, skipDays]);
 
   function toggleWeekday(id: number) {
     setSkipDays((prev) => (prev.includes(id) ? prev.filter((d) => d !== id) : [...prev, id]));
@@ -60,7 +65,9 @@ export function PoQuotaBulkModal({
       date_from: dateFrom,
       date_to: dateTo,
       quota_limit: Math.max(0, Math.round(Number(limit || 0))),
+      is_unlimited: isUnlimited,
       skip_weekdays: skipDays,
+      skip_mode: skipMode,
       overwrite_existing: overwrite,
     });
   }
@@ -108,21 +115,28 @@ export function PoQuotaBulkModal({
           </div>
         </div>
 
-        <label className="block space-y-1">
-          <span className="font-semibold text-[var(--text)]">Batas Kuota Harian (Unit)</span>
-          <FormattedNumberInput
-            allowDecimal={false}
-            required
-            value={limit}
-            onValueChange={setLimit}
-            className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums"
-          />
+        <label className="flex cursor-pointer items-center gap-2 text-[var(--text)]">
+          <input type="checkbox" checked={isUnlimited} onChange={(e) => setIsUnlimited(e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
+          Set hari buka sebagai Kuota Tanpa Batas (∞)
         </label>
 
+        {!isUnlimited ? (
+          <label className="block space-y-1">
+            <span className="font-semibold text-[var(--text)]">Batas Kuota Harian (Unit, 0 = Tutup)</span>
+            <FormattedNumberInput
+              allowDecimal={false}
+              required
+              value={limit}
+              onValueChange={setLimit}
+              className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums"
+            />
+          </label>
+        ) : null}
+
         <div className="space-y-1.5">
-          <span className="block font-semibold text-[var(--text)]">Lewati Hari Tutup Rutin</span>
+          <span className="block font-semibold text-[var(--text)]">Hari Tutup Rutin</span>
           <div className="flex flex-wrap gap-1.5">
-            {WEEKDAYS.map((wd) => {
+            {WEEKDAY_OPTIONS.map((wd) => {
               const active = skipDays.includes(wd.id);
               return (
                 <button
@@ -135,27 +149,40 @@ export function PoQuotaBulkModal({
                       : "border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-muted)]"
                   }`}
                 >
-                  {wd.label}
+                  {wd.short}
                 </button>
               );
             })}
           </div>
+          {skipDays.length > 0 ? (
+            <CraftSelect
+              id="bulk-skip-mode"
+              label="Perlakuan Hari yang Dipilih"
+              value={skipMode}
+              onChange={(v) => setSkipMode(v as "CLOSE_AS_HOLIDAY" | "SKIP_WITHOUT_ROW")}
+              options={[
+                { value: "CLOSE_AS_HOLIDAY", label: "Tandai Libur / Tutup PO (is_closed = true)" },
+                { value: "SKIP_WITHOUT_ROW", label: "Lewati saja (ikut default outlet)" },
+              ]}
+            />
+          ) : null}
         </div>
 
         <label className="flex cursor-pointer items-center gap-2 text-[var(--text)]">
-          <input
-            type="checkbox"
-            checked={overwrite}
-            onChange={(e) => setOverwrite(e.target.checked)}
-            className="h-4 w-4 rounded accent-[var(--primary)]"
-          />
-          Timpa jadwal eksisting (hanya jika batas baru ≥ terpakai)
+          <input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} className="h-4 w-4 rounded accent-[var(--primary)]" />
+          Timpa jadwal eksisting (aman: hanya jika batas baru ≥ terpakai)
         </label>
 
+        {preview.totalDays > 0 ? (
+          <p className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/50 px-3 py-2 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+            Pratinjau: <strong className="text-[var(--text)]">{preview.openDays}</strong> hari buka ·{" "}
+            <strong className="text-[var(--danger-fg)]">{preview.skipDays}</strong>{" "}
+            {skipMode === "CLOSE_AS_HOLIDAY" ? "ditandai libur" : "dilewati"} (total {preview.totalDays} hari)
+          </p>
+        ) : null}
+
         <div className="flex justify-end gap-2 pt-1">
-          <ActionButton type="button" variant="secondary" onClick={onClose}>
-            Batal
-          </ActionButton>
+          <ActionButton type="button" variant="secondary" onClick={onClose}>Batal</ActionButton>
           <ActionButton type="submit" disabled={busy || !resolvedOutlet}>
             {busy ? "Memproses..." : "Generate Kuota"}
           </ActionButton>
