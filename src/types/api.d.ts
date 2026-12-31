@@ -3670,7 +3670,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/promotions/{promotion_id}": {
+    "/promotions/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan KPI & grafik pemakaian promo server-authoritative */
+        get: operations["getPromotionSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/promotions/check-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cek ketersediaan dan format unik kode promo */
+        get: operations["checkPromoCode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/promotions/reconcile": {
         parameters: {
             query?: never;
             header?: never;
@@ -3679,13 +3713,100 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Rekonsiliasi counter quota_used promo terhadap ledger promotion_redemptions */
+        post: operations["reconcilePromotions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/promotions/preview-margin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simulasi dampak diskon terhadap HPP/margin SKU (SP-06, khusus pengelola promo) */
+        post: operations["previewPromotionMargin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/promotions/{promotion_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail satu promo/voucher beserta komposisi paket bundle */
+        get: operations["getPromotion"];
+        put?: never;
         post?: never;
         /** Soft-delete promo/voucher */
         delete: operations["deletePromotion"];
         options?: never;
         head?: never;
-        /** Memperbarui status, kuota, atau masa berlaku promo */
+        /** Memperbarui metadata, cakupan, kuota, batas, atau masa berlaku promo */
         patch: operations["updatePromotion"];
+        trace?: never;
+    };
+    "/promotions/{promotion_id}/redemptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat pesanan pengguna kode promo */
+        get: operations["listPromotionRedemptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/rbac": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Matriks hak akses RBAC tenant (khusus OWNER) */
+        get: operations["getRbacMatrix"];
+        /** Perbarui override izin RBAC per peran (khusus OWNER) */
+        put: operations["updateRbacMatrix"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/rbac/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hak akses efektif akun aktif saat ini */
+        get: operations["getMyRbacPermissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/public/tenants/{slug}/promotions": {
@@ -7540,15 +7661,36 @@ export interface components {
             data: components["schemas"]["CapexDto"][];
             meta: components["schemas"]["PaginatedMeta"];
         };
+        BundleItemInput: {
+            /** Format: uuid */
+            product_variant_id: string;
+            required_qty: components["schemas"]["DecimalString"];
+        };
+        BundleItemDto: {
+            /** Format: uuid */
+            product_variant_id: string;
+            sku_code: string;
+            product_name: string;
+            variant_name: string;
+            required_qty: components["schemas"]["DecimalString"];
+        };
         PromotionRequest: {
             /** Format: uuid */
             outlet_id?: string | null;
+            title?: string | null;
+            description?: string | null;
             code: string;
             /** @enum {string} */
             promo_type: "PERCENT" | "FIXED_AMOUNT" | "BUNDLE";
             discount_value: components["schemas"]["DecimalString"];
             min_order_amount?: components["schemas"]["DecimalString"];
-            quota_total?: number;
+            max_discount_amount?: components["schemas"]["DecimalString"];
+            max_uses_per_customer?: number | null;
+            /** @enum {string} */
+            channel_scope?: "ALL" | "POS" | "STOREFRONT";
+            bundle_min_qty?: number;
+            bundle_items?: components["schemas"]["BundleItemInput"][];
+            quota_total?: number | null;
             /** Format: date-time */
             valid_from: string;
             /** Format: date-time */
@@ -7559,21 +7701,54 @@ export interface components {
             /** Format: uuid */
             outlet_id?: string | null;
             apply_all_outlets?: boolean;
+            title?: string | null;
+            description?: string | null;
             is_active?: boolean;
-            quota_total?: number;
+            quota_total?: number | null;
+            clear_quota_total?: boolean;
             discount_value?: components["schemas"]["DecimalString"];
             min_order_amount?: components["schemas"]["DecimalString"];
+            max_discount_amount?: components["schemas"]["DecimalString"];
+            clear_max_discount?: boolean;
+            max_uses_per_customer?: number | null;
+            clear_max_uses_per_customer?: boolean;
+            /** @enum {string} */
+            channel_scope?: "ALL" | "POS" | "STOREFRONT";
+            bundle_min_qty?: number;
+            bundle_items?: components["schemas"]["BundleItemInput"][];
             /** Format: date-time */
             valid_from?: string;
             /** Format: date-time */
             valid_until?: string;
         };
-        PromotionDto: components["schemas"]["PromotionRequest"] & {
+        PromotionDto: {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            outlet_id?: string | null;
             outlet_name?: string | null;
+            title?: string | null;
+            description?: string | null;
+            code: string;
+            /** @enum {string} */
+            promo_type: "PERCENT" | "FIXED_AMOUNT" | "BUNDLE";
+            discount_value: components["schemas"]["DecimalString"];
+            min_order_amount: components["schemas"]["DecimalString"];
+            max_discount_amount?: components["schemas"]["DecimalString"];
+            max_uses_per_customer?: number | null;
+            /** @enum {string} */
+            channel_scope: "ALL" | "POS" | "STOREFRONT";
+            bundle_min_qty: number;
+            bundle_items: components["schemas"]["BundleItemDto"][];
+            quota_total?: number | null;
             quota_used: number;
+            /** Format: date-time */
+            valid_from: string;
+            /** Format: date-time */
+            valid_until: string;
             is_active: boolean;
+            /** @enum {string} */
+            effective_status: "ACTIVE" | "SCHEDULED" | "EXPIRED" | "EXHAUSTED" | "INACTIVE";
         };
         PromotionEnvelope: {
             /** @constant */
@@ -7591,11 +7766,18 @@ export interface components {
         PublicPromotionDto: {
             /** Format: uuid */
             outlet_id?: string | null;
+            title?: string | null;
+            description?: string | null;
             code: string;
             /** @enum {string} */
             promo_type: "PERCENT" | "FIXED_AMOUNT" | "BUNDLE";
             discount_value: components["schemas"]["DecimalString"];
             min_order_amount: components["schemas"]["DecimalString"];
+            max_discount_amount?: components["schemas"]["DecimalString"];
+            /** @enum {string} */
+            channel_scope: "ALL" | "POS" | "STOREFRONT";
+            bundle_min_qty: number;
+            bundle_items: components["schemas"]["BundleItemDto"][];
             remaining_quota?: number | null;
             /** Format: date-time */
             valid_until: string;
@@ -7605,6 +7787,159 @@ export interface components {
             success: true;
             message: string;
             data: components["schemas"]["PublicPromotionDto"][];
+        };
+        PromoUsageChartPointDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            title?: string | null;
+            promo_type: string;
+            quota_used: number;
+            quota_total?: number | null;
+            total_discount_given: components["schemas"]["DecimalString"];
+        };
+        PromotionSummaryDto: {
+            total_promos: number;
+            active_now_count: number;
+            scheduled_count: number;
+            expired_count: number;
+            exhausted_count: number;
+            inactive_count: number;
+            total_used: number;
+            total_discount_given: components["schemas"]["DecimalString"];
+            drift_count: number;
+            total_drift_slots: number;
+            top_usage: components["schemas"]["PromoUsageChartPointDto"][];
+        };
+        PromotionSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PromotionSummaryDto"];
+        };
+        PromoCodeCheckDto: {
+            code: string;
+            valid_format: boolean;
+            available: boolean;
+            reason?: string | null;
+        };
+        PromoCodeCheckEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PromoCodeCheckDto"];
+        };
+        ReconcilePromotionsDto: {
+            reconciled_count: number;
+            total_delta: number;
+        };
+        ReconcilePromotionsEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ReconcilePromotionsDto"];
+        };
+        PromotionRedemptionDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            order_id: string;
+            order_no: string;
+            order_status: string;
+            outlet_name: string;
+            customer_name?: string | null;
+            channel: string;
+            discount_amount: components["schemas"]["DecimalString"];
+            subtotal_snapshot: components["schemas"]["DecimalString"];
+            status: string;
+            released_reason?: string | null;
+            /** Format: date-time */
+            redeemed_at: string;
+            /** Format: date-time */
+            released_at?: string | null;
+        };
+        PromotionRedemptionListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PromotionRedemptionDto"][];
+        };
+        MarginPreviewRequest: {
+            /** @enum {string} */
+            promo_type: "PERCENT" | "FIXED_AMOUNT" | "BUNDLE";
+            discount_value: components["schemas"]["DecimalString"];
+            min_order_amount?: components["schemas"]["DecimalString"];
+            max_discount_amount?: components["schemas"]["DecimalString"];
+            bundle_min_qty?: number | null;
+            sample_qty?: number | null;
+            product_variant_ids?: string[] | null;
+        };
+        MarginPreviewSkuDto: {
+            /** Format: uuid */
+            product_variant_id: string;
+            sku_code: string;
+            product_name: string;
+            variant_name: string;
+            selling_price: components["schemas"]["DecimalString"];
+            unit_cogs: components["schemas"]["DecimalString"];
+            subtotal_sample: components["schemas"]["DecimalString"];
+            discount_sample: components["schemas"]["DecimalString"];
+            net_revenue_unit: components["schemas"]["DecimalString"];
+            margin_before_unit: components["schemas"]["DecimalString"];
+            margin_after_unit: components["schemas"]["DecimalString"];
+            margin_after_pct: components["schemas"]["DecimalString"];
+            meets_min_order: boolean;
+            is_margin_eroded: boolean;
+        };
+        MarginPreviewEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["MarginPreviewSkuDto"][];
+        };
+        RbacRoleStateDto: {
+            role: string;
+            is_allowed: boolean;
+            is_locked: boolean;
+            is_override: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        RbacPermissionMetaDto: {
+            permission_key: string;
+            label: string;
+            description: string;
+            role_states: components["schemas"]["RbacRoleStateDto"][];
+        };
+        RbacMatrixDto: {
+            permissions: components["schemas"]["RbacPermissionMetaDto"][];
+        };
+        RbacMatrixEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["RbacMatrixDto"];
+        };
+        UpdateRbacPoliciesRequest: {
+            updates: {
+                permission_key: string;
+                role: string;
+                is_allowed: boolean;
+            }[];
+        };
+        MyPromoPermissionsDto: {
+            role: string;
+            can_view: boolean;
+            can_manage_outlet: boolean;
+            can_manage_global: boolean;
+            can_view_margin: boolean;
+            assigned_outlet_ids: string[];
+        };
+        MyPromoPermissionsEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["MyPromoPermissionsDto"];
         };
         PublicModifierDto: {
             /** Format: uuid */
@@ -16663,6 +16998,10 @@ export interface operations {
                 per_page?: components["parameters"]["PerPageParam"];
                 is_active?: boolean;
                 outlet_id?: string;
+                search?: string;
+                status?: "ACTIVE" | "SCHEDULED" | "EXPIRED" | "EXHAUSTED" | "INACTIVE";
+                channel?: "ALL" | "POS" | "STOREFRONT";
+                eligible_now?: boolean;
             };
             header?: never;
             path?: never;
@@ -16696,6 +17035,117 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionEnvelope"];
+                };
+            };
+        };
+    };
+    getPromotionSummary: {
+        parameters: {
+            query?: {
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionSummaryEnvelope"];
+                };
+            };
+        };
+    };
+    checkPromoCode: {
+        parameters: {
+            query: {
+                code: string;
+                exclude_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoCodeCheckEnvelope"];
+                };
+            };
+        };
+    };
+    reconcilePromotions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconcilePromotionsEnvelope"];
+                };
+            };
+        };
+    };
+    previewPromotionMargin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarginPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarginPreviewEnvelope"];
+                };
+            };
+        };
+    };
+    getPromotion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                promotion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16741,6 +17191,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PromotionEnvelope"];
+                };
+            };
+        };
+    };
+    listPromotionRedemptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                promotion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionRedemptionListEnvelope"];
+                };
+            };
+        };
+    };
+    getRbacMatrix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RbacMatrixEnvelope"];
+                };
+            };
+        };
+    };
+    updateRbacMatrix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRbacPoliciesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RbacMatrixEnvelope"];
+                };
+            };
+        };
+    };
+    getMyRbacPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPromoPermissionsEnvelope"];
                 };
             };
         };

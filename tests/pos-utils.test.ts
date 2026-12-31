@@ -56,11 +56,15 @@ describe("pos-utils", () => {
       promo_type: "PERCENT",
       discount_value: "10.0000",
       min_order_amount: "50000.0000",
+      channel_scope: "ALL",
+      bundle_min_qty: 2,
+      bundle_items: [],
       quota_total: 10,
       quota_used: 2,
       valid_from: "2026-01-01T00:00:00Z",
-      valid_until: "2026-12-31T23:59:59Z",
+      valid_until: "2030-12-31T23:59:59Z",
       is_active: true,
+      effective_status: "ACTIVE",
     };
     const res = computePosPricing({
       lines: [sampleLine], // (38000 + 7000) * 2 = 90000
@@ -85,11 +89,15 @@ describe("pos-utils", () => {
       promo_type: "FIXED_AMOUNT",
       discount_value: "5000.0000",
       min_order_amount: "100000.0000",
+      channel_scope: "ALL",
+      bundle_min_qty: 2,
+      bundle_items: [],
       quota_total: 5,
       quota_used: 5,
       valid_from: "2026-01-01T00:00:00Z",
-      valid_until: "2026-12-31T23:59:59Z",
+      valid_until: "2030-12-31T23:59:59Z",
       is_active: true,
+      effective_status: "ACTIVE",
     };
     expect(validatePromoForCart(base, "TEST", BigInt(2000000000), "2026-06-01").valid).toBe(false);
     expect(
@@ -171,11 +179,15 @@ describe("POS P0/P1 overhaul helpers", () => {
       promo_type: "BUNDLE",
       discount_value: "10000.0000",
       min_order_amount: "0.0000",
+      channel_scope: "ALL",
+      bundle_min_qty: 2,
+      bundle_items: [],
       quota_total: 10,
       quota_used: 0,
       valid_from: "2026-01-01T00:00:00Z",
-      valid_until: "2026-12-31T23:59:59Z",
+      valid_until: "2030-12-31T23:59:59Z",
       is_active: true,
+      effective_status: "ACTIVE",
     };
     expect(validatePromoForCart(bundle, "BUND2", BigInt(500000000), "2026-06-01", 1).valid).toBe(false);
     expect(validatePromoForCart(bundle, "BUND2", BigInt(500000000), "2026-06-01", 2).valid).toBe(true);

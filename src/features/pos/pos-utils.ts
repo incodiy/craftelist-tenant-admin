@@ -172,10 +172,21 @@ export function validatePromoForCart(
   if (!code) return { matched: null, valid: true, reason: null };
   if (!promo) return { matched: null, valid: false, reason: `Kode "${code}" tidak ditemukan atau nonaktif.` };
   if (!promo.is_active) return { matched: promo, valid: false, reason: "Promo sedang tidak aktif." };
-  const fromDate = promo.valid_from ? promo.valid_from.slice(0, 10) : null;
-  const untilDate = promo.valid_until ? promo.valid_until.slice(0, 10) : null;
-  if (fromDate && todayIso < fromDate) return { matched: promo, valid: false, reason: `Promo berlaku mulai ${fromDate}.` };
-  if (untilDate && todayIso > untilDate) return { matched: promo, valid: false, reason: `Promo telah berakhir pada ${untilDate}.` };
+  if (promo.channel_scope === "STOREFRONT") {
+    return { matched: promo, valid: false, reason: "Promo ini hanya berlaku di Storefront online." };
+  }
+  const nowMs = Date.now();
+  const fromMs = promo.valid_from ? Date.parse(promo.valid_from) : NaN;
+  const untilMs = promo.valid_until ? Date.parse(promo.valid_until) : NaN;
+  if (!Number.isNaN(fromMs) && nowMs < fromMs) {
+    return { matched: promo, valid: false, reason: `Promo berlaku mulai ${promo.valid_from.slice(0, 10)}.` };
+  }
+  if (!Number.isNaN(untilMs) && nowMs > untilMs) {
+    return { matched: promo, valid: false, reason: `Promo telah berakhir pada ${promo.valid_until.slice(0, 10)}.` };
+  }
+  if (Number.isNaN(fromMs) && promo.valid_from && todayIso < promo.valid_from.slice(0, 10)) {
+    return { matched: promo, valid: false, reason: `Promo berlaku mulai ${promo.valid_from.slice(0, 10)}.` };
+  }
   if (promo.quota_total !== null && promo.quota_total !== undefined && promo.quota_used >= promo.quota_total) {
     return { matched: promo, valid: false, reason: "Kuota promo sudah habis." };
   }
@@ -183,8 +194,9 @@ export function validatePromoForCart(
   if (subtotalScaled < minOrder) {
     return { matched: promo, valid: false, reason: `Minimum belanja ${formatScaledRupiah(minOrder)} untuk kode ini.` };
   }
-  if (promo.promo_type === "BUNDLE" && totalQty < 2) {
-    return { matched: promo, valid: false, reason: "Promo bundling memerlukan minimal 2 item di keranjang." };
+  const reqQty = Math.max(2, promo.bundle_min_qty || 2);
+  if (promo.promo_type === "BUNDLE" && (promo.bundle_items?.length ?? 0) === 0 && totalQty < reqQty) {
+    return { matched: promo, valid: false, reason: `Promo bundling memerlukan minimal ${reqQty} item di keranjang.` };
   }
   return { matched: promo, valid: true, reason: null };
 }
@@ -219,11 +231,15 @@ export function computePosPricing(input: {
   let discount = BigInt(0);
   if (input.promo && input.promoValid) {
     const valScaled = parseDecimalToScaled(input.promo.discount_value);
+    const maxDiscScaled = input.promo.max_discount_amount ? parseDecimalToScaled(input.promo.max_discount_amount) : BigInt(0);
+    const reqBundleQty = Math.max(2, input.promo.bundle_min_qty || 2);
     if (input.promo.promo_type === "PERCENT") {
-      discount = mulPctScaled(subtotal, valScaled);
+      const cappedPct = valScaled > BigInt(100) * SCALE ? BigInt(100) * SCALE : valScaled;
+      discount = mulPctScaled(subtotal, cappedPct);
+      if (maxDiscScaled > BigInt(0) && discount > maxDiscScaled) discount = maxDiscScaled;
     } else if (input.promo.promo_type === "FIXED_AMOUNT") {
       discount = valScaled;
-    } else if (input.promo.promo_type === "BUNDLE" && totalQty >= 2) {
+    } else if (input.promo.promo_type === "BUNDLE" && totalQty >= reqBundleQty) {
       discount = valScaled;
     }
     if (discount > subtotal) discount = subtotal;

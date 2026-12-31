@@ -28,6 +28,7 @@ import {
   SettingsSubNav,
   type SettingsFeedbackState,
 } from "./SettingsSubNav";
+import { RbacMatrixCard } from "./RbacMatrixCard";
 import type { MemberItem } from "./StaffFormPage";
 import {
   canEditTargetMember,
@@ -343,6 +344,8 @@ export function StaffManager() {
             />
           </SurfaceCard>
       </StickyFormLayout>
+
+      <RbacMatrixCard auth={auth} tenantId={activeTenantId} isOwner={activeRole === "OWNER"} />
 
       <ConfirmDialog
         open={Boolean(confirmDelete)}

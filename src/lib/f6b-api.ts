@@ -1,4 +1,17 @@
 import { tenantRequest, type TenantAuthOptions } from "./api-client";
+import { computePromoDiscountAmount } from "../features/promotions/promotions-utils";
+export {
+  createPromotion,
+  deletePromotion,
+  listPromotions,
+  togglePromotionActive,
+  updatePromotion,
+  type CreatePromotionPayload,
+  type PromoType,
+  type PromotionRecord,
+  type UpdatePromotionPayload,
+} from "./promotions-api";
+import type { PromoType } from "./promotions-api";
 
 export interface CapexAsset {
   id: string;
@@ -33,66 +46,6 @@ export {
   type TopSkuProfit,
 } from "./cockpit-api";
 
-export type PromoType = "PERCENT" | "FIXED_AMOUNT" | "BUNDLE";
-
-export interface PromotionRecord {
-  id: string;
-  outlet_id?: string | null;
-  outlet_name?: string | null;
-  code: string;
-  promo_type: PromoType;
-  discount_value: string;
-  min_order_amount: string;
-  quota_total: number | null;
-  quota_used: number;
-  valid_from: string;
-  valid_until: string;
-  is_active: boolean;
-}
-
-export interface CreatePromotionPayload {
-  outlet_id?: string | null;
-  code: string;
-  promo_type: PromoType;
-  discount_value: string;
-  min_order_amount?: string;
-  quota_total?: number | null;
-  valid_from: string;
-  valid_until: string;
-  is_active?: boolean;
-}
-
-export interface UpdatePromotionPayload {
-  outlet_id?: string | null;
-  apply_all_outlets?: boolean;
-  is_active?: boolean;
-  quota_total?: number | null;
-  discount_value?: string;
-  min_order_amount?: string;
-}
-
-export function listCapexAssets(auth: TenantAuthOptions, outletId?: string) {
-  const qs = new URLSearchParams({ per_page: "50" });
-  if (outletId) qs.set("outlet_id", outletId);
-  return tenantRequest<CapexAsset[]>(`/finance/capex?${qs.toString()}`, { method: "GET" }, auth);
-}
-
-export function createCapexAsset(
-  auth: TenantAuthOptions,
-  payload: CreateCapexPayload,
-  idempotencyKey: string,
-) {
-  return tenantRequest<CapexAsset>(
-    "/finance/capex",
-    {
-      method: "POST",
-      headers: { "Idempotency-Key": idempotencyKey },
-      body: JSON.stringify(payload),
-    },
-    auth,
-  );
-}
-
 export interface UpdateCapexPayload {
   outlet_id?: string | null;
   name?: string;
@@ -122,45 +75,24 @@ export function deleteCapexAsset(auth: TenantAuthOptions, capexId: string) {
   );
 }
 
-export function listPromotions(auth: TenantAuthOptions, isActive?: boolean, outletId?: string | null) {
-  const qs = new URLSearchParams({ per_page: "100" });
-  if (typeof isActive === "boolean") qs.set("is_active", String(isActive));
+export function listCapexAssets(auth: TenantAuthOptions, outletId?: string) {
+  const qs = new URLSearchParams({ per_page: "50" });
   if (outletId) qs.set("outlet_id", outletId);
-  return tenantRequest<PromotionRecord[]>(`/promotions?${qs.toString()}`, { method: "GET" }, auth);
+  return tenantRequest<CapexAsset[]>(`/finance/capex?${qs.toString()}`, { method: "GET" }, auth);
 }
 
-export function createPromotion(auth: TenantAuthOptions, payload: CreatePromotionPayload) {
-  return tenantRequest<PromotionRecord>(
-    "/promotions",
-    { method: "POST", body: JSON.stringify(payload) },
-    auth,
-  );
-}
-
-export function updatePromotion(
+export function createCapexAsset(
   auth: TenantAuthOptions,
-  promotionId: string,
-  payload: UpdatePromotionPayload,
+  payload: CreateCapexPayload,
+  idempotencyKey: string,
 ) {
-  return tenantRequest<PromotionRecord>(
-    `/promotions/${promotionId}`,
-    { method: "PATCH", body: JSON.stringify(payload) },
-    auth,
-  );
-}
-
-export function togglePromotionActive(
-  auth: TenantAuthOptions,
-  promotionId: string,
-  isActive: boolean,
-) {
-  return updatePromotion(auth, promotionId, { is_active: isActive });
-}
-
-export function deletePromotion(auth: TenantAuthOptions, promotionId: string) {
-  return tenantRequest<{ deleted: boolean }>(
-    `/promotions/${promotionId}`,
-    { method: "DELETE" },
+  return tenantRequest<CapexAsset>(
+    "/finance/capex",
+    {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify(payload),
+    },
     auth,
   );
 }
@@ -170,22 +102,25 @@ export function computeOrderPreview(input: {
   discountValue: number;
   promoType: PromoType | null;
   minOrderAmount: number;
+  maxDiscountAmount?: number | null;
+  bundleMinQty?: number | null;
   totalQty: number;
   taxEnabled: boolean;
   taxRatePct: number;
   serviceChargePct: number;
 }) {
   const sub = Math.max(0, input.subtotal);
-  let discount = 0;
-  if (input.promoType && sub >= Math.max(0, input.minOrderAmount)) {
-    if (input.promoType === "PERCENT") {
-      discount = (sub * Math.min(100, Math.max(0, input.discountValue))) / 100;
-    } else if (input.promoType === "FIXED_AMOUNT") {
-      discount = Math.min(sub, Math.max(0, input.discountValue));
-    } else if (input.promoType === "BUNDLE" && input.totalQty >= 2) {
-      discount = Math.min(sub, Math.max(0, input.discountValue));
-    }
-  }
+  const discount = input.promoType
+    ? computePromoDiscountAmount({
+        subtotal: sub,
+        promoType: input.promoType,
+        discountValue: input.discountValue,
+        minOrderAmount: input.minOrderAmount,
+        maxDiscountAmount: input.maxDiscountAmount,
+        bundleMinQty: input.bundleMinQty,
+        totalQty: input.totalQty,
+      })
+    : 0;
   const netSubtotal = Math.max(0, sub - discount);
   const serviceCharge = (netSubtotal * Math.max(0, input.serviceChargePct)) / 100;
   const tax = input.taxEnabled

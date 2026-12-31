@@ -157,7 +157,9 @@ export function usePosSession() {
       const [meRes, pmRes, oRes, sRes, profRes, promoRes, catRes] = await Promise.all([
         tenantRequest<AuthMePayload>("/auth/me", { method: "GET" }, auth),
         listPosPaymentMethods(auth), listPosOutlets(auth), listShifts(auth, { status: "OPEN" }),
-        getPosTenantProfile(auth), listPromotions(auth, true), listPosCategories(auth),
+        getPosTenantProfile(auth),
+        listPromotions(auth, { isActive: true, eligibleNow: true, channel: "POS" }),
+        listPosCategories(auth),
       ]);
       setCurrentUserId(meRes.data?.user_id ?? null);
       const activeMembership = meRes.data?.memberships?.find((m) => m.tenant_id === auth.tenantId);
@@ -201,7 +203,11 @@ export function usePosSession() {
   const loadOutletRefs = useCallback(async () => {
     if (!auth || !outletId) return;
     setHeldCarts(loadHeldCarts(auth.tenantId, outletId)); setRefError(null);
-    const results = await Promise.allSettled([listPosDeliveryZones(auth, outletId), listPosCouriers(auth, outletId), listPromotions(auth, true, outletId)]);
+    const results = await Promise.allSettled([
+      listPosDeliveryZones(auth, outletId),
+      listPosCouriers(auth, outletId),
+      listPromotions(auth, { isActive: true, eligibleNow: true, channel: "POS", outletId }),
+    ]);
     const errs: string[] = [];
     if (results[0].status === "fulfilled") setDeliveryZones(results[0].value.data ?? []); else errs.push("zona pengiriman");
     if (results[1].status === "fulfilled") setCouriers(results[1].value.data ?? []); else errs.push("kurir");
