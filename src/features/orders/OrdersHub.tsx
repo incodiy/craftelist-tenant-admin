@@ -20,10 +20,17 @@ import { getPosTenantProfile, listPosPaymentMethods } from "@/lib/pos-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { getTodayIsoInTimezone } from "@/features/pos/pos-utils";
 import { OrderPaymentModal, OrderVerifyModal, OrderVoidModal } from "./OrderActionsModals";
-import { buildOrderColumns, getOrderRoleFlags, OrderRowActions, type OrderTableRow } from "./orderColumns";
+import {
+  buildOrderColumns,
+  buildOrderFilterChipsFromSummary,
+  getOrderRoleFlags,
+  ORDER_STATUS_META,
+  OrderRowActions,
+  type OrderTableRow,
+} from "./orderColumns";
 import { OrdersFilterBar, type OrdersViewMode } from "./OrdersFilterBar";
 import { OrdersPoBoard } from "./OrdersPoBoard";
-import { OrderSummaryStrip, type KpiFilter } from "./OrderSummaryStrip";
+import { OrderSummaryStrip } from "./OrderSummaryStrip";
 import { PaymentProofModal } from "./PaymentProofModal";
 
 const PAGE_SIZE = 50;
@@ -44,7 +51,6 @@ export function OrdersHub() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [outstandingOnly, setOutstandingOnly] = useState(false);
-  const [kpiFilter, setKpiFilter] = useState<KpiFilter>("all");
   const [page, setPage] = useState(1);
   const [viewMode, setViewMode] = useState<OrdersViewMode>("table");
   const [autoRefresh, setAutoRefresh] = useState(false);
@@ -91,21 +97,23 @@ export function OrdersHub() {
   const tenantTz = profileQuery.data?.data?.timezone || "Asia/Jakarta";
   const todayIso = useMemo(() => getTodayIsoInTimezone(tenantTz), [tenantTz]);
 
+  const effectiveOrderType = viewMode === "board" ? "PRE_ORDER" : orderType || undefined;
+
   const ordersQuery = useQuery({
     queryKey: [
-      "orders", tenantId, activeOutletId ?? "all", debouncedSearch, orderType,
-      fulfillmentType, statusFilter, dateFrom, dateTo, outstandingOnly, kpiFilter, page, viewMode,
+      "orders", tenantId, activeOutletId ?? "all", debouncedSearch, effectiveOrderType ?? "all",
+      fulfillmentType, statusFilter, dateFrom, dateTo, outstandingOnly, page, viewMode,
     ],
     queryFn: () =>
       listOrders(auth, {
         q: debouncedSearch || undefined,
         outletId: outletIdParam,
-        orderType: viewMode === "board" ? "PRE_ORDER" : orderType || undefined,
+        orderType: effectiveOrderType,
         fulfillmentType: fulfillmentType || undefined,
-        status: statusFilter || (kpiFilter === "awaiting" ? "AWAITING_VERIFICATION" : undefined),
+        status: statusFilter || undefined,
         dateFrom: dateFrom || undefined,
         dateTo: dateTo || undefined,
-        hasBalanceDue: outstandingOnly || kpiFilter === "outstanding" || undefined,
+        hasBalanceDue: outstandingOnly || undefined,
         page: viewMode === "board" ? 1 : page,
         perPage: viewMode === "board" ? 100 : PAGE_SIZE,
       }),
@@ -114,12 +122,12 @@ export function OrdersHub() {
   });
 
   const summaryQuery = useQuery({
-    queryKey: ["orders-summary", tenantId, activeOutletId ?? "all", debouncedSearch, orderType, fulfillmentType, dateFrom, dateTo],
+    queryKey: ["orders-summary", tenantId, activeOutletId ?? "all", debouncedSearch, effectiveOrderType ?? "all", fulfillmentType, dateFrom, dateTo],
     queryFn: () =>
       getOrdersSummary(auth, {
         q: debouncedSearch || undefined,
         outletId: outletIdParam,
-        orderType: orderType || undefined,
+        orderType: effectiveOrderType,
         fulfillmentType: fulfillmentType || undefined,
         dateFrom: dateFrom || undefined,
         dateTo: dateTo || undefined,
@@ -159,12 +167,7 @@ export function OrdersHub() {
   }, [ordersQuery.dataUpdatedAt, tenantTz]);
 
   const rawOrders = ordersQuery.data?.data ?? [];
-  const rows = useMemo(() => {
-    const filtered = kpiFilter === "active" && !statusFilter
-      ? rawOrders.filter((o) => ["CONFIRMED", "IN_PRODUCTION", "READY"].includes(o.status))
-      : rawOrders;
-    return filtered as OrderTableRow[];
-  }, [rawOrders, kpiFilter, statusFilter]);
+  const rows = rawOrders as OrderTableRow[];
 
   const totalCount = ordersQuery.data?.meta?.total ?? rawOrders.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
@@ -230,15 +233,20 @@ export function OrdersHub() {
   const handleResetAll = () => {
     setSearch(""); setDebouncedSearch(""); setOrderType(""); setFulfillmentType("");
     setStatusFilter(""); setDateFrom(""); setDateTo(""); setOutstandingOnly(false);
-    setKpiFilter("all"); setActiveOutlet(null); setPage(1);
+    setActiveOutlet(null); setPage(1);
     if (typeof window !== "undefined") window.history.replaceState(null, "", window.location.pathname);
   };
 
   const hasActiveFilters = Boolean(
     search || orderType || fulfillmentType || statusFilter || dateFrom || dateTo ||
-    outstandingOnly || kpiFilter !== "all" || activeOutletId,
+    outstandingOnly || activeOutletId,
   );
   const columns = useMemo(() => buildOrderColumns(tenantTz, !activeOutletId), [tenantTz, activeOutletId]);
+  const statusFilterChips = useMemo(
+    () => buildOrderFilterChipsFromSummary(summaryQuery.data?.data),
+    [summaryQuery.data?.data],
+  );
+  const activeChipId = !statusFilter ? "__all__" : statusFilter.includes(",") ? "" : statusFilter;
 
   if (!enabled) {
     return (
@@ -280,8 +288,11 @@ export function OrdersHub() {
       <OrderSummaryStrip
         summary={summaryQuery.data?.data}
         loading={summaryQuery.isLoading}
-        activeFilter={kpiFilter}
-        onSelectFilter={(next) => { setKpiFilter(next); setStatusFilter(""); setPage(1); }}
+        statusFilter={statusFilter}
+        outstandingOnly={outstandingOnly}
+        onSelectStatus={(nextCsv) => { setStatusFilter(nextCsv); setPage(1); }}
+        onToggleOutstanding={() => { setOutstandingOnly((prev) => !prev); setPage(1); }}
+        onResetQuick={() => { setStatusFilter(""); setOutstandingOnly(false); setPage(1); }}
         pulseTrailing={upcomingQuotas.length > 0 ? (
           <>
             <span className="font-semibold text-[var(--text-muted)]">Kuota PO:</span>
@@ -301,7 +312,7 @@ export function OrdersHub() {
         search={search} onSearchChange={setSearch}
         orderType={orderType} onOrderTypeChange={(v) => { setOrderType(v); setPage(1); }}
         fulfillmentType={fulfillmentType} onFulfillmentTypeChange={(v) => { setFulfillmentType(v); setPage(1); }}
-        statusFilter={statusFilter} onStatusFilterChange={(v) => { setStatusFilter(v); setKpiFilter("all"); setPage(1); }}
+        statusFilter={statusFilter} onStatusFilterChange={(v) => { setStatusFilter(v); setPage(1); }}
         dateFrom={dateFrom} onDateFromChange={(v) => { setDateFrom(v); setPage(1); }}
         dateTo={dateTo} onDateToChange={(v) => { setDateTo(v); setPage(1); }}
         outstandingOnly={outstandingOnly} onOutstandingOnlyChange={(v) => { setOutstandingOnly(v); setPage(1); }}
@@ -325,8 +336,9 @@ export function OrdersHub() {
       {viewMode === "board" ? (
         <OrdersPoBoard
           orders={rawOrders} quotas={upcomingQuotas} todayIso={todayIso} busy={busy}
+          statusFilter={statusFilter}
           canAdvanceKitchen={canAdvanceKitchen}
-          onAdvance={(id, target) => void runAction(`Status pesanan diperbarui ke ${target}.`, () => transitionOrderStatus(auth, id, target))}
+          onAdvance={(id, target) => void runAction(`Status pesanan diperbarui ke ${ORDER_STATUS_META[target]?.label ?? target}.`, () => transitionOrderStatus(auth, id, target))}
           onReviewVerify={(o) => void handleOpenVerify(o)}
         />
       ) : (
@@ -334,6 +346,12 @@ export function OrdersHub() {
           <CraftTable<OrderTableRow>
             tableId="tenant-orders-hub" tier="enterprise" language="id"
             data={rows} isLoading={ordersQuery.isLoading}
+            filterChips={statusFilterChips}
+            activeFilterChipId={activeChipId}
+            onFilterChipChange={(chipId) => {
+              setStatusFilter(!chipId || chipId === "__all__" ? "" : chipId);
+              setPage(1);
+            }}
             searchPlaceholder="Filter cepat halaman ini..."
             emptyMessage="Belum ada pesanan yang cocok dengan filter ini."
             enableExport exportFilename="craftelist-orders"

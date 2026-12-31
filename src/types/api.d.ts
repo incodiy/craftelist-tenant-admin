@@ -6698,11 +6698,16 @@ export interface components {
             po_count: number;
             walk_in_count: number;
             awaiting_count: number;
+            pending_payment_count: number;
+            awaiting_verification_count: number;
             confirmed_count: number;
             in_prod_count: number;
             ready_count: number;
             completed_count: number;
             terminal_count: number;
+            voided_count: number;
+            refunded_count: number;
+            expired_count: number;
             outstanding_count: number;
             gross_total: components["schemas"]["DecimalString"];
             paid_total: components["schemas"]["DecimalString"];

@@ -18,6 +18,7 @@ export function OrdersPoBoard({
   quotas,
   todayIso,
   busy,
+  statusFilter = "",
   canAdvanceKitchen,
   onAdvance,
   onReviewVerify,
@@ -26,12 +27,16 @@ export function OrdersPoBoard({
   quotas: PoQuota[];
   todayIso: string;
   busy: boolean;
+  statusFilter?: string;
   canAdvanceKitchen: boolean;
   onAdvance: (id: string, target: "IN_PRODUCTION" | "READY") => void;
   onReviewVerify: (order: OrderRecord) => void;
 }) {
+  const showInactive = Boolean(statusFilter);
   const poOrders = orders.filter(
-    (o) => o.order_type === "PRE_ORDER" && !["VOIDED", "REFUNDED", "EXPIRED", "COMPLETED"].includes(o.status),
+    (o) =>
+      o.order_type === "PRE_ORDER" &&
+      (showInactive || !["VOIDED", "REFUNDED", "EXPIRED", "COMPLETED"].includes(o.status)),
   );
 
   if (poOrders.length === 0) {
@@ -152,7 +157,7 @@ export function OrdersPoBoard({
                             type="button"
                             disabled={busy}
                             onClick={() => onReviewVerify(o)}
-                            className="rounded-lg bg-[var(--success)] px-2 py-1 text-[10px] font-semibold text-[var(--success-fg)] disabled:opacity-50"
+                            className="rounded-lg bg-[var(--success)] px-2 py-1 text-[10px] font-semibold text-[var(--on-primary)] transition hover:opacity-90 disabled:opacity-50"
                           >
                             Review
                           </button>
@@ -170,7 +175,7 @@ export function OrdersPoBoard({
                             type="button"
                             disabled={busy}
                             onClick={() => onAdvance(o.id, "READY")}
-                            className="rounded-lg bg-[var(--info)] px-2 py-1 text-[10px] font-semibold text-[var(--info-fg)] disabled:opacity-50"
+                            className="rounded-lg bg-[var(--info)] px-2 py-1 text-[10px] font-semibold text-[var(--on-primary)] transition hover:opacity-90 disabled:opacity-50"
                           >
                             Siap Ambil
                           </button>

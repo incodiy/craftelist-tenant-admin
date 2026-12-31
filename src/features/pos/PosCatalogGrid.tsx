@@ -278,7 +278,7 @@ export function PosCatalogGrid({
                     </div>
                   )}
                   {isOutOfStock ? (
-                    <span className="absolute left-2 top-2 rounded-md bg-[var(--danger)] px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-[var(--danger-fg)] shadow-sm">
+                    <span className="absolute left-2 top-2 rounded-md bg-[var(--danger)] px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-[var(--on-primary)] shadow-sm">
                       HABIS
                     </span>
                   ) : inCart > 0 ? (

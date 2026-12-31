@@ -16,8 +16,25 @@ import {
 import type { OrderRecord } from "@/lib/f5-api";
 import type { PosPaymentMethodOption } from "@/lib/pos-api";
 import { parseDecimalToScaled } from "../pos/pos-utils";
+import {
+  buildOrderFilterChips,
+  buildOrderFilterChipsFromSummary,
+  ORDER_STATUS_FILTER_OPTIONS,
+  ORDER_STATUS_GROUPS,
+  ORDER_STATUS_META,
+  type OrderFilterChip,
+  type OrderTableRow,
+} from "./orderFilters";
 
-export type OrderTableRow = OrderRecord & Record<string, unknown>;
+export {
+  buildOrderFilterChips,
+  buildOrderFilterChipsFromSummary,
+  ORDER_STATUS_FILTER_OPTIONS,
+  ORDER_STATUS_GROUPS,
+  ORDER_STATUS_META,
+  type OrderFilterChip,
+  type OrderTableRow,
+};
 
 export const TERMINAL_ORDER_STATUSES = ["VOIDED", "REFUNDED", "EXPIRED"];
 export const GATEWAY_AUTO_CHANNELS = ["DYNAMIC_QRIS", "VIRTUAL_ACCOUNT", "EWALLET"];
@@ -85,18 +102,6 @@ export function humanizeLabel(map: Record<string, string>, raw?: string | null):
     .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
     .join(" ");
 }
-
-export const ORDER_STATUS_META: Record<string, { label: string; tone: StatusTone }> = {
-  PENDING_PAYMENT: { label: "Menunggu Bayar", tone: "warning" },
-  AWAITING_VERIFICATION: { label: "Menunggu Verifikasi", tone: "warning" },
-  CONFIRMED: { label: "Dikonfirmasi", tone: "info" },
-  IN_PRODUCTION: { label: "Produksi", tone: "info" },
-  READY: { label: "Siap Ambil", tone: "success" },
-  COMPLETED: { label: "Selesai", tone: "success" },
-  VOIDED: { label: "Dibatalkan", tone: "danger" },
-  REFUNDED: { label: "Refund", tone: "danger" },
-  EXPIRED: { label: "Kedaluwarsa", tone: "neutral" },
-};
 
 export const formatRp = formatIdr;
 
@@ -320,7 +325,7 @@ export function OrderRowActions({
         type="button"
         disabled={busy}
         onClick={() => onReviewVerify(row)}
-        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--success)] px-2.5 text-[11px] font-semibold text-[var(--success-fg)] transition hover:opacity-90 disabled:opacity-50"
+        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--success)] px-2.5 text-[11px] font-semibold text-[var(--on-primary)] transition hover:opacity-90 disabled:opacity-50"
       >
         <Check className="h-3.5 w-3.5" aria-hidden="true" />
         Review
@@ -340,7 +345,7 @@ export function OrderRowActions({
         type="button"
         disabled={busy}
         onClick={() => onAdvance(row.id, "READY")}
-        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--info)] px-2.5 text-[11px] font-semibold text-[var(--info-fg)] transition hover:opacity-90 disabled:opacity-50"
+        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--info)] px-2.5 text-[11px] font-semibold text-[var(--on-primary)] transition hover:opacity-90 disabled:opacity-50"
       >
         <PackageCheck className="h-3.5 w-3.5" aria-hidden="true" />
         Siap
@@ -350,7 +355,7 @@ export function OrderRowActions({
         type="button"
         disabled={busy}
         onClick={() => (balancePositive ? onSettle(row) : onAdvance(row.id, "COMPLETED"))}
-        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--success)] px-2.5 text-[11px] font-semibold text-[var(--success-fg)] transition hover:opacity-90 disabled:opacity-50"
+        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--success)] px-2.5 text-[11px] font-semibold text-[var(--on-primary)] transition hover:opacity-90 disabled:opacity-50"
       >
         <Check className="h-3.5 w-3.5" aria-hidden="true" />
         {balancePositive ? "Lunasi" : "Serahkan"}

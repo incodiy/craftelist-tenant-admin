@@ -9,6 +9,7 @@ import {
   Search,
   X,
 } from "@craftelist/ui/primitives";
+import { ORDER_STATUS_FILTER_OPTIONS } from "./orderColumns";
 
 export type OrdersViewMode = "table" | "board";
 
@@ -119,24 +120,13 @@ export function OrdersFilterBar(p: OrdersFilterBarProps) {
         <CraftSelect
           value={p.statusFilter}
           onChange={p.onStatusFilterChange}
-          className="w-44"
-          options={[
-            { value: "", label: "Semua Status" },
-            { value: "PENDING_PAYMENT", label: "Menunggu Bayar" },
-            { value: "AWAITING_VERIFICATION", label: "Menunggu Verifikasi" },
-            { value: "CONFIRMED", label: "Dikonfirmasi" },
-            { value: "IN_PRODUCTION", label: "Produksi" },
-            { value: "READY", label: "Siap Ambil" },
-            { value: "COMPLETED", label: "Selesai" },
-            { value: "VOIDED", label: "Dibatalkan" },
-            { value: "REFUNDED", label: "Refund" },
-            { value: "EXPIRED", label: "Kedaluwarsa" },
-          ]}
+          className="w-56"
+          options={ORDER_STATUS_FILTER_OPTIONS}
         />
-        <div className="w-36">
+        <div className="w-44">
           <CraftDateInput ariaLabel="Dari tanggal" value={p.dateFrom} allowClear onChange={p.onDateFromChange} />
         </div>
-        <div className="w-36">
+        <div className="w-44">
           <CraftDateInput ariaLabel="Sampai tanggal" value={p.dateTo} allowClear onChange={p.onDateToChange} />
         </div>
         <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 px-3 font-semibold text-[var(--text)]">

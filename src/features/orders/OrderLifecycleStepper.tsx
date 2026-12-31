@@ -88,7 +88,7 @@ export function OrderLifecycleStepper({
                 <span
                   className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-bold ${
                     done
-                      ? "bg-[var(--success)] text-[var(--success-fg)]"
+                      ? "bg-[var(--success)] text-[var(--on-primary)]"
                       : active
                         ? "bg-[var(--primary)] text-[var(--primary-fg)]"
                         : "bg-[var(--surface)] text-[var(--text-muted)]"
