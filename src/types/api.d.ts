@@ -2608,11 +2608,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Daftar resep BOM (termasuk Sub-Recipe 1 Level) */
+        /** Daftar resep BOM (server-filtered, termasuk Sub-Recipe 1 Level & riwayat versi opsional) */
         get: operations["listRecipes"];
         put?: never;
         /** Membuat resep BOM baru (menolak rekursi > 1 level sub-recipe) */
         post: operations["createRecipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recipes/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan KPI resep BOM tenant (server-authoritative) */
+        get: operations["getRecipesSummary"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2626,15 +2643,84 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Detail satu resep BOM beserta bahan & metadata */
+        get: operations["getRecipe"];
         put?: never;
         post?: never;
-        /** Soft-delete resep BOM */
+        /** Soft-delete resep BOM (ditolak 409 bila dipakai batch produksi, Product Studio, atau resep induk aktif) */
         delete: operations["deleteRecipe"];
         options?: never;
         head?: never;
-        /** Memperbarui resep BOM */
+        /** Memperbarui resep BOM (otomatis membuat versi baru bila sudah memiliki histori batch produksi) */
         patch: operations["updateRecipe"];
+        trace?: never;
+    };
+    "/recipes/{recipe_id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Membuat versi baru immutable dari resep sumber dan mengarsipkan versi aktif sebelumnya */
+        post: operations["createRecipeRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recipes/{recipe_id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rollback atau aktifkan versi resep tertentu (mengarsipkan versi aktif sebelumnya) */
+        post: operations["activateRecipeVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recipes/{recipe_id}/toggle-active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Mengaktifkan atau menonaktifkan versi resep */
+        patch: operations["toggleRecipeActive"];
+        trace?: never;
+    };
+    "/recipes/{recipe_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat rantai versi resep dan log audit security_audit_logs */
+        get: operations["getRecipeHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/recipes/{recipe_id}/clone": {
@@ -5819,7 +5905,26 @@ export interface components {
             qty_per_base_recipe: components["schemas"]["DecimalString"];
             scales_with_yield: boolean;
             is_packaging: boolean;
-            substitution_group?: string;
+            substitution_group?: string | null;
+            /** Format: uuid */
+            substitution_group_id?: string | null;
+        };
+        RecipeIngredientDto: {
+            /** Format: uuid */
+            inventory_item_id: string;
+            sku_code: string;
+            item_name: string;
+            item_type: string;
+            unit_code: string;
+            reference_unit_cost?: components["schemas"]["DecimalString"];
+            cost_visible: boolean;
+            qty_per_base_recipe: components["schemas"]["DecimalString"];
+            scales_with_yield: boolean;
+            is_packaging: boolean;
+            substitution_group?: string | null;
+            /** Format: uuid */
+            substitution_group_id?: string | null;
+            substitution_group_name?: string | null;
         };
         RecipeRequest: {
             /** Format: uuid */
@@ -5835,14 +5940,45 @@ export interface components {
             profit_low_pct?: components["schemas"]["DecimalString"];
             profit_high_pct?: components["schemas"]["DecimalString"];
             estimated_prep_minutes?: number;
+            bake_loss_pct?: components["schemas"]["DecimalString"];
+            change_note?: string | null;
             ingredients: components["schemas"]["RecipeIngredientInput"][];
         };
-        RecipeDto: components["schemas"]["RecipeRequest"] & {
+        RecipeDto: {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            output_inventory_item_id: string;
+            output_item_sku: string;
+            output_item_name: string;
+            output_item_type: string;
+            output_unit_code: string;
+            name: string;
             version: number;
             is_active: boolean;
+            /** Format: uuid */
+            previous_recipe_id?: string | null;
+            change_note?: string | null;
+            /** Format: uuid */
+            created_by_user_id?: string | null;
+            base_recipe_multiplier: components["schemas"]["DecimalString"];
+            expected_yield_qty: components["schemas"]["DecimalString"];
+            labor_low_pct: components["schemas"]["DecimalString"];
+            labor_high_pct: components["schemas"]["DecimalString"];
+            ops_low_pct: components["schemas"]["DecimalString"];
+            ops_high_pct: components["schemas"]["DecimalString"];
+            risk_pct: components["schemas"]["DecimalString"];
+            profit_low_pct: components["schemas"]["DecimalString"];
+            profit_high_pct: components["schemas"]["DecimalString"];
             estimated_prep_minutes: number;
+            bake_loss_pct: components["schemas"]["DecimalString"];
+            /** Format: uuid */
+            source_plan_id?: string | null;
+            production_batch_count: number;
+            parent_recipe_count: number;
+            has_zero_qty: boolean;
+            cost_visible: boolean;
+            ingredients: components["schemas"]["RecipeIngredientDto"][];
         };
         RecipeEnvelope: {
             /** @constant */
@@ -5861,6 +5997,72 @@ export interface components {
             new_name: string;
             /** Format: uuid */
             target_output_inventory_item_id: string;
+            change_note?: string | null;
+        };
+        ActivateRecipeRequest: {
+            reason?: string | null;
+        };
+        ToggleRecipeActiveRequest: {
+            is_active: boolean;
+            reason?: string | null;
+        };
+        RecipeSummaryDto: {
+            total_active: number;
+            total_inactive: number;
+            with_sub_recipe: number;
+            with_packaging: number;
+            with_bake_loss: number;
+            zero_qty_count: number;
+            margin_erosion_count?: number | null;
+            cost_visible: boolean;
+        };
+        RecipeSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["RecipeSummaryDto"];
+        };
+        RecipeVersionNodeDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            version: number;
+            is_active: boolean;
+            /** Format: uuid */
+            previous_recipe_id?: string | null;
+            change_note?: string | null;
+            created_by_email?: string | null;
+            ingredient_count: number;
+            bake_loss_pct: components["schemas"]["DecimalString"];
+            expected_yield_qty: components["schemas"]["DecimalString"];
+            production_batch_count: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        RecipeHistoryEventDto: {
+            /** Format: uuid */
+            id: string;
+            action: string;
+            /** Format: uuid */
+            entity_id?: string | null;
+            actor_email?: string | null;
+            metadata_json: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            occurred_at: string;
+        };
+        RecipeHistoryDto: {
+            /** Format: uuid */
+            output_inventory_item_id: string;
+            versions: components["schemas"]["RecipeVersionNodeDto"][];
+            audit_events: components["schemas"]["RecipeHistoryEventDto"][];
+        };
+        RecipeHistoryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["RecipeHistoryDto"];
         };
         InlineRecipeInput: {
             name: string;
@@ -15227,12 +15429,15 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
-                q?: string;
-                category_id?: string;
-                barcode?: string;
-                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
-                outlet_id?: string;
-                in_stock_only?: boolean;
+                search?: string;
+                output_item_type?: "FINISHED_GOOD" | "SUB_RECIPE";
+                output_inventory_item_id?: string;
+                has_sub_recipe?: boolean;
+                has_packaging?: boolean;
+                has_bake_loss?: boolean;
+                has_margin_erosion?: boolean;
+                is_active?: boolean;
+                include_inactive?: boolean;
             };
             header?: never;
             path?: never;
@@ -15276,6 +15481,48 @@ export interface operations {
             422: components["responses"]["ValidationError"];
         };
     };
+    getRecipesSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeSummaryEnvelope"];
+                };
+            };
+        };
+    };
+    getRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeEnvelope"];
+                };
+            };
+        };
+    };
     deleteRecipe: {
         parameters: {
             query?: never;
@@ -15288,6 +15535,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["AckOk"];
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     updateRecipe: {
@@ -15312,6 +15566,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecipeEnvelope"];
+                };
+            };
+        };
+    };
+    createRecipeRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeEnvelope"];
+                };
+            };
+        };
+    };
+    activateRecipeVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ActivateRecipeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeEnvelope"];
+                };
+            };
+        };
+    };
+    toggleRecipeActive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToggleRecipeActiveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getRecipeHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeHistoryEnvelope"];
                 };
             };
         };

@@ -1,7 +1,9 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CraftInspector,
   CraftInspectTarget,
@@ -9,65 +11,50 @@ import {
 } from "@craftelist/ui";
 import { CraftTable } from "@craftelist/ui/table";
 import {
+  ActionButton,
   CraftSelect,
   EmptyState,
   ErrorState,
+  InfoTooltip,
   MoneyText,
   SkeletonBlock,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
-import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { CatalogStickyBar } from "@/components/CatalogStickyBar";
+import { FormattedNumberInput } from "@/components/FormattedNumberInput";
+import { ProductSubNav } from "@/components/GroupSubNavs";
+import { useCatalogPermissions } from "@/hooks/useCatalogPermissions";
+import { createPlanFromRecipe, listSubstitutionGroups } from "@/lib/product-studio-api";
 import {
-  listInventoryItems,
-  listRecipes,
+  getRecipe,
+  listRecipesPage,
   simulateRecipeHpp,
   type HppSimulatePayload,
-} from "@/lib/f3-api";
-import { ProductSubNav } from "@/components/GroupSubNavs";
-import { PageHeader } from "@/components/PageHeader";
-import { TenantScopeBadge } from "@/components/TenantScopeBadge";
-import { createPlanFromRecipe } from "@/lib/product-studio-api";
+} from "@/lib/recipes-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
-
-function formatDecimalPct(raw: string): string {
-  const s = raw.trim();
-  if (!s) return "0.0%";
-  const neg = s.startsWith("-");
-  const clean = neg ? s.slice(1) : s;
-  const [intPart = "0", fracPart = ""] = clean.split(".");
-  const padded = `${fracPart}000`.slice(0, 3);
-  const whole = `${intPart}${padded.slice(0, 2)}`.replace(/^0+(?=\d)/, "") || "0";
-  return `${neg ? "-" : ""}${whole}.${padded.slice(2, 3)}%`;
-}
-
-function humanizeGroupLabel(raw: string): string {
-  return raw
-    .split(/[_-]+/)
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-    .join(" ");
-}
-
-function isZeroDecimalString(raw: string): boolean {
-  const clean = raw.trim().replace(/^-/, "");
-  return !clean || clean.replace(/[0.]/g, "") === "";
-}
+import { humanizeGroupLabel } from "../recipes/recipe-utils";
+import { HppCostChartCard } from "./HppCostChartCard";
+import { HppKpiGrid } from "./HppKpiGrid";
 
 const NUM_INPUT =
-  "mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 font-mono text-sm tabular-nums";
+  "mt-1 min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 font-mono text-sm tabular-nums";
 const OH_INPUT =
   "min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 font-mono text-xs tabular-nums";
 
 export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: string }) {
   const router = useRouter();
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const { accessToken, activeTenantId, activeRole, hydrate } = useTenantContextStore();
   useEffect(() => {
     hydrate();
   }, [hydrate]);
   const auth = { token: accessToken, tenantId: activeTenantId };
+  const perms = useCatalogPermissions(auth);
+  // Fail-closed: OWNER actions only render when activeRole is explicitly OWNER
+  const isOwner = Boolean(activeRole && activeRole.toUpperCase() === "OWNER");
 
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [recipeId, setRecipeId] = useState(initialRecipeId ?? "");
   const [multOverride, setMultOverride] = useState("");
   const [sellOverride, setSellOverride] = useState("");
@@ -80,63 +67,69 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
   const [profitHigh, setProfitHigh] = useState("");
   const [subs, setSubs] = useState<Record<string, string>>({});
   const [cloneErr, setCloneErr] = useState<string | null>(null);
+
   const cloneToStudioMut = useMutation({
     mutationFn: (rid: string) => createPlanFromRecipe(auth, rid),
     onSuccess: (res) => router.push(`/catalog/plans/${res.data.id}`),
     onError: (err) => setCloneErr(err instanceof Error ? err.message : "Gagal membuka di Product Studio."),
   });
-  const isOwner = !activeRole || activeRole.toUpperCase() === "OWNER";
 
   const hasOverrides = Boolean(
-    multOverride.trim() ||
-      sellOverride.trim() ||
-      laborLow.trim() ||
-      laborHigh.trim() ||
-      opsLow.trim() ||
-      opsHigh.trim() ||
-      riskPct.trim() ||
-      profitLow.trim() ||
-      profitHigh.trim() ||
-      Object.values(subs).some(Boolean),
+    multOverride.trim() || sellOverride.trim() || laborLow.trim() || laborHigh.trim() ||
+    opsLow.trim() || opsHigh.trim() || riskPct.trim() || profitLow.trim() || profitHigh.trim() ||
+    Object.values(subs).some(Boolean),
   );
 
   const resetSimulation = () => {
-    setMultOverride("");
-    setSellOverride("");
-    setLaborLow("");
-    setLaborHigh("");
-    setOpsLow("");
-    setOpsHigh("");
-    setRiskPct("");
-    setProfitLow("");
-    setProfitHigh("");
+    setMultOverride(""); setSellOverride(""); setLaborLow(""); setLaborHigh("");
+    setOpsLow(""); setOpsHigh(""); setRiskPct(""); setProfitLow(""); setProfitHigh("");
     setSubs({});
   };
 
   const recipesQuery = useQuery({
-    queryKey: ["tenant", "recipes", activeTenantId],
-    queryFn: () => listRecipes(auth),
-    enabled: Boolean(accessToken && activeTenantId),
-  });
-  const itemsQuery = useQuery({
-    queryKey: ["tenant", "inventory-items", activeTenantId, "all"],
-    queryFn: () => listInventoryItems(auth),
-    enabled: Boolean(accessToken && activeTenantId),
+    queryKey: ["tenant", "recipes", "sim-list", activeTenantId],
+    queryFn: () => listRecipesPage(auth, { page: 1, perPage: 100, isActive: true }),
+    enabled: Boolean(accessToken && activeTenantId && perms.canViewCosts),
   });
 
-  const activeRecipe = useMemo(() => {
-    const list = recipesQuery.data?.data ?? [];
-    if (recipeId) return list.find((r) => r.id === recipeId) ?? list[0];
-    return list[0];
-  }, [recipesQuery.data, recipeId]);
+  const selectedId = recipeId || recipesQuery.data?.data[0]?.id || "";
+  const detailQuery = useQuery({
+    queryKey: ["tenant", "recipes", "detail", activeTenantId, selectedId],
+    queryFn: () => getRecipe(auth, selectedId),
+    enabled: Boolean(accessToken && activeTenantId && selectedId && perms.canViewCosts),
+  });
+  const sgQuery = useQuery({
+    queryKey: ["tenant", "substitution-groups", activeTenantId],
+    queryFn: () => listSubstitutionGroups(auth),
+    enabled: Boolean(accessToken && activeTenantId && perms.canViewCosts),
+  });
 
-  const subGroups = useMemo(() => {
-    const set = new Set<string>();
+  const activeRecipe = detailQuery.data?.data ?? recipesQuery.data?.data.find((r) => r.id === selectedId);
+
+  const subGroupEntries = useMemo(() => {
+    const groupsByCode = new Map((sgQuery.data?.data ?? []).map((g) => [g.code, g]));
+    const groupsById = new Map((sgQuery.data?.data ?? []).map((g) => [g.id, g]));
+    const seen = new Map<string, { code: string; name: string; options: Array<{ value: string; label: string }> }>();
+
     for (const ing of activeRecipe?.ingredients ?? []) {
-      if (ing.substitution_group) set.add(ing.substitution_group);
+      const grp =
+        (ing.substitution_group_id ? groupsById.get(ing.substitution_group_id) : undefined) ??
+        (ing.substitution_group ? groupsByCode.get(ing.substitution_group) : undefined);
+      if (!grp || seen.has(grp.code)) continue;
+      seen.set(grp.code, {
+        code: grp.code,
+        name: grp.name || humanizeGroupLabel(grp.code),
+        options: [
+          { value: "", label: "Default resep" },
+          ...(grp.members_preview ?? []).map((m) => ({
+            value: m.inventory_item_id,
+            label: `${m.name} (${m.quality_tier === "PREMIUM" ? "Premium" : m.quality_tier === "ECONOMY" ? "Ekonomis" : "Standar"}${m.substitution_ratio !== "1" && m.substitution_ratio !== "1.0000" ? ` · rasio ${m.substitution_ratio}×` : ""})`,
+          })),
+        ],
+      });
     }
-    return Array.from(set);
-  }, [activeRecipe]);
+    return Array.from(seen.values());
+  }, [activeRecipe, sgQuery.data]);
 
   const simPayload: HppSimulatePayload = useMemo(() => {
     const activeSubs: Record<string, string> = {};
@@ -159,24 +152,21 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
 
   const [debouncedPayload, setDebouncedPayload] = useState<HppSimulatePayload>(simPayload);
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedPayload(simPayload), 300);
+    const timer = window.setTimeout(() => setDebouncedPayload(simPayload), 280);
     return () => window.clearTimeout(timer);
   }, [simPayload]);
 
   const simQuery = useQuery({
     queryKey: ["tenant", "hpp-sim", activeTenantId, activeRecipe?.id, debouncedPayload],
     queryFn: () => simulateRecipeHpp(auth, activeRecipe!.id, debouncedPayload),
-    enabled: Boolean(accessToken && activeTenantId && activeRecipe?.id),
+    enabled: Boolean(accessToken && activeTenantId && activeRecipe?.id && perms.canViewCosts),
     placeholderData: (prev) => prev,
   });
 
   if (!accessToken || !activeTenantId) {
     return (
       <SurfaceCard className="mx-auto max-w-lg p-6">
-        <EmptyState
-          title="Sesi tenant belum aktif"
-          description="Masuk terlebih dahulu untuk menggunakan Kalkulator HPP Interaktif."
-        />
+        <EmptyState title="Sesi tenant belum aktif" description="Masuk terlebih dahulu untuk menggunakan Kalkulator HPP Interaktif." />
         <Link href="/login" className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)]">
           Masuk ke Craftelist →
         </Link>
@@ -184,306 +174,242 @@ export function HppSimulatorPanel({ initialRecipeId }: { initialRecipeId?: strin
     );
   }
 
-  const allItems = itemsQuery.data?.data ?? [];
+  if (perms.isLoading) return <SkeletonBlock className="h-64 w-full" />;
+  if (!perms.canViewCosts) {
+    return (
+      <div className="space-y-4">
+        <ProductSubNav />
+        <SurfaceCard className="mx-auto max-w-xl p-6">
+          <EmptyState
+            title="Akses Kalkulator HPP Dibatasi"
+            description="Peran akun Anda saat ini belum memiliki izin 'catalog.view_costs'. OWNER dapat mengaktifkannya di Pengaturan Staf & RBAC."
+          />
+          <Link href="/recipes" className="mt-4 inline-flex min-h-10 items-center rounded-xl border border-[var(--border)] px-4 text-xs font-semibold text-[var(--text)]">
+            ← Kembali ke Resep &amp; BOM
+          </Link>
+        </SurfaceCard>
+      </div>
+    );
+  }
+
   const sim = simQuery.data?.data;
+  const wrapperCls = isFullscreen
+    ? "fixed inset-0 z-40 overflow-y-auto bg-[var(--bg)] p-4 sm:p-6"
+    : "";
 
   return (
     <CraftInspector accentColor="var(--primary)" showBadges pulseAnimation>
-      <div className="space-y-5">
-        <PageHeader
-          title="Kalkulator HPP Interaktif 1-Layar"
-          subtitle="Seluruh kalkulasi dihitung otomatis secara presisi oleh server. Arahkan kursor pada input untuk menyorot metrik terdampak."
-          scopeBadge={<TenantScopeBadge />}
-          actions={
-            <>
-              {hasOverrides ? (
-                <button
-                  type="button"
-                  onClick={resetSimulation}
-                  className="inline-flex min-h-9 cursor-pointer items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] transition hover:bg-[var(--surface-elevated)]"
-                >
-                  Reset Simulasi
-                </button>
-              ) : null}
-              {activeRecipe ? (
-                <>
-                  {isOwner ? (
-                    <button
-                      type="button"
-                      disabled={cloneToStudioMut.isPending}
-                      onClick={() => { setCloneErr(null); cloneToStudioMut.mutate(activeRecipe.id); }}
-                      className="inline-flex min-h-9 cursor-pointer items-center rounded-xl bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--primary-fg)] transition hover:opacity-95 disabled:opacity-60"
-                    >
-                      {cloneToStudioMut.isPending ? "Membuka..." : "Buka di Product Studio"}
-                    </button>
-                  ) : null}
+      <div ref={scrollContainerRef} className={wrapperCls}>
+        <div className="space-y-4">
+          <CatalogStickyBar
+            backHref="/recipes"
+            backLabel="Kembali ke Resep & BOM"
+            title="Kalkulator HPP Interaktif"
+            subtitle="Perhitungan server-authoritative dengan ekspansi sub-resep 1 level & rasio substitusi M:N."
+            badgeLabel={activeRecipe ? `v${activeRecipe.version}` : undefined}
+            badgeTone="info"
+            canSave={false}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={() => setIsFullscreen((v) => !v)}
+            scrollContainerRef={scrollContainerRef}
+            extraActions={
+              <>
+                {hasOverrides ? (
+                  <ActionButton type="button" variant="secondary" onClick={resetSimulation} className="min-h-10 px-3 text-xs">
+                    Reset Simulasi
+                  </ActionButton>
+                ) : null}
+                {activeRecipe && isOwner ? (
+                  <ActionButton
+                    type="button"
+                    disabled={cloneToStudioMut.isPending}
+                    onClick={() => { setCloneErr(null); cloneToStudioMut.mutate(activeRecipe.id); }}
+                    className="min-h-10 px-3 text-xs"
+                  >
+                    {cloneToStudioMut.isPending ? "Membuka..." : "Buka di Product Studio"}
+                  </ActionButton>
+                ) : null}
+                {activeRecipe && perms.canManageCatalog ? (
                   <Link
                     href={`/recipes/${activeRecipe.id}/edit`}
-                    className="inline-flex min-h-9 items-center rounded-xl border border-[var(--primary)]/40 bg-[var(--primary)]/10 px-3 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)]/20"
+                    className="inline-flex min-h-10 items-center rounded-xl border border-[var(--primary)]/40 bg-[var(--primary)]/10 px-3 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--primary)]/20"
                   >
                     Edit Resep
                   </Link>
-                </>
-              ) : null}
-            </>
-          }
-        />
-        <ProductSubNav />
-        {cloneErr ? <ErrorState message={cloneErr} onRetry={() => activeRecipe && cloneToStudioMut.mutate(activeRecipe.id)} /> : null}
+                ) : null}
+              </>
+            }
+          />
+          {!isFullscreen ? <ProductSubNav /> : null}
+          {cloneErr ? <ErrorState message={cloneErr} onRetry={() => activeRecipe && cloneToStudioMut.mutate(activeRecipe.id)} /> : null}
 
-        <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
-          <SurfaceCard className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
-            <h2 className="text-sm font-bold text-[var(--text)]">Parameter Simulasi</h2>
-            <div className="space-y-3">
-              <CraftInspectTrigger id="kpi-hpp-unit">
-                <CraftSelect
-                  id="sim-recipe"
-                  label="1. Pilih Resep / SKU"
-                  value={activeRecipe?.id ?? ""}
-                  onChange={(v) => { setRecipeId(v); setSubs({}); }}
-                  options={(recipesQuery.data?.data ?? []).map((r) => ({
-                    value: r.id,
-                    label: `${r.name} (v${r.version})`,
-                  }))}
-                />
-              </CraftInspectTrigger>
+          <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
+            <SurfaceCard className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+              <h2 className="text-sm font-bold text-[var(--text)]">Parameter Simulasi</h2>
+              <div className="space-y-3">
+                <CraftInspectTrigger id="kpi-hpp-unit">
+                  <CraftSelect
+                    id="sim-recipe"
+                    label="1. Pilih Resep / SKU"
+                    value={activeRecipe?.id ?? ""}
+                    onChange={(v) => { setRecipeId(v); setSubs({}); }}
+                    options={(recipesQuery.data?.data ?? []).map((r) => ({
+                      value: r.id,
+                      label: `${r.output_item_sku} — ${r.name} (v${r.version})`,
+                    }))}
+                  />
+                </CraftInspectTrigger>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
                 <CraftInspectTrigger id="kpi-hpp-unit">
                   <div>
-                    <label htmlFor="sim-mult" className="text-xs font-semibold text-[var(--text-muted)]">2. Skala Resep (x)</label>
-                    <input id="sim-mult" value={multOverride} onChange={(e) => setMultOverride(e.target.value)} placeholder={`Default: ${activeRecipe?.base_recipe_multiplier ?? "1"}`} className={NUM_INPUT} />
+                    <div className="flex items-center gap-1">
+                      <label htmlFor="sim-mult" className="text-xs font-semibold text-[var(--text-muted)]">2. Skala Resep (x)</label>
+                      <InfoTooltip content="Mengalikan seluruh bahan dengan flag 'Ikut Skala'. Kosongkan untuk memakai default resep." />
+                    </div>
+                    <FormattedNumberInput
+                      id="sim-mult"
+                      value={multOverride}
+                      allowDecimal
+                      onValueChange={setMultOverride}
+                      placeholder={`Default: ${activeRecipe?.base_recipe_multiplier ?? "1"}`}
+                      className={NUM_INPUT}
+                    />
                   </div>
                 </CraftInspectTrigger>
 
                 <CraftInspectTrigger id="kpi-net-profit">
                   <div>
-                    <label htmlFor="sim-sell" className="text-xs font-semibold text-[var(--text-muted)]">3. Simulasi Harga Jual (Rp)</label>
-                    <input id="sim-sell" value={sellOverride} onChange={(e) => setSellOverride(e.target.value)} placeholder="Kosong = ikut harga varian" className={NUM_INPUT} />
+                    <div className="flex items-center gap-1">
+                      <label htmlFor="sim-sell" className="text-xs font-semibold text-[var(--text-muted)]">3. Simulasi Harga Jual (Rp)</label>
+                      <InfoTooltip content="Uji margin untung/rugi terhadap harga jual tertentu tanpa mengubah harga katalog aktif." />
+                    </div>
+                    <FormattedNumberInput
+                      id="sim-sell"
+                      value={sellOverride}
+                      allowDecimal={false}
+                      onValueChange={setSellOverride}
+                      placeholder="Kosong = ikut harga varian"
+                      className={NUM_INPUT}
+                    />
                   </div>
                 </CraftInspectTrigger>
+
+                {subGroupEntries.map((grp) => (
+                  <CraftInspectTrigger key={grp.code} id="kpi-breakdown">
+                    <CraftSelect
+                      id={`sub-${grp.code}`}
+                      label={`Substitusi: ${grp.name}`}
+                      value={subs[grp.code] ?? ""}
+                      onChange={(v) => setSubs((prev) => ({ ...prev, [grp.code]: v }))}
+                      options={grp.options}
+                    />
+                  </CraftInspectTrigger>
+                ))}
               </div>
 
-              {subGroups.map((grp) => (
-                <CraftInspectTrigger key={grp} id="kpi-breakdown">
-                  <CraftSelect
-                    id={`sub-${grp}`}
-                    label={`Substitusi: ${humanizeGroupLabel(grp)}`}
-                    value={subs[grp] ?? ""}
-                    onChange={(v) => setSubs((prev) => ({ ...prev, [grp]: v }))}
-                    options={[
-                      { value: "", label: "Default resep" },
-                      ...allItems
-                        .filter((it) => it.substitution_group === grp)
-                        .map((it) => ({ value: it.id, label: `${it.sku_code} — ${it.name}` })),
-                    ]}
-                  />
-                </CraftInspectTrigger>
-              ))}
-            </div>
-
-            <div className="border-t border-[var(--border)] pt-3">
-              <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                Override Overhead &amp; Margin (%)
-              </p>
-              <div className="grid grid-cols-2 gap-2.5">
-                <CraftInspectTrigger id="kpi-take-home">
-                  <div className="space-y-1">
-                    <label htmlFor="oh-labor-low" className="block text-[11px] font-semibold text-[var(--text-muted)]">Tenaga Rendah (%)</label>
-                    <input id="oh-labor-low" value={laborLow} onChange={(e) => setLaborLow(e.target.value)} placeholder={activeRecipe?.labor_low_pct ?? "20"} className={OH_INPUT} />
-                  </div>
-                </CraftInspectTrigger>
-                <CraftInspectTrigger id="kpi-hpp-unit">
-                  <div className="space-y-1">
-                    <label htmlFor="oh-labor-high" className="block text-[11px] font-semibold text-[var(--text-muted)]">Tenaga Tinggi (%)</label>
-                    <input id="oh-labor-high" value={laborHigh} onChange={(e) => setLaborHigh(e.target.value)} placeholder={activeRecipe?.labor_high_pct ?? "30"} className={OH_INPUT} />
-                  </div>
-                </CraftInspectTrigger>
-                <CraftInspectTrigger id="kpi-hpp-unit">
-                  <div className="space-y-1">
-                    <label htmlFor="oh-ops-low" className="block text-[11px] font-semibold text-[var(--text-muted)]">Ops Rendah (%)</label>
-                    <input id="oh-ops-low" value={opsLow} onChange={(e) => setOpsLow(e.target.value)} placeholder={activeRecipe?.ops_low_pct ?? "10"} className={OH_INPUT} />
-                  </div>
-                </CraftInspectTrigger>
-                <CraftInspectTrigger id="kpi-hpp-unit">
-                  <div className="space-y-1">
-                    <label htmlFor="oh-ops-high" className="block text-[11px] font-semibold text-[var(--text-muted)]">Ops Tinggi (%)</label>
-                    <input id="oh-ops-high" value={opsHigh} onChange={(e) => setOpsHigh(e.target.value)} placeholder={activeRecipe?.ops_high_pct ?? "20"} className={OH_INPUT} />
-                  </div>
-                </CraftInspectTrigger>
-                <CraftInspectTrigger id="kpi-hpp-unit">
-                  <div className="space-y-1">
-                    <label htmlFor="oh-risk" className="block text-[11px] font-semibold text-[var(--text-muted)]">Risiko (%)</label>
-                    <input id="oh-risk" value={riskPct} onChange={(e) => setRiskPct(e.target.value)} placeholder={activeRecipe?.risk_pct ?? "5"} className={OH_INPUT} />
-                  </div>
-                </CraftInspectTrigger>
-                <CraftInspectTrigger id="kpi-rec-price">
-                  <div className="space-y-1">
-                    <label htmlFor="oh-profit-low" className="block text-[11px] font-semibold text-[var(--text-muted)]">Profit Rendah (%)</label>
-                    <input id="oh-profit-low" value={profitLow} onChange={(e) => setProfitLow(e.target.value)} placeholder={activeRecipe?.profit_low_pct ?? "30"} className={OH_INPUT} />
-                  </div>
-                </CraftInspectTrigger>
-                <CraftInspectTrigger id="kpi-rec-price">
-                  <div className="col-span-2 space-y-1">
-                    <label htmlFor="oh-profit-high" className="block text-[11px] font-semibold text-[var(--text-muted)]">Profit Tinggi (%)</label>
-                    <input id="oh-profit-high" value={profitHigh} onChange={(e) => setProfitHigh(e.target.value)} placeholder={activeRecipe?.profit_high_pct ?? "50"} className={OH_INPUT} />
-                  </div>
-                </CraftInspectTrigger>
-              </div>
-            </div>
-          </SurfaceCard>
-
-          <div className="min-w-0 space-y-4">
-            {recipesQuery.isError ? <ErrorState message={recipesQuery.error.message} onRetry={() => void recipesQuery.refetch()} /> : null}
-            {itemsQuery.isError ? <ErrorState message={itemsQuery.error.message} onRetry={() => void itemsQuery.refetch()} /> : null}
-            {!recipesQuery.isLoading && !recipesQuery.isError && (recipesQuery.data?.data.length ?? 0) === 0 ? (
-              <EmptyState title="Belum ada resep untuk disimulasikan" description="Buat resep di halaman Resep & BOM atau Wizard Produk + Resep terlebih dahulu." />
-            ) : null}
-            {simQuery.isLoading ? <SkeletonBlock className="h-36 w-full" /> : null}
-            {simQuery.isError ? <ErrorState message={simQuery.error.message} onRetry={() => void simQuery.refetch()} /> : null}
-
-            {sim ? (
-              <>
-                {isZeroDecimalString(sim.active_selling_price_low) ? (
-                  <SurfaceCard className="border-[var(--info)]/35 bg-[var(--info-bg)]/45">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[var(--info-fg)]">
-                      <span>Belum ada harga jual varian untuk resep ini (biasanya untuk bahan setengah jadi / sub-resep). Isi Simulasi Harga Jual di kiri untuk menguji margin.</span>
-                      <StatusBadge label="Belum Ada Harga" tone="info" />
-                    </div>
-                  </SurfaceCard>
-                ) : sim.negative_margin_warning ? (
-                  <SurfaceCard className="border-[var(--danger)]/40 bg-[var(--danger-bg)]/50">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-[var(--danger-fg)]">
-                      <span>MARGIN EROSI TERDETEKSI: Harga jual aktif berada di bawah HPP Murni / Unit!</span>
-                      <StatusBadge label="Rugi" tone="danger" dot />
-                    </div>
-                  </SurfaceCard>
-                ) : null}
-
-                <div className="grid gap-3 sm:grid-cols-2">
-              <CraftInspectTarget id="kpi-hpp-unit" label="HPP Murni">
-                <SurfaceCard>
-                  <p className="text-xs font-semibold text-[var(--text-muted)]">HPP Murni / Unit (BEP Rendah)</p>
-                  <p className="mt-1 text-2xl font-bold"><MoneyText value={sim.hpp_murni_unit_low_rounded} /></p>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">Tinggi: <MoneyText value={sim.hpp_murni_unit_high_rounded} /> · Hasil: <span className="font-mono tabular-nums">{sim.effective_yield_qty}</span></p>
-                </SurfaceCard>
-              </CraftInspectTarget>
-
-              <CraftInspectTarget id="kpi-net-profit" label="Laba Bersih">
-                <SurfaceCard>
-                  <p className="text-xs font-semibold text-[var(--text-muted)]">Laba Bersih / Unit (Rendah)</p>
-                  <p className={`mt-1 text-2xl font-bold ${isZeroDecimalString(sim.active_selling_price_low) ? "text-[var(--text)]" : sim.negative_margin_warning ? "text-[var(--danger-fg)]" : "text-[var(--success-fg)]"}`}>
-                    <MoneyText value={sim.net_profit_unit_low_rounded} />
+              <div className="border-t border-[var(--border)] pt-3">
+                <div className="mb-2.5 flex items-center gap-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                    Override Overhead &amp; Margin (%)
                   </p>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">Margin: <span className="font-mono tabular-nums">{formatDecimalPct(sim.net_margin_pct_low)}</span> · Jual: <MoneyText value={sim.active_selling_price_low} />{sim.net_profit_unit_high ? <> · Laba High: <MoneyText value={sim.net_profit_unit_high} /></> : null}</p>
-                </SurfaceCard>
-              </CraftInspectTarget>
-
-              <CraftInspectTarget id="kpi-take-home" label="Laba + Upah">
-                <SurfaceCard>
-                  <p className="text-xs font-semibold text-[var(--text-muted)]">Laba + Upah Batch</p>
-                  <p className="mt-1 text-2xl font-bold"><MoneyText value={sim.take_home_pay_batch_low} /></p>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">Per unit: <MoneyText value={sim.take_home_unit_low_rounded} /></p>
-                </SurfaceCard>
-              </CraftInspectTarget>
-
-              <CraftInspectTarget id="kpi-rec-price" label="Harga Saran">
-                <SurfaceCard>
-                  <p className="text-xs font-semibold text-[var(--text-muted)]">Harga Saran (Margin {sim.benchmark_margin_pct ?? "36"}%)</p>
-                  <p className="mt-1 text-2xl font-bold"><MoneyText value={sim.benchmark_price_unit} /></p>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">Saran Rendah: <MoneyText value={sim.recommended_price_low} /></p>
-                </SurfaceCard>
-              </CraftInspectTarget>
-            </div>
-
-            <CraftInspectTarget id="kpi-breakdown" label="Rincian Bahan">
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-base font-bold text-[var(--text)]">Rincian Bahan ({sim.sku_code})</h2>
-                  <span className="text-xs text-[var(--text-muted)]">
-                    Total Bahan &amp; Kemasan: <MoneyText value={sim.direct_cogs_batch} /> · Berat/unit: <span className="font-mono tabular-nums">{sim.net_weight_grams_per_unit}</span> gr
-                  </span>
+                  <InfoTooltip content="Kosongkan untuk mengikuti nilai yang tersimpan pada resep. Rasio Low wajib ≤ High." />
                 </div>
-                <CraftTable<Record<string, unknown>>
-                  tableId="hpp-expanded-lines"
-                  tier="basic"
-                  language="id"
-                  data={sim.expanded_lines as unknown as Array<Record<string, unknown>>}
-                  emptyMessage="Belum ada rincian bahan."
-                  columns={[
-                    {
-                      key: "item_code",
-                      label_id: "Kode",
-                      label_en: "Code",
-                      sortable: true,
-                      render: (v) => <span className="font-mono text-xs font-bold text-[var(--primary)]">{String(v ?? "")}</span>,
-                    },
-                    {
-                      key: "item_name",
-                      label_id: "Nama Bahan",
-                      label_en: "Item Name",
-                      sortable: true,
-                      render: (v, row) => (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-xs font-semibold text-[var(--text)]">{String(v ?? "")}</span>
-                          {row.substituted_from ? (
-                            <StatusBadge label={`Menggantikan ${String(row.substituted_from)}`} tone="warning" dot />
-                          ) : null}
-                        </div>
-                      ),
-                    },
-                    {
-                      key: "kind",
-                      label_id: "Jenis",
-                      label_en: "Kind",
-                      sortable: true,
-                      render: (v) => {
-                        const key = String(v ?? "");
-                        const label =
-                          key === "RAW_MATERIAL"
-                            ? "Bahan Baku"
-                            : key === "PACKAGING"
-                              ? "Kemasan"
-                              : key === "SUB_RECIPE"
-                                ? "Sub-Resep"
-                                : key;
-                        return (
-                          <StatusBadge
-                            label={label}
-                            tone={key === "PACKAGING" ? "neutral" : key === "SUB_RECIPE" ? "warning" : "info"}
-                            dot
-                          />
-                        );
-                      },
-                    },
-                    {
-                      key: "total_qty",
-                      label_id: "Qty",
-                      label_en: "Qty",
-                      align: "right",
-                      render: (v) => <span className="font-mono text-xs tabular-nums">{String(v ?? "0")}</span>,
-                    },
-                    {
-                      key: "effective_unit_cost",
-                      label_id: "Harga / Unit",
-                      label_en: "Unit Cost",
-                      align: "right",
-                      render: (v) => <MoneyText value={String(v ?? "0")} />,
-                    },
-                    {
-                      key: "batch_cost",
-                      label_id: "Total Biaya",
-                      label_en: "Batch Cost",
-                      align: "right",
-                      sortable: true,
-                      render: (v) => <MoneyText value={String(v ?? "0")} className="font-bold" />,
-                    },
-                  ]}
-                />
+                <div className="grid grid-cols-2 gap-2.5">
+                  {[
+                    { id: "oh-l-lo", label: "Tenaga Rendah (%)", val: laborLow, set: setLaborLow, ph: activeRecipe?.labor_low_pct ?? "20", target: "kpi-take-home" },
+                    { id: "oh-l-hi", label: "Tenaga Tinggi (%)", val: laborHigh, set: setLaborHigh, ph: activeRecipe?.labor_high_pct ?? "30", target: "kpi-hpp-unit" },
+                    { id: "oh-o-lo", label: "Ops Rendah (%)", val: opsLow, set: setOpsLow, ph: activeRecipe?.ops_low_pct ?? "10", target: "kpi-hpp-unit" },
+                    { id: "oh-o-hi", label: "Ops Tinggi (%)", val: opsHigh, set: setOpsHigh, ph: activeRecipe?.ops_high_pct ?? "20", target: "kpi-hpp-unit" },
+                    { id: "oh-risk", label: "Risiko (%)", val: riskPct, set: setRiskPct, ph: activeRecipe?.risk_pct ?? "5", target: "kpi-hpp-unit" },
+                    { id: "oh-p-lo", label: "Profit Rendah (%)", val: profitLow, set: setProfitLow, ph: activeRecipe?.profit_low_pct ?? "30", target: "kpi-rec-price" },
+                  ].map((f) => (
+                    <CraftInspectTrigger key={f.id} id={f.target}>
+                      <div className="space-y-1">
+                        <label htmlFor={f.id} className="block text-[11px] font-semibold text-[var(--text-muted)]">{f.label}</label>
+                        <FormattedNumberInput id={f.id} value={f.val} allowDecimal onValueChange={f.set} placeholder={f.ph} className={OH_INPUT} />
+                      </div>
+                    </CraftInspectTrigger>
+                  ))}
+                  <CraftInspectTrigger id="kpi-rec-price">
+                    <div className="col-span-2 space-y-1">
+                      <label htmlFor="oh-p-hi" className="block text-[11px] font-semibold text-[var(--text-muted)]">Profit Tinggi (%)</label>
+                      <FormattedNumberInput id="oh-p-hi" value={profitHigh} allowDecimal onValueChange={setProfitHigh} placeholder={activeRecipe?.profit_high_pct ?? "50"} className={OH_INPUT} />
+                    </div>
+                  </CraftInspectTrigger>
+                </div>
               </div>
-            </CraftInspectTarget>
-              </>
-            ) : null}
+            </SurfaceCard>
+
+            <div className="min-w-0 space-y-4">
+              {recipesQuery.isError ? <ErrorState message={recipesQuery.error.message} onRetry={() => void recipesQuery.refetch()} /> : null}
+              {sgQuery.isError ? <ErrorState message={sgQuery.error.message} onRetry={() => void sgQuery.refetch()} /> : null}
+              {!recipesQuery.isLoading && !recipesQuery.isError && (recipesQuery.data?.data.length ?? 0) === 0 ? (
+                <EmptyState title="Belum ada resep untuk disimulasikan" description="Buat resep di halaman Resep & BOM terlebih dahulu." />
+              ) : null}
+              {simQuery.isLoading ? <SkeletonBlock className="h-36 w-full" /> : null}
+              {simQuery.isError ? <ErrorState message={simQuery.error.message} onRetry={() => void simQuery.refetch()} /> : null}
+
+              {sim ? (
+                <>
+                  <HppKpiGrid sim={sim} />
+                  <HppCostChartCard sim={sim} />
+
+                  <CraftInspectTarget id="kpi-breakdown" label="Rincian Bahan">
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="text-base font-bold text-[var(--text)]">Rincian Bahan ({sim.sku_code})</h2>
+                        <span className="text-xs text-[var(--text-muted)]">
+                          Total Bahan &amp; Kemasan: <MoneyText value={sim.direct_cogs_batch} /> · Berat/unit:{" "}
+                          <span className="font-mono tabular-nums">{sim.net_weight_grams_per_unit}</span> gr
+                        </span>
+                      </div>
+                      <CraftTable<Record<string, unknown>>
+                        tableId="hpp-expanded-lines"
+                        tier="basic"
+                        language="id"
+                        data={sim.expanded_lines as unknown as Array<Record<string, unknown>>}
+                        emptyMessage="Belum ada rincian bahan."
+                        columns={[
+                          {
+                            key: "item_code", label_id: "Kode", label_en: "Code", sortable: true,
+                            render: (v) => <span className="font-mono text-xs font-bold text-[var(--primary)]">{String(v ?? "")}</span>,
+                          },
+                          {
+                            key: "item_name", label_id: "Nama Bahan", label_en: "Item Name", sortable: true,
+                            render: (v, row) => (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-xs font-semibold text-[var(--text)]">{String(v ?? "")}</span>
+                                {row.substituted_from ? <StatusBadge label={`Pengganti ${String(row.substituted_from)}`} tone="warning" dot /> : null}
+                              </div>
+                            ),
+                          },
+                          {
+                            key: "kind", label_id: "Jenis", label_en: "Kind", sortable: true,
+                            render: (v) => {
+                              const k = String(v ?? "");
+                              const lbl = k === "RAW_MATERIAL" ? "Bahan Baku" : k === "PACKAGING" ? "Kemasan" : k === "SUB_RECIPE" ? "Sub-Resep" : k;
+                              return <StatusBadge label={lbl} tone={k === "PACKAGING" ? "neutral" : k === "SUB_RECIPE" ? "warning" : "info"} dot />;
+                            },
+                          },
+                          {
+                            key: "total_qty", label_id: "Qty", label_en: "Qty", align: "right",
+                            render: (v) => <span className="font-mono text-xs tabular-nums">{String(v ?? "0")}</span>,
+                          },
+                          {
+                            key: "effective_unit_cost", label_id: "Harga / Unit", label_en: "Unit Cost", align: "right",
+                            render: (v) => <MoneyText value={String(v ?? "0")} />,
+                          },
+                          {
+                            key: "batch_cost", label_id: "Total Biaya", label_en: "Batch Cost", align: "right", sortable: true,
+                            render: (v) => <MoneyText value={String(v ?? "0")} className="font-bold" />,
+                          },
+                        ]}
+                      />
+                    </div>
+                  </CraftInspectTarget>
+                </>
+              ) : null}
+            </div>
           </div>
         </div>
       </div>

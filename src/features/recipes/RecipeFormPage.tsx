@@ -2,45 +2,65 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ActionButton,
-  ArrowLeft,
-  CraftSelect,
+  CraftSlidingTabs,
   EmptyState,
   ErrorState,
-  MoneyText,
+  InfoTooltip,
   SkeletonBlock,
   StatusBadge,
   SurfaceCard,
-  Trash2,
 } from "@craftelist/ui/primitives";
+import { CatalogStickyBar } from "@/components/CatalogStickyBar";
+import { FormattedNumberInput } from "@/components/FormattedNumberInput";
+import { InventoryItemPickerModal } from "@/components/InventoryItemPickerModal";
+import { useCatalogPermissions } from "@/hooks/useCatalogPermissions";
+import { useSyncedSidebarHeight } from "@/hooks/useSyncedSidebarHeight";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
+import { listPosCategories } from "@/lib/pos-api";
+import { getInventoryItem, type InventoryItemDto } from "@/lib/f3-api";
+import { listSubstitutionGroups } from "@/lib/product-studio-api";
 import {
   createRecipe,
-  listInventoryItems,
-  listRecipes,
+  createRecipeRevision,
+  getRecipe,
   updateRecipe,
-  type RecipeIngredientInput,
-} from "@/lib/f3-api";
+  type RecipeDto,
+} from "@/lib/recipes-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
-import { listSubstitutionGroups } from "@/lib/product-studio-api";
-
-interface FeedbackState {
-  kind: "success" | "error";
-  text: string;
-}
-
-const DEFAULT_ING: RecipeIngredientInput = {
-  inventory_item_id: "",
-  qty_per_base_recipe: "100",
-  scales_with_yield: true,
-  is_packaging: false,
-  substitution_group: "",
-};
+import { RecipeHistoryTab } from "./RecipeHistoryTab";
+import { RecipeIngredientsSection } from "./RecipeIngredientsSection";
+import { RecipeSidebar } from "./RecipeSidebar";
+import {
+  buildRecipePayload,
+  RECIPE_OUTPUT_TYPE_OPTIONS,
+  validateRecipeOverheads,
+  type RecipeIngredientRowState,
+} from "./recipe-utils";
 
 const NUM_INPUT =
   "min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums";
+
+function recipeToRowState(recipe: RecipeDto): RecipeIngredientRowState[] {
+  return recipe.ingredients.map((i, idx) => ({
+    clientKey: `${i.inventory_item_id}-${idx}`,
+    inventory_item_id: i.inventory_item_id,
+    sku_code: i.sku_code,
+    item_name: i.item_name,
+    item_type: i.item_type,
+    unit_code: i.unit_code,
+    reference_unit_cost: i.reference_unit_cost ?? null,
+    cost_visible: i.cost_visible,
+    qty_per_base_recipe: String(i.qty_per_base_recipe ?? "0"),
+    scales_with_yield: Boolean(i.scales_with_yield),
+    is_packaging: Boolean(i.is_packaging),
+    substitution_group: i.substitution_group ?? null,
+    substitution_group_id: i.substitution_group_id ?? null,
+  }));
+}
 
 export function RecipeFormPage({
   mode,
@@ -50,18 +70,26 @@ export function RecipeFormPage({
   recipeId?: string;
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const duplicateId = mode === "create" ? searchParams.get("duplicate") : null;
   const qc = useQueryClient();
   const { accessToken, activeTenantId, hydrate } = useTenantContextStore();
   useEffect(() => {
     hydrate();
   }, [hydrate]);
   const auth = { token: accessToken, tenantId: activeTenantId };
+  const perms = useCatalogPermissions(auth);
+
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"editor" | "history">("editor");
+  const [outputPickerOpen, setOutputPickerOpen] = useState(false);
 
   const [name, setName] = useState("");
-  const [outputId, setOutputId] = useState("");
+  const [outputItem, setOutputItem] = useState<InventoryItemDto | null>(null);
   const [mult, setMult] = useState("1");
   const [yieldQty, setYieldQty] = useState("1");
-  const [estPrepMinutes, setEstPrepMinutes] = useState("0");
+  const [estPrepMinutes, setEstPrepMinutes] = useState("60");
   const [bakeLossPct, setBakeLossPct] = useState("0");
   const [laborLow, setLaborLow] = useState("20");
   const [laborHigh, setLaborHigh] = useState("30");
@@ -70,110 +98,124 @@ export function RecipeFormPage({
   const [riskPct, setRiskPct] = useState("5");
   const [profitLow, setProfitLow] = useState("30");
   const [profitHigh, setProfitHigh] = useState("50");
-  const [ings, setIngs] = useState<RecipeIngredientInput[]>([{ ...DEFAULT_ING }]);
-  const [hydratedId, setHydratedId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<FeedbackState | null>(null);
+  const [changeNote, setChangeNote] = useState("");
+  const [rows, setRows] = useState<RecipeIngredientRowState[]>([]);
+  const [hydratedKey, setHydratedKey] = useState<string | null>(null);
+  const [isDirty, setIsDirty] = useState(false);
+  const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
-  const itemsQuery = useQuery({
-    queryKey: ["tenant", "inventory-items", activeTenantId, "all"],
-    queryFn: () => listInventoryItems(auth),
-    enabled: Boolean(accessToken && activeTenantId),
+  useUnsavedChangesGuard(isDirty);
+
+  const sourceId = mode === "edit" ? recipeId : duplicateId;
+  const recipeQuery = useQuery({
+    queryKey: ["tenant", "recipes", "detail", activeTenantId, sourceId],
+    queryFn: () => getRecipe(auth, sourceId ?? ""),
+    enabled: Boolean(sourceId && accessToken && activeTenantId),
   });
-
-  const recipesQuery = useQuery({
-    queryKey: ["tenant", "recipes", activeTenantId],
-    queryFn: () => listRecipes(auth),
-    enabled: mode === "edit" && Boolean(accessToken && activeTenantId),
+  const catsQuery = useQuery({
+    queryKey: ["tenant", "masters", "categories", activeTenantId],
+    queryFn: () => listPosCategories(auth),
+    enabled: Boolean(accessToken && activeTenantId),
   });
   const sgQuery = useQuery({
     queryKey: ["tenant", "substitution-groups", activeTenantId],
     queryFn: () => listSubstitutionGroups(auth),
     enabled: Boolean(accessToken && activeTenantId),
   });
-
-  const existingRecipe = useMemo(() => {
-    if (mode !== "edit" || !recipeId) return undefined;
-    return (recipesQuery.data?.data ?? []).find((r) => r.id === recipeId);
-  }, [mode, recipeId, recipesQuery.data]);
+  const hydratedOutputQuery = useQuery({
+    queryKey: ["tenant", "inventory-items", "detail", activeTenantId, recipeQuery.data?.data.output_inventory_item_id],
+    queryFn: () => getInventoryItem(auth, recipeQuery.data!.data.output_inventory_item_id),
+    enabled: Boolean(recipeQuery.data?.data.output_inventory_item_id && accessToken && activeTenantId),
+  });
 
   useEffect(() => {
-    if (!existingRecipe || hydratedId === existingRecipe.id) return;
-    setName(existingRecipe.name);
-    setOutputId(existingRecipe.output_inventory_item_id);
-    setMult(String(existingRecipe.base_recipe_multiplier ?? "1"));
-    setYieldQty(String(existingRecipe.expected_yield_qty ?? "1"));
-    setEstPrepMinutes(String(existingRecipe.estimated_prep_minutes ?? 0));
-    setBakeLossPct(String(existingRecipe.bake_loss_pct ?? "0"));
-    setLaborLow(String(existingRecipe.labor_low_pct ?? "20"));
-    setLaborHigh(String(existingRecipe.labor_high_pct ?? "30"));
-    setOpsLow(String(existingRecipe.ops_low_pct ?? "10"));
-    setOpsHigh(String(existingRecipe.ops_high_pct ?? "20"));
-    setRiskPct(String(existingRecipe.risk_pct ?? "5"));
-    setProfitLow(String(existingRecipe.profit_low_pct ?? "30"));
-    setProfitHigh(String(existingRecipe.profit_high_pct ?? "50"));
-    setIngs(
-      existingRecipe.ingredients.length > 0
-        ? existingRecipe.ingredients.map((i) => ({
-            inventory_item_id: i.inventory_item_id,
-            qty_per_base_recipe: String(i.qty_per_base_recipe ?? "1"),
-            scales_with_yield: Boolean(i.scales_with_yield),
-            is_packaging: Boolean(i.is_packaging),
-            substitution_group: i.substitution_group ?? "",
-            substitution_group_id: i.substitution_group_id ?? "",
-          }))
-        : [{ ...DEFAULT_ING }],
-    );
-    setHydratedId(existingRecipe.id);
-  }, [existingRecipe, hydratedId]);
+    const r = recipeQuery.data?.data;
+    if (!r || hydratedKey === r.id) return;
+    setName(mode === "create" ? `${r.name} (Duplikat)` : r.name);
+    setMult(String(r.base_recipe_multiplier ?? "1"));
+    setYieldQty(String(r.expected_yield_qty ?? "1"));
+    setEstPrepMinutes(String(r.estimated_prep_minutes ?? 0));
+    setBakeLossPct(String(r.bake_loss_pct ?? "0"));
+    setLaborLow(String(r.labor_low_pct ?? "20"));
+    setLaborHigh(String(r.labor_high_pct ?? "30"));
+    setOpsLow(String(r.ops_low_pct ?? "10"));
+    setOpsHigh(String(r.ops_high_pct ?? "20"));
+    setRiskPct(String(r.risk_pct ?? "5"));
+    setProfitLow(String(r.profit_low_pct ?? "30"));
+    setProfitHigh(String(r.profit_high_pct ?? "50"));
+    setChangeNote(mode === "edit" ? "" : `Disalin dari ${r.name} v${r.version}`);
+    setRows(recipeToRowState(r));
+    setHydratedKey(r.id);
+    setIsDirty(mode === "create" && Boolean(duplicateId));
+  }, [recipeQuery.data, hydratedKey, mode, duplicateId]);
 
-  const allItems = itemsQuery.data?.data ?? [];
-  const effectiveOutputId = outputId || allItems[0]?.id || "";
-  const outputItem = allItems.find((it) => it.id === effectiveOutputId);
-  const isSubRecipeOutput = outputItem?.item_type === "SUB_RECIPE";
+  useEffect(() => {
+    if (hydratedOutputQuery.data?.data && !outputItem) {
+      setOutputItem(hydratedOutputQuery.data.data);
+    }
+  }, [hydratedOutputQuery.data, outputItem]);
+
+  const { leftRef, asideContentRef, asideStyle, asideScrollCls } = useSyncedSidebarHeight(
+    `${activeTab}:${rows.length}:${isFullscreen}`,
+  );
+
+  const overheadState = useMemo(
+    () => ({ laborLow, laborHigh, opsLow, opsHigh, riskPct, profitLow, profitHigh, bakeLossPct }),
+    [laborLow, laborHigh, opsLow, opsHigh, riskPct, profitLow, profitHigh, bakeLossPct],
+  );
+
+  const buildAndValidate = () => {
+    if (!outputItem) return { error: "Pilih Item Output terlebih dahulu." };
+    if (!name.trim()) return { error: "Nama resep wajib diisi." };
+    if (rows.length === 0) return { error: "Tambahkan minimal 1 komponen bahan atau kemasan." };
+    const ohErr = validateRecipeOverheads(overheadState);
+    if (ohErr) return { error: ohErr };
+    return {
+      payload: buildRecipePayload({
+        outputItemId: outputItem.id,
+        name,
+        mult,
+        yieldQty,
+        estPrepMinutes,
+        overheads: overheadState,
+        changeNote,
+        ingredients: rows,
+      }),
+    };
+  };
 
   const saveMut = useMutation({
-    mutationFn: () => {
-      const payload = {
-        output_inventory_item_id: effectiveOutputId,
-        name: name.trim(),
-        base_recipe_multiplier: mult.trim() || "1",
-        expected_yield_qty: yieldQty.trim() || "1",
-        estimated_prep_minutes: Math.max(0, Math.min(10080, Math.floor(Number(estPrepMinutes) || 0))),
-        bake_loss_pct: bakeLossPct.trim() || "0",
-        labor_low_pct: laborLow.trim() || "20",
-        labor_high_pct: laborHigh.trim() || "30",
-        ops_low_pct: opsLow.trim() || "10",
-        ops_high_pct: opsHigh.trim() || "20",
-        risk_pct: riskPct.trim() || "5",
-        profit_low_pct: profitLow.trim() || "30",
-        profit_high_pct: profitHigh.trim() || "50",
-        ingredients: ings
-          .filter((i) => i.inventory_item_id)
-          .map((i) => ({
-            ...i,
-            substitution_group: i.substitution_group_id ? null : (i.substitution_group?.trim() || null),
-            substitution_group_id: i.substitution_group_id || null,
-          })),
-      };
+    mutationFn: async () => {
+      const checked = buildAndValidate();
+      if ("error" in checked) throw new Error(checked.error);
       return mode === "edit" && recipeId
-        ? updateRecipe(auth, recipeId, payload)
-        : createRecipe(auth, payload);
+        ? updateRecipe(auth, recipeId, checked.payload)
+        : createRecipe(auth, checked.payload);
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
+      setIsDirty(false);
       void qc.invalidateQueries({ queryKey: ["tenant", "recipes"] });
-      setFeedback({
-        kind: "success",
-        text: mode === "edit" ? "Resep berhasil diperbarui." : "Resep baru berhasil disimpan.",
-      });
-      if (mode === "create") {
-        router.push("/recipes");
+      if (mode === "create" || (recipeId && res.data.id !== recipeId)) {
+        router.push(`/recipes/${res.data.id}/edit`);
+        return;
       }
+      setFeedback({ kind: "success", text: res.message || "Perubahan resep tersimpan." });
     },
-    onError: (err) =>
-      setFeedback({
-        kind: "error",
-        text: err instanceof Error ? err.message : "Gagal menyimpan resep.",
-      }),
+    onError: (err) => setFeedback({ kind: "error", text: err instanceof Error ? err.message : "Gagal menyimpan resep." }),
+  });
+
+  const revisionMut = useMutation({
+    mutationFn: async () => {
+      const checked = buildAndValidate();
+      if ("error" in checked) throw new Error(checked.error);
+      return createRecipeRevision(auth, recipeId ?? "", checked.payload);
+    },
+    onSuccess: (res) => {
+      setIsDirty(false);
+      void qc.invalidateQueries({ queryKey: ["tenant", "recipes"] });
+      router.push(`/recipes/${res.data.id}/edit`);
+    },
+    onError: (err) => setFeedback({ kind: "error", text: err instanceof Error ? err.message : "Gagal membuat versi baru." }),
   });
 
   if (!accessToken || !activeTenantId) {
@@ -187,259 +229,220 @@ export function RecipeFormPage({
     );
   }
 
-  if (mode === "edit" && recipesQuery.isLoading) {
-    return <SkeletonBlock className="h-96 w-full" />;
+  if (sourceId && recipeQuery.isLoading) return <SkeletonBlock className="h-96 w-full" />;
+  if (sourceId && recipeQuery.isError) {
+    return <ErrorState message={recipeQuery.error.message} onRetry={() => void recipeQuery.refetch()} />;
   }
 
-  if (mode === "edit" && recipesQuery.isError) {
-    return <ErrorState message={recipesQuery.error.message} onRetry={() => void recipesQuery.refetch()} />;
-  }
+  const existing = mode === "edit" ? recipeQuery.data?.data : undefined;
+  const isSubRecipeOutput = outputItem?.item_type === "SUB_RECIPE";
+  const formId = "recipe-editor-form";
+  const mark = <T,>(setter: (v: T) => void) => (v: T) => {
+    setIsDirty(true);
+    setter(v);
+  };
 
-  if (mode === "edit" && !recipesQuery.isLoading && !existingRecipe) {
-    return (
-      <SurfaceCard className="mx-auto max-w-lg p-6">
-        <EmptyState title="Resep tidak ditemukan" description="Resep yang ingin Anda edit mungkin telah dihapus." />
-        <Link href="/recipes" className="mt-4 inline-flex min-h-10 items-center rounded-xl border border-[var(--border)] px-4 text-sm font-semibold">
-          ← Kembali ke Daftar Resep
-        </Link>
-      </SurfaceCard>
-    );
-  }
-
-  function updateIng(idx: number, patch: Partial<RecipeIngredientInput>) {
-    setIngs((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
-  }
-
-  const outputOptions = allItems.map((it) => ({
-    value: it.id,
-    label: `${it.sku_code} — ${it.name}`,
-  }));
-
-  const ingredientOptions = allItems
-    .filter((it) => it.id !== effectiveOutputId)
-    .filter((it) => !(isSubRecipeOutput && it.item_type === "SUB_RECIPE"))
-    .map((it) => ({
-      value: it.id,
-      label:
-        it.item_type === "SUB_RECIPE"
-          ? `${it.sku_code} — ${it.name} (Sub-Resep)`
-          : `${it.sku_code} — ${it.name}`,
-    }));
-
-  const filledIngs = ings.filter((i) => i.inventory_item_id);
-  const packCount = filledIngs.filter((i) => i.is_packaging).length;
-  const subCount = filledIngs.filter(
-    (i) => allItems.find((it) => it.id === i.inventory_item_id)?.item_type === "SUB_RECIPE",
-  ).length;
-  const previewCost = filledIngs.reduce((sum, ing) => {
-    const it = allItems.find((x) => x.id === ing.inventory_item_id);
-    const unit = Number(it?.reference_unit_cost ?? "0");
-    const qty = Number(ing.qty_per_base_recipe || "0");
-    const scaled = ing.scales_with_yield ? qty * Number(mult || "1") : qty;
-    return sum + (Number.isFinite(unit * scaled) ? unit * scaled : 0);
-  }, 0);
+  const wrapperCls = isFullscreen
+    ? "fixed inset-0 z-40 overflow-y-auto bg-[var(--bg)] p-4 sm:p-6"
+    : "";
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <Link href="/recipes" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--primary)]">
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Kembali ke Daftar Resep
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--text)]">
-            {mode === "edit" ? `Edit Resep: ${existingRecipe?.name ?? ""}` : "Buat Resep Baru"}
-          </h1>
-        </div>
-      </div>
-
-      {itemsQuery.isError ? (
-        <ErrorState message={itemsQuery.error.message} onRetry={() => void itemsQuery.refetch()} />
-      ) : null}
-      {sgQuery.isError ? (
-        <ErrorState message={sgQuery.error.message} onRetry={() => void sgQuery.refetch()} />
-      ) : null}
-
-      <form
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          setFeedback(null);
-          saveMut.mutate();
-        }}
-        className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]"
-      >
-        <div className="space-y-4">
-          <SurfaceCard className="space-y-4">
-            <h2 className="text-sm font-bold text-[var(--text)]">1. Informasi Dasar Resep</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5 sm:col-span-2">
-                <label className="block text-xs font-semibold text-[var(--text)]">Nama Resep</label>
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Contoh: Brownies Klasik" required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
-              </div>
-              <div className="sm:col-span-2">
-                <CraftSelect id="recipe-output" label="Item Output" value={effectiveOutputId} onChange={setOutputId} options={outputOptions} />
-              </div>
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[var(--text)]">Skala Resep (x)</label>
-                <input value={mult} onChange={(e) => setMult(e.target.value)} required className={NUM_INPUT} />
-              </div>
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[var(--text)]">Hasil (Yield)</label>
-                <input value={yieldQty} onChange={(e) => setYieldQty(e.target.value)} required className={NUM_INPUT} />
-              </div>
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[var(--text)]">
-                  Estimasi Waktu Produksi Batch (menit)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={10080}
-                  value={estPrepMinutes}
-                  onChange={(e) => setEstPrepMinutes(e.target.value)}
-                  placeholder="Mis. 180 menit (mixing + proofing + oven)"
-                  className={NUM_INPUT}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[var(--text)]">
-                  Susut Panggang (%)
-                </label>
-                <input
-                  value={bakeLossPct}
-                  onChange={(e) => setBakeLossPct(e.target.value)}
-                  placeholder="0 – 99"
-                  className={NUM_INPUT}
-                />
-              </div>
-            </div>
-          </SurfaceCard>
-
-          <SurfaceCard className="space-y-4">
-            <div>
-              <h2 className="text-sm font-bold text-[var(--text)]">2. Parameter Overhead &amp; Margin HPP (%)</h2>
-              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                Disimpan permanen per resep agar tidak ter-reset saat pengeditan nama atau komposisi bahan.
-              </p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="space-y-1"><label className="block text-xs text-[var(--text-muted)]">Tenaga Low (%)</label><input value={laborLow} onChange={(e) => setLaborLow(e.target.value)} className={NUM_INPUT} /></div>
-              <div className="space-y-1"><label className="block text-xs text-[var(--text-muted)]">Tenaga High (%)</label><input value={laborHigh} onChange={(e) => setLaborHigh(e.target.value)} className={NUM_INPUT} /></div>
-              <div className="space-y-1"><label className="block text-xs text-[var(--text-muted)]">Ops Low (%)</label><input value={opsLow} onChange={(e) => setOpsLow(e.target.value)} className={NUM_INPUT} /></div>
-              <div className="space-y-1"><label className="block text-xs text-[var(--text-muted)]">Ops High (%)</label><input value={opsHigh} onChange={(e) => setOpsHigh(e.target.value)} className={NUM_INPUT} /></div>
-              <div className="space-y-1"><label className="block text-xs text-[var(--text-muted)]">Risiko (%)</label><input value={riskPct} onChange={(e) => setRiskPct(e.target.value)} className={NUM_INPUT} /></div>
-              <div className="space-y-1"><label className="block text-xs text-[var(--text-muted)]">Profit Low (%)</label><input value={profitLow} onChange={(e) => setProfitLow(e.target.value)} className={NUM_INPUT} /></div>
-              <div className="space-y-1"><label className="block text-xs text-[var(--text-muted)]">Profit High (%)</label><input value={profitHigh} onChange={(e) => setProfitHigh(e.target.value)} className={NUM_INPUT} /></div>
-            </div>
-          </SurfaceCard>
-
-          <SurfaceCard className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-[var(--text)]">3. Komposisi Bahan &amp; Kemasan</h2>
-              {isSubRecipeOutput ? (
-                <StatusBadge label="Output Sub-Resep: bahan sub-resep disembunyikan (maks. 1 level)" tone="warning" dot />
-              ) : null}
-            </div>
-            <div className="space-y-2">
-              {ings.map((ing, idx) => (
-                <div key={idx} className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-2.5">
-                  <CraftSelect
-                    value={ing.inventory_item_id}
-                    onChange={(v) => updateIng(idx, { inventory_item_id: v })}
-                    placeholder="Pilih bahan / sub-resep..."
-                    className="min-w-56 flex-1"
-                    options={ingredientOptions}
-                  />
-                  <input
-                    value={ing.qty_per_base_recipe}
-                    onChange={(e) => updateIng(idx, { qty_per_base_recipe: e.target.value })}
-                    placeholder="Qty"
-                    required
-                    className="min-h-10 w-24 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs tabular-nums"
-                  />
-                  <CraftSelect
-                    value={ing.substitution_group_id ?? ""}
-                    onChange={(v) => updateIng(idx, { substitution_group_id: v, substitution_group: "" })}
-                    placeholder="Grup substitusi"
-                    className="min-w-40"
-                    options={[{ value: "", label: "Tanpa grup" }, ...(sgQuery.data?.data ?? []).map((g) => ({ value: g.id, label: g.code }))]}
-                  />
-                  <label className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium">
-                    <input type="checkbox" checked={ing.is_packaging} onChange={(e) => updateIng(idx, { is_packaging: e.target.checked, scales_with_yield: !e.target.checked })} className="accent-[var(--primary)]" />
-                    Kemasan
-                  </label>
-                  {ings.length > 1 ? (
-                    <button
-                      type="button"
-                      onClick={() => setIngs((p) => p.filter((_, i) => i !== idx))}
-                      title="Hapus baris bahan"
-                      aria-label="Hapus baris bahan"
-                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--danger)]/35 bg-[var(--danger-bg)]/50 text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-            <ActionButton type="button" variant="secondary" onClick={() => setIngs((p) => [...p, { ...DEFAULT_ING, qty_per_base_recipe: "1" }])}>
-              + Tambah Bahan
-            </ActionButton>
-          </SurfaceCard>
-        </div>
-
-        <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <SurfaceCard className="space-y-3">
-            <h2 className="text-sm font-bold text-[var(--text)]">Ringkasan Resep</h2>
-            <dl className="space-y-2 text-xs">
-              <div className="flex justify-between gap-2">
-                <dt className="text-[var(--text-muted)]">Item Output</dt>
-                <dd className="text-right font-semibold text-[var(--text)]">{outputItem?.name ?? "-"}</dd>
-              </div>
-              <div className="flex justify-between gap-2">
-                <dt className="text-[var(--text-muted)]">Total Baris Bahan</dt>
-                <dd className="font-mono font-semibold tabular-nums">{filledIngs.length}</dd>
-              </div>
-              <div className="flex justify-between gap-2">
-                <dt className="text-[var(--text-muted)]">Komponen Kemasan</dt>
-                <dd className="font-mono font-semibold tabular-nums">{packCount}</dd>
-              </div>
-              <div className="flex justify-between gap-2">
-                <dt className="text-[var(--text-muted)]">Komponen Sub-Resep</dt>
-                <dd className="font-mono font-semibold tabular-nums">{subCount}</dd>
-              </div>
-              <div className="border-t border-[var(--border)] pt-2">
-                <div className="flex justify-between gap-2">
-                  <dt className="text-[var(--text-muted)]">Estimasi Awal Bahan</dt>
-                  <dd className="font-bold text-[var(--text)]"><MoneyText value={String(previewCost.toFixed(0))} /></dd>
-                </div>
-                <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                  Pratinjau cepat. Perhitungan HPP resmi (termasuk ekspansi sub-resep &amp; presisi penuh) dilakukan server di Kalkulator HPP.
-                </p>
-              </div>
-            </dl>
-            {feedback ? (
-              <div
-                className={`rounded-xl border px-3 py-2 text-xs font-medium ${
-                  feedback.kind === "error"
-                    ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/60 text-[var(--danger-fg)]"
-                    : "border-[var(--success)]/40 bg-[var(--success-bg)]/60 text-[var(--success-fg)]"
-                }`}
+    <div ref={scrollContainerRef} className={wrapperCls}>
+      <div className="space-y-4">
+        <CatalogStickyBar
+          backHref="/recipes"
+          backLabel="Kembali ke Daftar Resep"
+          title={existing ? existing.name : "Buat Resep Baru"}
+          subtitle={
+            existing
+              ? `${existing.output_item_sku} — ${existing.output_item_name} · Versi ${existing.version}`
+              : "Rancang komposisi bahan, sub-resep 1 level, susut panggang, dan parameter HPP."
+          }
+          badgeLabel={existing ? (existing.is_active ? `Aktif v${existing.version}` : `Arsip v${existing.version}`) : "Baru"}
+          badgeTone={existing ? (existing.is_active ? "success" : "neutral") : "info"}
+          isDirty={isDirty}
+          isSaving={saveMut.isPending}
+          canSave={perms.canManageCatalog}
+          saveLabel={existing && existing.production_batch_count > 0 ? "Simpan Versi Baru" : "Simpan Resep"}
+          formId={formId}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={() => setIsFullscreen((v) => !v)}
+          scrollContainerRef={scrollContainerRef}
+          extraActions={
+            existing && perms.canViewCosts ? (
+              <Link
+                href={`/hpp-simulator?recipeId=${existing.id}`}
+                className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]/50"
               >
-                {feedback.text}
-              </div>
-            ) : null}
-            <div className="flex flex-col gap-2 pt-1">
-              <ActionButton type="submit" disabled={saveMut.isPending} className="w-full justify-center">
-                {saveMut.isPending ? "Menyimpan..." : mode === "edit" ? "Simpan Perubahan" : "Simpan Resep"}
-              </ActionButton>
-              <Link href="/recipes" className="inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-[var(--border)] text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-elevated)]">
-                Batal
+                Kalkulator HPP
               </Link>
-            </div>
+            ) : undefined
+          }
+        />
+
+        {catsQuery.isError ? <ErrorState message={catsQuery.error.message} onRetry={() => void catsQuery.refetch()} /> : null}
+        {sgQuery.isError ? <ErrorState message={sgQuery.error.message} onRetry={() => void sgQuery.refetch()} /> : null}
+
+        {existing ? (
+          <CraftSlidingTabs
+            tabs={[
+              { id: "editor", label: "Detail & Komposisi" },
+              { id: "history", label: "Riwayat & Versi" },
+            ]}
+            activeId={activeTab}
+            onChange={(id) => setActiveTab(id as "editor" | "history")}
+          />
+        ) : null}
+
+        {activeTab === "history" && existing ? (
+          <SurfaceCard className="p-4 sm:p-5">
+            <RecipeHistoryTab
+              auth={auth}
+              recipeId={existing.id}
+              canManage={perms.canManageCatalog}
+              onActivated={(newId) => router.push(`/recipes/${newId}/edit`)}
+            />
           </SurfaceCard>
-        </aside>
-      </form>
+        ) : (
+          <form
+            id={formId}
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              setFeedback(null);
+              saveMut.mutate();
+            }}
+            className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start"
+          >
+            <div ref={leftRef} className="space-y-4">
+              <SurfaceCard className="space-y-4">
+                <h2 className="text-sm font-bold text-[var(--text)]">1. Identitas &amp; Skala Produksi</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1 sm:col-span-2">
+                    <label className="block text-xs font-semibold text-[var(--text)]">Nama Resep *</label>
+                    <input
+                      value={name}
+                      onChange={(e) => mark(setName)(e.target.value)}
+                      placeholder="Contoh: Brownies Citra Reguler 20x10"
+                      required
+                      className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1 sm:col-span-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-[var(--text)]">Item Output (Produk Jadi / Sub-Resep) *</span>
+                      <InfoTooltip content="Setiap item output hanya memiliki maksimal 1 resep aktif. Versi lama otomatis diarsipkan bila Anda membuat versi baru." />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/30 px-3 py-2">
+                      <div className="min-w-0 text-xs">
+                        {outputItem ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono font-bold text-[var(--primary)]">{outputItem.sku_code}</span>
+                            <span className="font-semibold text-[var(--text)]">{outputItem.name}</span>
+                            <StatusBadge label={outputItem.item_type === "SUB_RECIPE" ? "Sub-Resep" : "Produk Jadi"} tone={outputItem.item_type === "SUB_RECIPE" ? "warning" : "success"} />
+                          </div>
+                        ) : (
+                          <span className="text-[var(--text-muted)]">Belum ada item output dipilih</span>
+                        )}
+                      </div>
+                      <ActionButton type="button" variant="secondary" onClick={() => setOutputPickerOpen(true)} className="min-h-8 px-3 text-[11px]">
+                        {outputItem ? "Ganti Output" : "Pilih Output"}
+                      </ActionButton>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1"><label className="text-xs font-semibold text-[var(--text)]">Skala Resep (x)</label><InfoTooltip content="Faktor pengali untuk bahan yang dicentang 'Ikut Skala'." /></div>
+                    <FormattedNumberInput value={mult} allowDecimal onValueChange={mark(setMult)} className={NUM_INPUT} />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1"><label className="text-xs font-semibold text-[var(--text)]">Hasil / Batch ({outputItem?.base_unit_code ?? "unit"})</label><InfoTooltip content="Jumlah unit hasil jadi dalam 1 batch setelah dipanggang." /></div>
+                    <FormattedNumberInput value={yieldQty} allowDecimal onValueChange={mark(setYieldQty)} className={NUM_INPUT} />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-[var(--text)]">Estimasi Durasi Batch (menit)</label>
+                    <FormattedNumberInput value={estPrepMinutes} allowDecimal={false} onValueChange={mark(setEstPrepMinutes)} className={NUM_INPUT} />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1"><label className="text-xs font-semibold text-[var(--text)]">Susut Panggang (%)</label><InfoTooltip content="Mengurangi berat bersih akhir per unit (0 sampai < 100%). Isi 0 bila tanpa susut." /></div>
+                    <FormattedNumberInput value={bakeLossPct} allowDecimal onValueChange={mark(setBakeLossPct)} className={NUM_INPUT} />
+                  </div>
+                </div>
+              </SurfaceCard>
+
+              <SurfaceCard className="space-y-3">
+                <div className="flex items-center gap-1.5">
+                  <h2 className="text-sm font-bold text-[var(--text)]">2. Parameter Overhead &amp; Margin HPP (%)</h2>
+                  <InfoTooltip content="Disimpan permanen per resep. Digunakan oleh Kalkulator HPP dan peringatan Erosi Margin." />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    { label: "Tenaga Low (%)", val: laborLow, set: setLaborLow },
+                    { label: "Tenaga High (%)", val: laborHigh, set: setLaborHigh },
+                    { label: "Ops Low (%)", val: opsLow, set: setOpsLow },
+                    { label: "Ops High (%)", val: opsHigh, set: setOpsHigh },
+                    { label: "Risiko (%)", val: riskPct, set: setRiskPct },
+                    { label: "Profit Low (%)", val: profitLow, set: setProfitLow },
+                    { label: "Profit High (%)", val: profitHigh, set: setProfitHigh },
+                  ].map((f) => (
+                    <div key={f.label} className="space-y-1">
+                      <label className="block text-xs text-[var(--text-muted)]">{f.label}</label>
+                      <FormattedNumberInput value={f.val} allowDecimal onValueChange={mark(f.set)} className={NUM_INPUT} />
+                    </div>
+                  ))}
+                </div>
+              </SurfaceCard>
+
+              <RecipeIngredientsSection
+                auth={auth}
+                categories={catsQuery.data?.data ?? []}
+                substitutionGroups={sgQuery.data?.data ?? []}
+                outputItemId={outputItem?.id ?? ""}
+                isSubRecipeOutput={isSubRecipeOutput}
+                multiplier={mult}
+                canViewCosts={perms.canViewCosts}
+                rows={rows}
+                onChangeRows={mark(setRows)}
+              />
+            </div>
+
+            <aside
+              ref={asideContentRef}
+              style={asideStyle}
+              className={`lg:sticky lg:top-20 ${asideScrollCls}`}
+            >
+              <RecipeSidebar
+                mode={mode}
+                outputItem={outputItem}
+                multiplier={mult}
+                yieldQty={yieldQty}
+                bakeLossPct={bakeLossPct}
+                rows={rows}
+                canViewCosts={perms.canViewCosts}
+                canSave={perms.canManageCatalog}
+                isSaving={saveMut.isPending}
+                isSavingRevision={revisionMut.isPending}
+                productionBatchCount={existing?.production_batch_count ?? 0}
+                changeNote={changeNote}
+                onChangeNote={mark(setChangeNote)}
+                feedback={feedback}
+                onDismissFeedback={() => setFeedback(null)}
+                onSaveAsNewVersion={mode === "edit" && existing ? () => revisionMut.mutate() : undefined}
+              />
+            </aside>
+          </form>
+        )}
+
+        <InventoryItemPickerModal
+          open={outputPickerOpen}
+          auth={auth}
+          categories={catsQuery.data?.data ?? []}
+          excludeType=""
+          typeFilterOptions={RECIPE_OUTPUT_TYPE_OPTIONS}
+          defaultItemType="FINISHED_GOOD"
+          title="Pilih Item Output Resep"
+          onClose={() => setOutputPickerOpen(false)}
+          onSelect={(it) => mark(setOutputItem)(it)}
+        />
+      </div>
     </div>
   );
 }

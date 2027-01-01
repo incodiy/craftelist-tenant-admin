@@ -43,7 +43,9 @@ export interface InventoryItemPickerModalProps {
   auth: TenantAuthOptions;
   categories: MasterRefItem[];
   disabledIds?: Set<string>;
-  excludeType?: InventoryItemType;
+  excludeType?: InventoryItemType | "";
+  typeFilterOptions?: ReadonlyArray<{ value: string; label: string }>;
+  defaultItemType?: InventoryItemType | "";
   title?: string;
   onClose: () => void;
   onSelect: (item: InventoryItemDto) => void;
@@ -59,13 +61,15 @@ export function InventoryItemPickerModal({
   categories,
   disabledIds,
   excludeType = "FINISHED_GOOD",
+  typeFilterOptions = TYPE_FILTER_OPTIONS,
+  defaultItemType = "",
   title = "Pilih Bahan, Kemasan atau Sub-Resep",
   onClose,
   onSelect,
 }: InventoryItemPickerModalProps) {
   const [rawSearch, setRawSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [itemType, setItemType] = useState<InventoryItemType | "">("");
+  const [itemType, setItemType] = useState<InventoryItemType | "">(defaultItemType);
   const [categoryId, setCategoryId] = useState("");
   const [pageSize, setPageSize] = useState(10);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -76,7 +80,7 @@ export function InventoryItemPickerModal({
     if (!open) {
       setRawSearch("");
       setDebouncedSearch("");
-      setItemType("");
+      setItemType(defaultItemType);
       setCategoryId("");
       setFetchError(null);
       return;
@@ -90,7 +94,7 @@ export function InventoryItemPickerModal({
       window.clearTimeout(focusTimer);
       window.removeEventListener("keydown", onKey);
     };
-  }, [open, onClose]);
+  }, [open, onClose, defaultItemType]);
 
   useEffect(() => {
     if (!open) return;
@@ -123,7 +127,7 @@ export function InventoryItemPickerModal({
           page: params.page,
           perPage: params.pageSize,
           itemType,
-          excludeType: itemType ? undefined : excludeType,
+          excludeType: itemType || !excludeType ? undefined : excludeType,
           categoryId: categoryId || undefined,
           search: debouncedSearch || undefined,
         });
@@ -195,7 +199,7 @@ export function InventoryItemPickerModal({
             value={itemType}
             onChange={(v) => setItemType(v as InventoryItemType | "")}
             placeholder="Jenis item"
-            options={TYPE_FILTER_OPTIONS}
+            options={[...typeFilterOptions]}
           />
           <CraftSelect
             value={categoryId}

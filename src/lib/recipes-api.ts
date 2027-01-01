@@ -1,41 +1,14 @@
+import type { components } from "@/types/api";
 import { tenantRequest, type TenantAuthOptions } from "./api-client";
-import type { InventoryItemType } from "./inventory-items-api";
 
-export interface RecipeIngredientInput {
-  inventory_item_id: string;
-  qty_per_base_recipe: string;
-  scales_with_yield: boolean;
-  is_packaging: boolean;
-  substitution_group?: string | null;
-  substitution_group_id?: string | null;
-}
-
-export interface RecipeIngredientDto extends RecipeIngredientInput {
-  sku_code: string;
-  item_name: string;
-  item_type: InventoryItemType;
-  reference_unit_cost: string;
-}
-
-export interface RecipeDto {
-  id: string;
-  output_inventory_item_id: string;
-  name: string;
-  version: number;
-  is_active: boolean;
-  base_recipe_multiplier: string;
-  expected_yield_qty: string;
-  labor_low_pct: string;
-  labor_high_pct: string;
-  ops_low_pct: string;
-  ops_high_pct: string;
-  risk_pct: string;
-  profit_low_pct: string;
-  profit_high_pct: string;
-  estimated_prep_minutes?: number;
-  bake_loss_pct?: string;
-  ingredients: RecipeIngredientDto[];
-}
+export type RecipeIngredientInput = components["schemas"]["RecipeIngredientInput"];
+export type RecipeIngredientDto = components["schemas"]["RecipeIngredientDto"];
+export type RecipeDto = components["schemas"]["RecipeDto"];
+export type UpsertRecipePayload = components["schemas"]["RecipeRequest"];
+export type RecipeSummaryDto = components["schemas"]["RecipeSummaryDto"];
+export type RecipeVersionNodeDto = components["schemas"]["RecipeVersionNodeDto"];
+export type RecipeHistoryEventDto = components["schemas"]["RecipeHistoryEventDto"];
+export type RecipeHistoryDto = components["schemas"]["RecipeHistoryDto"];
 
 export interface HppSimulatePayload {
   recipe_multiplier?: string;
@@ -97,25 +70,52 @@ export interface HppSimulationDto {
   expanded_lines: ExpandedLineDto[];
 }
 
-export interface UpsertRecipePayload {
-  output_inventory_item_id: string;
-  name: string;
-  base_recipe_multiplier: string;
-  expected_yield_qty: string;
-  labor_low_pct?: string;
-  labor_high_pct?: string;
-  ops_low_pct?: string;
-  ops_high_pct?: string;
-  risk_pct?: string;
-  profit_low_pct?: string;
-  profit_high_pct?: string;
-  estimated_prep_minutes?: number;
-  bake_loss_pct?: string;
-  ingredients: RecipeIngredientInput[];
+export interface RecipeListQuery {
+  page?: number;
+  perPage?: number;
+  search?: string;
+  outputItemType?: "FINISHED_GOOD" | "SUB_RECIPE" | "";
+  outputInventoryItemId?: string;
+  hasSubRecipe?: boolean;
+  hasPackaging?: boolean;
+  hasBakeLoss?: boolean;
+  hasMarginErosion?: boolean;
+  isActive?: boolean;
+  includeInactive?: boolean;
+}
+
+export function buildRecipeQueryString(query: RecipeListQuery = {}): string {
+  const qs = new URLSearchParams();
+  qs.set("page", String(Math.max(1, Math.floor(query.page ?? 1))));
+  qs.set("per_page", String(Math.min(100, Math.max(1, Math.floor(query.perPage ?? 20)))));
+  if (query.search?.trim()) qs.set("search", query.search.trim());
+  if (query.outputItemType) qs.set("output_item_type", query.outputItemType);
+  if (query.outputInventoryItemId?.trim()) {
+    qs.set("output_inventory_item_id", query.outputInventoryItemId.trim());
+  }
+  if (query.hasSubRecipe) qs.set("has_sub_recipe", "true");
+  if (query.hasPackaging) qs.set("has_packaging", "true");
+  if (query.hasBakeLoss) qs.set("has_bake_loss", "true");
+  if (query.hasMarginErosion) qs.set("has_margin_erosion", "true");
+  if (typeof query.isActive === "boolean") qs.set("is_active", String(query.isActive));
+  if (query.includeInactive) qs.set("include_inactive", "true");
+  return qs.toString();
+}
+
+export function listRecipesPage(auth: TenantAuthOptions, query: RecipeListQuery = {}) {
+  return tenantRequest<RecipeDto[]>(`/recipes?${buildRecipeQueryString(query)}`, { method: "GET" }, auth);
 }
 
 export function listRecipes(auth: TenantAuthOptions) {
-  return tenantRequest<RecipeDto[]>("/recipes?page=1&per_page=100", { method: "GET" }, auth);
+  return listRecipesPage(auth, { page: 1, perPage: 100 });
+}
+
+export function getRecipesSummary(auth: TenantAuthOptions) {
+  return tenantRequest<RecipeSummaryDto>("/recipes/summary", { method: "GET" }, auth);
+}
+
+export function getRecipe(auth: TenantAuthOptions, recipeId: string) {
+  return tenantRequest<RecipeDto>(`/recipes/${recipeId}`, { method: "GET" }, auth);
 }
 
 export function createRecipe(auth: TenantAuthOptions, payload: UpsertRecipePayload) {
@@ -126,6 +126,39 @@ export function updateRecipe(auth: TenantAuthOptions, recipeId: string, payload:
   return tenantRequest<RecipeDto>(`/recipes/${recipeId}`, { method: "PATCH", body: JSON.stringify(payload) }, auth);
 }
 
+export function createRecipeRevision(auth: TenantAuthOptions, recipeId: string, payload: UpsertRecipePayload) {
+  return tenantRequest<RecipeDto>(
+    `/recipes/${recipeId}/revisions`,
+    { method: "POST", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
+export function activateRecipeVersion(auth: TenantAuthOptions, recipeId: string, reason?: string) {
+  return tenantRequest<RecipeDto>(
+    `/recipes/${recipeId}/activate`,
+    { method: "POST", body: JSON.stringify({ reason: reason?.trim() || null }) },
+    auth,
+  );
+}
+
+export function toggleRecipeActive(
+  auth: TenantAuthOptions,
+  recipeId: string,
+  isActive: boolean,
+  reason?: string,
+) {
+  return tenantRequest<RecipeDto>(
+    `/recipes/${recipeId}/toggle-active`,
+    { method: "PATCH", body: JSON.stringify({ is_active: isActive, reason: reason?.trim() || null }) },
+    auth,
+  );
+}
+
+export function getRecipeHistory(auth: TenantAuthOptions, recipeId: string) {
+  return tenantRequest<RecipeHistoryDto>(`/recipes/${recipeId}/history`, { method: "GET" }, auth);
+}
+
 export function deleteRecipe(auth: TenantAuthOptions, recipeId: string) {
   return tenantRequest<{ deleted: boolean }>(`/recipes/${recipeId}`, { method: "DELETE" }, auth);
 }
@@ -133,9 +166,13 @@ export function deleteRecipe(auth: TenantAuthOptions, recipeId: string) {
 export function cloneRecipe(
   auth: TenantAuthOptions,
   recipeId: string,
-  payload: { new_name: string; target_output_inventory_item_id: string },
+  payload: { new_name: string; target_output_inventory_item_id: string; change_note?: string | null },
 ) {
-  return tenantRequest<RecipeDto>(`/recipes/${recipeId}/clone`, { method: "POST", body: JSON.stringify(payload) }, auth);
+  return tenantRequest<RecipeDto>(
+    `/recipes/${recipeId}/clone`,
+    { method: "POST", body: JSON.stringify(payload) },
+    auth,
+  );
 }
 
 export function simulateRecipeHpp(
@@ -143,5 +180,9 @@ export function simulateRecipeHpp(
   recipeId: string,
   payload: HppSimulatePayload,
 ) {
-  return tenantRequest<HppSimulationDto>(`/recipes/${recipeId}/simulate-hpp`, { method: "POST", body: JSON.stringify(payload) }, auth);
+  return tenantRequest<HppSimulationDto>(
+    `/recipes/${recipeId}/simulate-hpp`,
+    { method: "POST", body: JSON.stringify(payload) },
+    auth,
+  );
 }
