@@ -167,32 +167,34 @@ export function CashLedgerFilterBar({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <CraftDateInput
-            id="cash-date-from"
-            ariaLabel="Dari Tanggal"
-            value={dateFrom}
-            max={dateTo || undefined}
-            onChange={onDateFromChange}
-            className="w-40"
-          />
-          <span className="text-xs text-[var(--text-muted)]">s.d.</span>
-          <CraftDateInput
-            id="cash-date-to"
-            ariaLabel="Sampai Tanggal"
-            value={dateTo}
-            min={dateFrom || undefined}
-            onChange={onDateToChange}
-            className="w-40"
-          />
+        <div className="flex flex-nowrap items-center gap-2">
+          <div className="w-40 shrink-0">
+            <CraftDateInput
+              id="cash-date-from"
+              ariaLabel="Dari Tanggal"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={onDateFromChange}
+            />
+          </div>
+          <span className="shrink-0 text-xs text-[var(--text-muted)]">s.d.</span>
+          <div className="w-40 shrink-0">
+            <CraftDateInput
+              id="cash-date-to"
+              ariaLabel="Sampai Tanggal"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={onDateToChange}
+            />
+          </div>
         </div>
 
-        <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)]">
+        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)]">
           <input
             type="checkbox"
             checked={includeReversed}
             onChange={(e) => onIncludeReversedChange(e.target.checked)}
-            className="h-4 w-4 rounded accent-[var(--primary)]"
+            className="h-4 w-4 shrink-0 rounded accent-[var(--primary)]"
           />
           Tampilkan entri yang sudah dibalik &amp; pembaliknya
         </label>

@@ -101,6 +101,7 @@ export function CashLedgerCharts({
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={dailyData}
+                accessibilityLayer={false}
                 onClick={(state) => {
                   const idx = Number(state?.activeTooltipIndex);
                   if (Number.isInteger(idx) && dailyData[idx]) {
@@ -123,7 +124,7 @@ export function CashLedgerCharts({
                   width={48}
                 />
                 <Tooltip
-                  cursor={{ fill: "var(--surface-elevated)", fillOpacity: 0.55 }}
+                  cursor={{ fill: "var(--primary)", fillOpacity: 0.08, stroke: "none", strokeWidth: 0 }}
                   content={({ active, payload }) => {
                     if (!active || !payload?.length) return null;
                     const row = payload[0]?.payload as { date: string; cashIn: number; cashOut: number };
@@ -174,6 +175,7 @@ export function CashLedgerCharts({
               <BarChart
                 data={kindData}
                 layout="vertical"
+                accessibilityLayer={false}
                 margin={{ left: 8, right: 16 }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
@@ -193,7 +195,7 @@ export function CashLedgerCharts({
                   tickLine={false}
                 />
                 <Tooltip
-                  cursor={{ fill: "var(--surface-elevated)", fillOpacity: 0.55 }}
+                  cursor={{ fill: "var(--primary)", fillOpacity: 0.08, stroke: "none", strokeWidth: 0 }}
                   content={({ active, payload }) => {
                     if (!active || !payload?.length) return null;
                     const row = payload[0]?.payload as {
