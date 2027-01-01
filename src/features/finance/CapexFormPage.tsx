@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { CraftSingleImageUpload } from "@craftelist/ui/media";
+import { PrivateAssetUploadField } from "@/components/PrivateAssetUploadField";
 import {
   ActionButton,
   CraftDateInput,
@@ -27,7 +27,6 @@ import {
   getCapexDetail,
   listCapexCategories,
   updateCapexAsset,
-  uploadCapexProofToStorage,
 } from "@/lib/capex-api";
 import {
   computeAutoSalvage,
@@ -71,7 +70,6 @@ export function CapexFormPage({ capexId }: { capexId?: string }) {
   const [notes, setNotes] = useState("");
   const [recordCashOut, setRecordCashOut] = useState(true);
   const [proofAssetId, setProofAssetId] = useState<string | null>(null);
-  const [uploadingProof, setUploadingProof] = useState(false);
   const [prefilled, setPrefilled] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [feedback, setFeedback] = useState<SettingsFeedbackState>(null);
@@ -162,16 +160,6 @@ export function CapexFormPage({ capexId }: { capexId?: string }) {
       }
     } catch (e) {
       setCodeStatus({ ok: false, text: e instanceof Error ? e.message : "Gagal memeriksa kode aset." });
-    }
-  }
-
-  async function handleProofUpload(file: File) {
-    setUploadingProof(true);
-    try {
-      const id = await uploadCapexProofToStorage(auth, file);
-      return { id, url: "", title: file.name, mimeType: file.type, sizeBytes: file.size };
-    } finally {
-      setUploadingProof(false);
     }
   }
 
@@ -373,32 +361,24 @@ export function CapexFormPage({ capexId }: { capexId?: string }) {
 
             <SurfaceCard className="space-y-3">
               <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--text)]">3. Bukti Pembelian Privat (Opsional)</h2>
-              {proofAssetId ? (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--success)]/40 bg-[var(--success-bg)]/30 px-3.5 py-2.5 text-xs">
-                  <StatusBadge label="Lampiran privat terhubung" tone="success" />
-                  <button type="button" onClick={() => { setProofAssetId(null); setDirty(true); }} className="font-semibold text-[var(--danger-fg)] hover:underline">
-                    Hapus Lampiran
-                  </button>
-                </div>
-              ) : (
-                <CraftSingleImageUpload
-                  visibility="private_assets"
-                  valueLabel="Foto Kwitansi / Invoice Aset"
-                  helperText="Disimpan privat (CASH_RECEIPT, maks. 5 MB) — hanya via Signed URL <= 5 menit."
-                  maxFileSizeMB={5}
-                  allowedMimeTypes={["image/jpeg", "image/png", "image/webp", "application/pdf"]}
-                  stripExif={false}
-                  optimizeWebP={false}
-                  enableImageStudio={false}
-                  disabled={uploadingProof || !accessToken || !activeTenantId}
-                  onUpload={handleProofUpload}
-                  onUploaded={(res) => {
-                    setProofAssetId(res.id);
-                    setDirty(true);
-                    setFeedback({ kind: "success", text: "Bukti pembelian berhasil diunggah ke penyimpanan privat." });
-                  }}
-                />
-              )}
+              <PrivateAssetUploadField
+                auth={auth}
+                uploadKind="CASH_RECEIPT"
+                assetKinds={["CASH_RECEIPT", "PAYMENT_PROOF"]}
+                selectedAssetId={proofAssetId}
+                valueLabel="Foto Kwitansi / Invoice Aset"
+                helperText="Disimpan privat (CASH_RECEIPT) — hanya via Signed URL <= 5 menit."
+                onSelected={(res) => {
+                  setProofAssetId(res.id);
+                  setDirty(true);
+                  setFeedback({ kind: "success", text: "Bukti pembelian berhasil dipilih/diunggah ke penyimpanan privat." });
+                }}
+                onRemove={() => {
+                  setProofAssetId(null);
+                  setDirty(true);
+                }}
+                onError={(msg) => setFeedback({ kind: "error", text: msg })}
+              />
             </SurfaceCard>
           </div>
 
@@ -422,7 +402,7 @@ export function CapexFormPage({ capexId }: { capexId?: string }) {
                     </>
                   ) : null}
                 </dl>
-                <ActionButton type="submit" disabled={saveMut.isPending || uploadingProof || !depPreview.valid} className="min-h-10 w-full">
+                <ActionButton type="submit" disabled={saveMut.isPending || !depPreview.valid} className="min-h-10 w-full">
                   {saveMut.isPending ? "Menyimpan..." : isEdit ? "Simpan Perubahan" : "Simpan Aset CapEx"}
                 </ActionButton>
               </SurfaceCard>

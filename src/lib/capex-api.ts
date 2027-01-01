@@ -1,4 +1,5 @@
 import { tenantRequest, type TenantAuthOptions } from "./api-client";
+import { uploadPrivateAssetToStorage } from "./private-assets-api";
 import type { components } from "@/types/api";
 
 export type CapexAssetDto = components["schemas"]["CapexDto"];
@@ -189,26 +190,6 @@ export async function uploadCapexProofToStorage(
   auth: TenantAuthOptions,
   file: File,
 ): Promise<string> {
-  const presign = await tenantRequest<{ asset_id: string; upload_url: string }>(
-    "/assets/presign-upload",
-    {
-      method: "POST",
-      body: JSON.stringify({
-        asset_kind: "CASH_RECEIPT",
-        file_name: file.name,
-        mime_type: file.type || "image/jpeg",
-        size_bytes: file.size,
-      }),
-    },
-    auth,
-  );
-  const putRes = await fetch(presign.data.upload_url, {
-    method: "PUT",
-    headers: { "Content-Type": file.type || "image/jpeg" },
-    body: file,
-  });
-  if (!putRes.ok) {
-    throw new Error("Gagal mengunggah bukti pembelian ke penyimpanan privat.");
-  }
-  return presign.data.asset_id;
+  const { assetId } = await uploadPrivateAssetToStorage(auth, file, "CASH_RECEIPT");
+  return assetId;
 }

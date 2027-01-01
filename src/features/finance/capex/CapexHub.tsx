@@ -72,14 +72,29 @@ export function CapexHub() {
   });
 
   async function handleRefresh() {
+    if (refreshing) return;
     setRefreshing(true);
+    setFeedback(null);
     try {
       await Promise.all([
-        qc.invalidateQueries({ queryKey: ["finance", "capex"] }),
-        qc.invalidateQueries({ queryKey: ["finance", "capex-summary"] }),
-        qc.invalidateQueries({ queryKey: ["finance", "capex-categories"] }),
-        qc.invalidateQueries({ queryKey: ["finance", "capex-dep-preview"] }),
+        qc.refetchQueries({ queryKey: ["finance", "capex-summary"], type: "active" }, { throwOnError: true }),
+        qc.refetchQueries({ queryKey: ["finance", "capex"], type: "active" }, { throwOnError: true }),
+        qc.refetchQueries({ queryKey: ["finance", "capex-categories"], type: "active" }, { throwOnError: true }),
+        qc.refetchQueries({ queryKey: ["finance", "capex-dep-preview"], type: "active" }, { throwOnError: true }),
+        qc.refetchQueries({ queryKey: ["fin-gl", "dep"], type: "active" }, { throwOnError: true }),
+        qc.refetchQueries({ queryKey: ["rbac-me"], type: "active" }, { throwOnError: true }),
       ]);
+      const ts = new Date().toLocaleTimeString("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+      setFeedback({ kind: "success", text: `Data CapEx & ROI diperbarui (${ts}).` });
+    } catch (err) {
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Gagal memuat ulang data CapEx & ROI.",
+      });
     } finally {
       setRefreshing(false);
     }
@@ -112,8 +127,8 @@ export function CapexHub() {
         />
         <div className="flex flex-wrap items-center gap-2">
           <ActionButton variant="secondary" onClick={() => void handleRefresh()} disabled={refreshing}>
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-            Muat Ulang
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+            {refreshing ? "Memuat..." : "Muat Ulang"}
           </ActionButton>
           <ActionButton variant="secondary" onClick={toggleFullscreen}>
             {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}

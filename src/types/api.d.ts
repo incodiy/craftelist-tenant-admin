@@ -4949,6 +4949,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar galeri aset privat ter-paginasi sesuai peran akun (Signed URL <= 5 menit) */
+        get: operations["listPrivateAssets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assets/upload-url": {
         parameters: {
             query?: never;
@@ -10406,6 +10423,30 @@ export interface components {
                 signed_url: string;
                 expires_in_seconds: number;
             };
+        };
+        PrivateAssetLibraryItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            asset_kind: "CASH_RECEIPT" | "PAYMENT_PROOF" | "INVOICE_PDF";
+            label: string;
+            category_label: string;
+            mime_type?: string | null;
+            size_bytes?: number | null;
+            signed_url: string;
+            expires_in_seconds: number;
+            is_mine: boolean;
+            linked_entity_type?: string | null;
+            linked_entity_label?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        PrivateAssetLibraryListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PrivateAssetLibraryItemDto"][];
+            meta?: components["schemas"]["PaginatedMeta"];
         };
         NotificationLogDto: {
             /** Format: uuid */
@@ -21337,6 +21378,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UploadUrlEnvelope"];
                 };
+            };
+        };
+    };
+    listPrivateAssets: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+                /** @description Dipisahkan koma: CASH_RECEIPT, PAYMENT_PROOF, INVOICE_PDF */
+                asset_kinds?: string;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateAssetLibraryListEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
