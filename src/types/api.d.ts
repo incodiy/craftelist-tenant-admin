@@ -987,7 +987,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Provision default bakery CoA and 16 canonical mapping rules */
+        /** Provision default bakery CoA and 18 canonical mapping rules */
         post: operations["provisionFinanceGlCoa"];
         delete?: never;
         options?: never;
@@ -1054,7 +1054,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List 16 event mapping rules */
+        /** List 18 event mapping rules */
         get: operations["listFinanceGlMappings"];
         put?: never;
         /** Upsert event mapping rule */
@@ -1117,6 +1117,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance/gl/year-end-close/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview net income closing balance for a fiscal year */
+        get: operations["previewFinanceGlYearEndClose"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/year-end-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List year-end closing runs */
+        get: operations["listFinanceGlYearEndCloses"];
+        put?: never;
+        /** Execute year-end closing into retained earnings (3300) */
+        post: operations["runFinanceGlYearEndClose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finance/gl/journals": {
         parameters: {
             query?: never;
@@ -1124,11 +1159,45 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List journal entries with lines */
+        /** List journal entries with filters, pagination, and lines */
         get: operations["listFinanceGlJournals"];
         put?: never;
         /** Create balanced business journal entry (PRIBADI strictly forbidden) */
         post: operations["createFinanceGlJournal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/journals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a DRAFT journal entry (POSTED/REVERSED blocked) */
+        delete: operations["deleteFinanceGlDraftJournal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/gl/journals/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post a DRAFT journal entry (checks fiscal period OPEN) */
+        post: operations["postFinanceGlDraftJournal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1144,7 +1213,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create reversing journal entry (append-only) */
+        /** Create reversing journal entry with mandatory reason (append-only) */
         post: operations["reverseFinanceGlJournal"];
         delete?: never;
         options?: never;
@@ -1229,7 +1298,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Get single recurring expense detail */
+        get: operations["getFinanceGlRecurringExpense"];
         put?: never;
         post?: never;
         /** Soft-delete recurring expense */
@@ -9931,6 +10001,9 @@ export interface components {
             can_view_capex: boolean;
             can_manage_capex: boolean;
             can_dispose_capex: boolean;
+            can_view_gl: boolean;
+            can_manage_gl: boolean;
+            can_close_period: boolean;
             assigned_outlet_ids: string[];
         };
         MyPromoPermissionsEnvelope: {
@@ -11348,6 +11421,7 @@ export interface components {
             credit_account_id: string;
             credit_account_code: string;
             credit_account_name: string;
+            wiring_status: string;
         };
         UpsertMappingRuleRequest: {
             event_type: string;
@@ -11374,9 +11448,10 @@ export interface components {
             gl_cutover_status: string;
             inventory_lots_value: string;
             capex_assets_cost: string;
-            capex_accumulated_depreciation?: string;
-            capex_net_book_value?: string;
+            capex_accumulated_depreciation: string;
+            capex_net_book_value: string;
             unpaid_tempo_po_amount: string;
+            unpaid_b2b_receivables_amount: string;
             active_cash_advances: string;
             unsettled_gateway_amount: string;
         };
@@ -11419,6 +11494,12 @@ export interface components {
             credit: string;
             memo?: string | null;
         };
+        ReverseJournalRequest: {
+            reason: string;
+            /** Format: date */
+            reversal_date?: string | null;
+            idempotency_key?: string | null;
+        };
         JournalEntryDto: {
             /** Format: uuid */
             id: string;
@@ -11429,7 +11510,12 @@ export interface components {
             status: string;
             /** Format: uuid */
             reversal_of_entry_id?: string | null;
+            reversal_reason?: string | null;
             description: string;
+            total_amount: string;
+            /** Format: uuid */
+            created_by_user_id?: string | null;
+            created_by_name?: string | null;
             /** Format: date-time */
             posted_at?: string | null;
             /** Format: date-time */
@@ -11445,6 +11531,42 @@ export interface components {
             total_debit: string;
             total_credit: string;
             ending_balance: string;
+        };
+        TrialBalanceSummaryDto: {
+            total_debit: string;
+            total_credit: string;
+            is_balanced: boolean;
+            accounts_count: number;
+        };
+        TrialBalancePayloadDto: {
+            rows: components["schemas"]["TrialBalanceRowDto"][];
+            summary: components["schemas"]["TrialBalanceSummaryDto"];
+        };
+        YearEndClosingPreviewDto: {
+            fiscal_year: number;
+            already_closed: boolean;
+            total_revenue: string;
+            total_expense: string;
+            net_income: string;
+            open_periods_count: number;
+            accounts_count: number;
+        };
+        YearEndClosingRunDto: {
+            /** Format: uuid */
+            id: string;
+            fiscal_year: number;
+            /** Format: uuid */
+            journal_entry_id: string;
+            net_income: string;
+            /** Format: uuid */
+            closed_by_user_id: string;
+            closed_by_name?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        RunYearEndClosingRequest: {
+            fiscal_year: number;
+            idempotency_key: string;
         };
         InventoryGlReconciliationDto: {
             inventory_lots_value: string;
@@ -11478,6 +11600,9 @@ export interface components {
         };
         PayReceivableRequest: {
             amount: string;
+            /** Format: uuid */
+            payment_method_id?: string | null;
+            notes?: string | null;
         };
         AssetDepreciationRunDto: {
             /** Format: uuid */
@@ -11592,12 +11717,37 @@ export interface components {
             success: true;
             message: string;
             data: components["schemas"]["JournalEntryDto"][];
+            meta: components["schemas"]["PaginatedMeta"];
         };
-        TrialBalanceListEnvelope: {
+        TrialBalanceResponseEnvelope: {
             /** @constant */
             success: true;
             message: string;
-            data: components["schemas"]["TrialBalanceRowDto"][];
+            data: components["schemas"]["TrialBalancePayloadDto"];
+        };
+        YearEndClosingPreviewEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["YearEndClosingPreviewDto"];
+        };
+        YearEndClosingRunEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["YearEndClosingRunDto"];
+        };
+        YearEndClosingRunListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["YearEndClosingRunDto"][];
+        };
+        RecurringExpenseEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["RecurringExpenseDto"];
         };
         InventoryGlReconciliationEnvelope: {
             /** @constant */
@@ -13751,6 +13901,8 @@ export interface operations {
     getFinanceGlAccountLedger: {
         parameters: {
             query?: {
+                date_from?: string;
+                date_to?: string;
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
             };
@@ -13885,9 +14037,84 @@ export interface operations {
             };
         };
     };
-    listFinanceGlJournals: {
+    previewFinanceGlYearEndClose: {
+        parameters: {
+            query: {
+                fiscal_year: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Year-end closing preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearEndClosingPreviewEnvelope"];
+                };
+            };
+        };
+    };
+    listFinanceGlYearEndCloses: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Year-end closing history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearEndClosingRunListEnvelope"];
+                };
+            };
+        };
+    };
+    runFinanceGlYearEndClose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunYearEndClosingRequest"];
+            };
+        };
+        responses: {
+            /** @description Year-end closing executed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearEndClosingRunEnvelope"];
+                };
+            };
+        };
+    };
+    listFinanceGlJournals: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["PageParam"];
+                per_page?: components["parameters"]["PerPageParam"];
+                date_from?: string;
+                date_to?: string;
+                status?: "DRAFT" | "POSTED" | "REVERSED";
+                entry_source?: string;
+                search?: string;
+                outlet_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -13929,7 +14156,7 @@ export interface operations {
             };
         };
     };
-    reverseFinanceGlJournal: {
+    deleteFinanceGlDraftJournal: {
         parameters: {
             query?: never;
             header?: never;
@@ -13939,6 +14166,38 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    postFinanceGlDraftJournal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    reverseFinanceGlJournal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseJournalRequest"];
+            };
+        };
         responses: {
             /** @description Reversal created */
             201: {
@@ -13953,7 +14212,11 @@ export interface operations {
     };
     getFinanceGlTrialBalance: {
         parameters: {
-            query?: never;
+            query?: {
+                date_from?: string;
+                date_to?: string;
+                outlet_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -13966,14 +14229,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TrialBalanceListEnvelope"];
+                    "application/json": components["schemas"]["TrialBalanceResponseEnvelope"];
                 };
             };
         };
     };
     getFinanceGlInventoryReconciliation: {
         parameters: {
-            query?: never;
+            query?: {
+                outlet_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -14073,6 +14338,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HrIdEnvelope"];
+                };
+            };
+        };
+    };
+    getFinanceGlRecurringExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recurring expense detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringExpenseEnvelope"];
                 };
             };
         };

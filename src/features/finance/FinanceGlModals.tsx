@@ -14,6 +14,7 @@ import {
   type AccountMappingRuleDto,
   type ChartOfAccountDto,
 } from "@/lib/finance-gl-api";
+import { glAccountTypeLabel, glEventLabel } from "@/lib/gl-utils";
 import type { TenantAuthOptions } from "@/lib/api-client";
 
 export function CoaFormModal({
@@ -130,11 +131,11 @@ export function CoaFormModal({
               value={accountType}
               onChange={setAccountType}
               options={[
-                { value: "ASSET", label: "ASSET" },
-                { value: "LIABILITY", label: "LIABILITY" },
-                { value: "EQUITY", label: "EQUITY" },
-                { value: "REVENUE", label: "REVENUE" },
-                { value: "EXPENSE", label: "EXPENSE" },
+                { value: "ASSET", label: glAccountTypeLabel("ASSET") },
+                { value: "LIABILITY", label: glAccountTypeLabel("LIABILITY") },
+                { value: "EQUITY", label: glAccountTypeLabel("EQUITY") },
+                { value: "REVENUE", label: glAccountTypeLabel("REVENUE") },
+                { value: "EXPENSE", label: glAccountTypeLabel("EXPENSE") },
               ]}
             />
             <CraftSelect
@@ -143,8 +144,8 @@ export function CoaFormModal({
               value={normalBalance}
               onChange={setNormalBalance}
               options={[
-                { value: "DEBIT", label: "DEBIT" },
-                { value: "CREDIT", label: "CREDIT" },
+                { value: "DEBIT", label: "Debit" },
+                { value: "CREDIT", label: "Kredit" },
               ]}
             />
           </div>
@@ -213,8 +214,8 @@ export function MappingRuleModal({
       open={Boolean(mapping)}
       onClose={onClose}
       maxWidthClass="max-w-md"
-      title={mapping ? `Ubah Mapping: ${mapping.event_type}` : "Ubah Mapping"}
-      subtitle="Pilih akun debit & kredit yang digunakan saat event bisnis memposting jurnal otomatis."
+      title={mapping ? `Ubah Mapping: ${glEventLabel(mapping.event_type)}` : "Ubah Mapping"}
+      subtitle={mapping ? `Kode event: ${mapping.event_type}. Pilih akun debit & kredit untuk jurnal otomatis.` : "Pilih akun debit & kredit yang digunakan saat event bisnis memposting jurnal otomatis."}
     >
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); mut.mutate(); }} className="space-y-3">
         <CraftSelect id="map-dr" label="Akun Debit" value={drId} onChange={setDrId} options={accOpts} />

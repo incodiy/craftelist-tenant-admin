@@ -1,8 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import {
   ActionButton,
+  CraftDateInput,
   DetailDrawer,
   DetailKeyValueGrid,
   ErrorState,
@@ -10,6 +12,7 @@ import {
   SkeletonBlock,
   StatusBadge,
 } from "@craftelist/ui/primitives";
+import { FinancePaginationBar } from "@/features/finance/FinancePaginationBar";
 import type { TenantAuthOptions } from "@/lib/api-client";
 export { CashLedgerDetailDrawer } from "./CashLedgerDetailDrawer";
 import {
@@ -21,17 +24,22 @@ import {
   type JournalEntryDto,
   type TrialBalanceRowDto,
 } from "@/lib/finance-gl-api";
+import { glAccountTypeLabel, glSourceLabel, glStatusMeta } from "@/lib/gl-utils";
 
 export function JournalDetailDrawer({
   entry,
   onClose,
+  onPostDraft,
+  onDeleteDraft,
   onReverse,
-  reversing,
+  busy,
 }: {
   entry: JournalEntryDto | null;
   onClose: () => void;
-  onReverse?: (id: string) => void;
-  reversing?: boolean;
+  onPostDraft?: (entry: JournalEntryDto) => void;
+  onDeleteDraft?: (entry: JournalEntryDto) => void;
+  onReverse?: (entry: JournalEntryDto) => void;
+  busy?: boolean;
 }) {
   const totalDr = entry
     ? entry.lines.reduce((acc, l) => acc + Number(l.debit || 0), 0)
@@ -39,6 +47,7 @@ export function JournalDetailDrawer({
   const totalCr = entry
     ? entry.lines.reduce((acc, l) => acc + Number(l.credit || 0), 0)
     : 0;
+  const stMeta = entry ? glStatusMeta(entry.status) : null;
 
   return (
     <DetailDrawer
@@ -47,23 +56,21 @@ export function JournalDetailDrawer({
       maxWidthClass="max-w-2xl"
       title={entry ? `Jurnal ${entry.entry_no}` : "Detail Jurnal"}
       subtitle={entry?.description}
-      badge={
-        entry ? (
-          <StatusBadge
-            label={entry.status}
-            tone={entry.status === "POSTED" ? "success" : entry.status === "REVERSED" ? "warning" : "neutral"}
-            dot
-          />
-        ) : null
-      }
+      badge={stMeta ? <StatusBadge label={stMeta.label} tone={stMeta.tone} dot /> : null}
       footer={
         <>
+          {entry?.status === "DRAFT" && onDeleteDraft ? (
+            <ActionButton variant="secondary" disabled={busy} onClick={() => onDeleteDraft(entry)}>
+              Hapus Draf
+            </ActionButton>
+          ) : null}
+          {entry?.status === "DRAFT" && onPostDraft ? (
+            <ActionButton disabled={busy} onClick={() => onPostDraft(entry)}>
+              Posting Jurnal
+            </ActionButton>
+          ) : null}
           {entry?.status === "POSTED" && onReverse ? (
-            <ActionButton
-              variant="secondary"
-              disabled={reversing}
-              onClick={() => onReverse(entry.id)}
-            >
+            <ActionButton variant="secondary" disabled={busy} onClick={() => onReverse(entry)}>
               Buat Reversal
             </ActionButton>
           ) : null}
@@ -78,9 +85,14 @@ export function JournalDetailDrawer({
           <DetailKeyValueGrid
             items={[
               { label: "Tanggal Jurnal", value: entry.entry_date, mono: true },
-              { label: "Sumber Transaksi", value: entry.entry_source, mono: true },
+              { label: "Sumber Transaksi", value: glSourceLabel(entry.entry_source) },
+              { label: "Dibuat Oleh", value: entry.created_by_name ?? "Sistem Otomatis" },
+              { label: "Total Jurnal", value: formatIdr(entry.total_amount ?? String(totalDr)), mono: true },
               { label: "Waktu Posting", value: entry.posted_at ? new Date(entry.posted_at).toLocaleString("id-ID") : null, mono: true },
               { label: "Pembalikan Dari", value: entry.reversal_of_entry_id, mono: true },
+              ...(entry.reversal_reason
+                ? [{ label: "Alasan Pembalikan", value: entry.reversal_reason, fullWidth: true }]
+                : []),
             ]}
           />
 
@@ -132,16 +144,35 @@ export function AccountLedgerDrawer({
   auth,
   account,
   onClose,
+  onOpenJournal,
 }: {
   auth: TenantAuthOptions;
   account: TrialBalanceRowDto | null;
   onClose: () => void;
+  onOpenJournal?: (entryNo: string) => void;
 }) {
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(20);
+
+  useEffect(() => {
+    setPage(1);
+  }, [account?.account_id]);
+
   const q = useQuery({
-    queryKey: ["fin-gl", "account-ledger", auth.tenantId, account?.account_id],
-    queryFn: () => getAccountLedger(auth, account!.account_id, 1, 50),
+    queryKey: ["fin-gl", "account-ledger", auth.tenantId, account?.account_id, dateFrom, dateTo, page, perPage],
+    queryFn: () =>
+      getAccountLedger(auth, account!.account_id, {
+        page,
+        perPage,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
+      }),
     enabled: Boolean(auth.token && auth.tenantId && account?.account_id),
   });
+
+  const meta = q.data?.meta;
 
   return (
     <DetailDrawer
@@ -149,7 +180,11 @@ export function AccountLedgerDrawer({
       onClose={onClose}
       maxWidthClass="max-w-2xl"
       title={account ? `Buku Besar: ${account.code} — ${account.name}` : "Buku Besar Akun"}
-      subtitle={account ? `Tipe: ${account.account_type} · Saldo akhir: ${formatIdr(account.ending_balance)}` : undefined}
+      subtitle={
+        account
+          ? `Tipe: ${glAccountTypeLabel(account.account_type)} · Saldo akhir: ${formatIdr(account.ending_balance)}`
+          : undefined
+      }
       footer={<ActionButton variant="secondary" onClick={onClose}>Tutup</ActionButton>}
     >
       {account ? (
@@ -162,6 +197,23 @@ export function AccountLedgerDrawer({
               { label: "Saldo Akhir", value: formatIdr(account.ending_balance), mono: true },
             ]}
           />
+
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="w-40 space-y-1 text-xs">
+              <label htmlFor="al-from" className="block font-semibold text-[var(--text-muted)]">Dari</label>
+              <CraftDateInput id="al-from" value={dateFrom} onChange={(v) => { setDateFrom(v); setPage(1); }} />
+            </div>
+            <div className="w-40 space-y-1 text-xs">
+              <label htmlFor="al-to" className="block font-semibold text-[var(--text-muted)]">s.d.</label>
+              <CraftDateInput id="al-to" value={dateTo} onChange={(v) => { setDateTo(v); setPage(1); }} />
+            </div>
+            {(dateFrom || dateTo) ? (
+              <ActionButton variant="secondary" onClick={() => { setDateFrom(""); setDateTo(""); setPage(1); }}>
+                Reset
+              </ActionButton>
+            ) : null}
+          </div>
+
           {q.isLoading ? (
             <SkeletonBlock className="h-32 w-full" />
           ) : q.isError ? (
@@ -173,7 +225,12 @@ export function AccountLedgerDrawer({
           ) : (
             <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">
               {q.data.data.map((line) => (
-                <div key={line.line_id} className="grid gap-1.5 px-3.5 py-2.5 text-xs sm:grid-cols-[minmax(0,1fr)_120px_120px] sm:items-center">
+                <button
+                  key={line.line_id}
+                  type="button"
+                  onClick={() => onOpenJournal?.(line.entry_no)}
+                  className="grid w-full cursor-pointer gap-1.5 px-3.5 py-2.5 text-left text-xs transition hover:bg-[var(--surface-elevated)]/60 sm:grid-cols-[minmax(0,1fr)_120px_120px] sm:items-center"
+                >
                   <div className="min-w-0">
                     <p className="font-mono text-[11px] font-bold text-[var(--primary)]">
                       {line.entry_no} · {line.entry_date}
@@ -183,10 +240,22 @@ export function AccountLedgerDrawer({
                   </div>
                   <span className="font-mono tabular-nums sm:text-right">{Number(line.debit) > 0 ? formatIdr(line.debit) : "—"}</span>
                   <span className="font-mono tabular-nums sm:text-right">{Number(line.credit) > 0 ? formatIdr(line.credit) : "—"}</span>
-                </div>
+                </button>
               ))}
             </div>
           )}
+
+          {meta ? (
+            <FinancePaginationBar
+              idPrefix="al-drawer"
+              unitLabel="mutasi"
+              page={meta.current_page}
+              perPage={meta.per_page}
+              total={meta.total}
+              onPageChange={setPage}
+              onPerPageChange={setPerPage}
+            />
+          ) : null}
         </div>
       ) : null}
     </DetailDrawer>
