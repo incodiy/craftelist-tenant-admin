@@ -212,39 +212,3 @@ export const updateRecurringExpense = (
 
 export const deleteRecurringExpense = (auth: TenantAuthOptions, id: string) =>
   tenantRequest<null>(`/finance/gl/recurring-expenses/${id}`, { method: "DELETE" }, auth);
-
-export const listReceivables = (auth: TenantAuthOptions) =>
-  tenantRequest<CustomerReceivableDto[]>("/finance/gl/receivables", { method: "GET" }, auth);
-
-export const payReceivable = (
-  auth: TenantAuthOptions,
-  id: string,
-  body: components["schemas"]["PayReceivableRequest"],
-) =>
-  tenantRequest<null>(
-    `/finance/gl/receivables/${id}/pay`,
-    { method: "POST", body: JSON.stringify(body) },
-    auth,
-  );
-
-export const updateReceivable = (
-  auth: TenantAuthOptions,
-  id: string,
-  body: components["schemas"]["UpdateReceivableRequest"],
-) => tenantRequest<null>(`/finance/gl/receivables/${id}`, { method: "PATCH", body: JSON.stringify(body) }, auth);
-
-export const listGatewaySettlements = (auth: TenantAuthOptions) =>
-  tenantRequest<GatewaySettlementDto[]>("/finance/reconciliation/settlements", { method: "GET" }, auth);
-
-export const getGatewaySettlementDetail = (auth: TenantAuthOptions, id: string) =>
-  tenantRequest<GatewaySettlementDetailDto>(`/finance/reconciliation/settlements/${id}`, { method: "GET" }, auth);
-
-export const createGatewaySettlement = (
-  auth: TenantAuthOptions,
-  body: components["schemas"]["CreateGatewaySettlementRequest"],
-) =>
-  tenantRequest<{ id: string }>(
-    "/finance/reconciliation/settlements",
-    { method: "POST", body: JSON.stringify(body) },
-    auth,
-  );

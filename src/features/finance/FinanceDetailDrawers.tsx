@@ -17,10 +17,7 @@ import type { TenantAuthOptions } from "@/lib/api-client";
 export { CashLedgerDetailDrawer } from "./CashLedgerDetailDrawer";
 import {
   getAccountLedger,
-  getGatewaySettlementDetail,
   type AssetDepreciationRunDto,
-  type CustomerReceivableDto,
-  type GatewaySettlementDto,
   type JournalEntryDto,
   type TrialBalanceRowDto,
 } from "@/lib/finance-gl-api";
@@ -262,75 +259,6 @@ export function AccountLedgerDrawer({
   );
 }
 
-export function GatewaySettlementDetailDrawer({
-  auth,
-  settlement,
-  onClose,
-}: {
-  auth: TenantAuthOptions;
-  settlement: GatewaySettlementDto | null;
-  onClose: () => void;
-}) {
-  const q = useQuery({
-    queryKey: ["fin-recon", "settlement-detail", auth.tenantId, settlement?.id],
-    queryFn: () => getGatewaySettlementDetail(auth, settlement!.id),
-    enabled: Boolean(auth.token && auth.tenantId && settlement?.id),
-  });
-  const detail = q.data?.data;
-
-  return (
-    <DetailDrawer
-      open={Boolean(settlement)}
-      onClose={onClose}
-      maxWidthClass="max-w-2xl"
-      title={settlement ? `Settlement ${settlement.provider} · ${settlement.bank_reference}` : "Detail Settlement"}
-      subtitle={settlement ? `Tanggal pencairan bank: ${settlement.payout_date}` : undefined}
-      footer={<ActionButton variant="secondary" onClick={onClose}>Tutup</ActionButton>}
-    >
-      {settlement ? (
-        <div className="space-y-4">
-          <DetailKeyValueGrid
-            columns={3}
-            items={[
-              { label: "Bruto (Net Refund)", value: formatIdr(settlement.gross_amount), mono: true },
-              { label: "MDR + PPN", value: formatIdr(String(Number(settlement.total_mdr_fee) + Number(settlement.total_ppn_fee))), mono: true },
-              { label: "Diterima Bersih", value: formatIdr(settlement.net_received), mono: true },
-              { label: "Selisih Bank", value: formatIdr(settlement.variance_amount), mono: true },
-              { label: "Jumlah Baris Item", value: `${settlement.items_count} item`, mono: true },
-              { label: "ID Jurnal GL", value: settlement.journal_entry_id, mono: true },
-            ]}
-          />
-          {q.isLoading ? (
-            <SkeletonBlock className="h-28 w-full" />
-          ) : q.isError ? (
-            <ErrorState message={q.error.message} onRetry={() => void q.refetch()} />
-          ) : detail && detail.items.length > 0 ? (
-            <div className="space-y-2">
-              <h3 className="text-xs font-bold uppercase tracking-wide">Rincian Item Clearing</h3>
-              <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">
-                {detail.items.map((it) => (
-                  <div key={it.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
-                    <div className="space-y-0.5">
-                      <StatusBadge label={it.item_kind} tone={it.item_kind === "PAYMENT" ? "success" : "warning"} />
-                      {it.memo ? <p className="text-[11px] text-[var(--text-muted)]">{it.memo}</p> : null}
-                    </div>
-                    <div className="text-right font-mono tabular-nums">
-                      <p className="font-bold text-[var(--text)]">{formatIdr(it.gross_amount)}</p>
-                      <p className="text-[10px] text-[var(--text-muted)]">
-                        MDR {formatIdr(it.fee_amount)} · PPN {formatIdr(it.ppn_fee_amount)}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-    </DetailDrawer>
-  );
-}
-
 export function DepreciationDetailDrawer({
   run,
   onClose,
@@ -355,51 +283,6 @@ export function DepreciationDetailDrawer({
             { label: "Periode Fiskal", value: `${run.period_year}-${String(run.period_month).padStart(2, "0")}`, mono: true },
             { label: "Nominal Penyusutan", value: formatIdr(run.amount), mono: true },
             { label: "ID Jurnal GL", value: run.journal_entry_id, mono: true },
-          ]}
-        />
-      ) : null}
-    </DetailDrawer>
-  );
-}
-
-export function ReceivableDetailDrawer({
-  receivable,
-  onClose,
-}: {
-  receivable: CustomerReceivableDto | null;
-  onClose: () => void;
-}) {
-  const remaining = receivable
-    ? Math.max(0, Number(receivable.total_amount) - Number(receivable.paid_amount))
-    : 0;
-
-  return (
-    <DetailDrawer
-      open={Boolean(receivable)}
-      onClose={onClose}
-      maxWidthClass="max-w-md"
-      title={receivable ? `Invoice B2B ${receivable.invoice_no}` : "Detail Piutang"}
-      subtitle={receivable?.customer_name}
-      badge={
-        receivable ? (
-          <StatusBadge
-            label={receivable.status}
-            tone={receivable.status === "PAID" ? "success" : receivable.status === "OVERDUE" ? "danger" : "warning"}
-            dot
-          />
-        ) : null
-      }
-      footer={<ActionButton variant="secondary" onClick={onClose}>Tutup</ActionButton>}
-    >
-      {receivable ? (
-        <DetailKeyValueGrid
-          items={[
-            { label: "Klien B2B", value: receivable.customer_name },
-            { label: "Jatuh Tempo", value: receivable.due_date, mono: true },
-            { label: "Total Tagihan", value: formatIdr(receivable.total_amount), mono: true },
-            { label: "Sudah Dibayar", value: formatIdr(receivable.paid_amount), mono: true },
-            { label: "Sisa Piutang", value: formatIdr(String(remaining)), mono: true, fullWidth: true },
-            { label: "Catatan", value: receivable.notes, fullWidth: true },
           ]}
         />
       ) : null}
