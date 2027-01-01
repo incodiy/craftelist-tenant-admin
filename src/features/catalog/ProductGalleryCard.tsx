@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useMemo, useState, useEffect } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CraftMediaProvider } from "@craftelist/ui/media";
 import { ActionButton, ErrorState, SkeletonBlock, SurfaceCard } from "@craftelist/ui/primitives";
@@ -17,10 +17,14 @@ const CraftMultiImageGallery = dynamic(
 export function ProductGalleryCard({
   auth,
   productId,
+  disabled = false,
+  onPrimaryImageChanged,
   onFeedback,
 }: {
   auth: TenantAuthOptions;
   productId: string;
+  disabled?: boolean;
+  onPrimaryImageChanged?: (assetId: string | null, publicUrl: string | null) => void;
   onFeedback: (msg: { kind: "success" | "error"; text: string }) => void;
 }) {
   const qc = useQueryClient();
@@ -28,6 +32,7 @@ export function ProductGalleryCard({
   const [urls, setUrls] = useState<string[]>([]);
   const [urlToAssetId, setUrlToAssetId] = useState<Map<string, string>>(new Map());
   const [dirty, setDirty] = useState(false);
+  const initializedProductRef = useRef<string | null>(null);
 
   const galleryQ = useQuery({
     queryKey: ["tenant", "product-images", auth.tenantId, productId],
@@ -41,15 +46,24 @@ export function ProductGalleryCard({
     enabled,
   });
 
+  // Always merge newly fetched asset URLs into lookup map without clobbering unsaved gallery order.
   useEffect(() => {
-    const rows = galleryQ.data?.data ?? [];
-    setUrls(rows.map((r) => r.public_url));
-    const map = new Map<string, string>();
-    for (const r of rows) map.set(r.public_url, r.media_asset_id);
-    for (const m of mediaQ.data?.data ?? []) map.set(m.public_url, m.id);
-    setUrlToAssetId(map);
-    setDirty(false);
+    setUrlToAssetId((prev) => {
+      const next = new Map(prev);
+      for (const r of galleryQ.data?.data ?? []) next.set(r.public_url, r.media_asset_id);
+      for (const m of mediaQ.data?.data ?? []) next.set(m.public_url, m.id);
+      return next;
+    });
   }, [galleryQ.data, mediaQ.data]);
+
+  // Only hydrate gallery order on initial load per productId or when clean (never lose dirty edits on refetch!).
+  useEffect(() => {
+    if (!galleryQ.data?.data) return;
+    if (dirty && initializedProductRef.current === productId) return;
+    setUrls(galleryQ.data.data.map((r) => r.public_url));
+    initializedProductRef.current = productId;
+    setDirty(false);
+  }, [galleryQ.data, productId, dirty]);
 
   const cavadiaConfig = useMemo(
     () => ({
@@ -102,10 +116,14 @@ export function ProductGalleryCard({
         );
       return replaceProductImages(auth, productId, items);
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       setDirty(false);
-      onFeedback({ kind: "success", text: "Galeri multi-foto produk berhasil disimpan." });
+      const saved = res?.data ?? [];
+      const primary = saved.find((r) => r.is_primary) ?? saved[0] ?? null;
+      onPrimaryImageChanged?.(primary?.media_asset_id ?? null, primary?.public_url ?? null);
+      onFeedback({ kind: "success", text: "Galeri multi-foto produk berhasil disimpan & cover utama disinkronkan." });
       void qc.invalidateQueries({ queryKey: ["tenant", "product-images", auth.tenantId, productId] });
+      void qc.invalidateQueries({ queryKey: ["tenant", "product-detail", auth.tenantId, productId] });
       void qc.invalidateQueries({ queryKey: ["tenant", "products"] });
     },
     onError: (e) =>
@@ -121,19 +139,22 @@ export function ProductGalleryCard({
         <div>
           <h2 className="text-sm font-bold text-[var(--text)]">Galeri Multi-Foto Storefront</h2>
           <p className="text-xs text-[var(--text-muted)]">
-            Atur hingga 12 foto produk. Foto urutan pertama otomatis menjadi cover utama.
+            Atur hingga 12 foto produk. Foto urutan pertama otomatis menjadi cover utama di POS &amp; Storefront.
           </p>
         </div>
-        <ActionButton
-          type="button"
-          disabled={!dirty || saveMut.isPending}
-          onClick={() => saveMut.mutate()}
-          className="min-h-9 text-xs"
-        >
-          {saveMut.isPending ? "Menyimpan..." : "Simpan Galeri"}
-        </ActionButton>
+        {!disabled ? (
+          <ActionButton
+            type="button"
+            disabled={!dirty || saveMut.isPending}
+            onClick={() => saveMut.mutate()}
+            className="min-h-9 text-xs"
+          >
+            {saveMut.isPending ? "Menyimpan..." : dirty ? "Simpan Galeri •" : "Simpan Galeri"}
+          </ActionButton>
+        ) : null}
       </div>
 
+      {mediaQ.isError ? <ErrorState message={mediaQ.error.message} onRetry={() => void mediaQ.refetch()} /> : null}
       {galleryQ.isLoading ? (
         <SkeletonBlock className="h-36 w-full rounded-xl" />
       ) : galleryQ.isError ? (
@@ -143,11 +164,12 @@ export function ProductGalleryCard({
           <CraftMultiImageGallery
             images={urls}
             onChange={(next) => {
+              if (disabled) return;
               setUrls(next);
               setDirty(true);
             }}
             enablePrimaryBadge
-            enableReorder
+            enableReorder={!disabled}
             enableDirectUrl={false}
             maxImages={12}
             title_id="Urutan Foto Produk"

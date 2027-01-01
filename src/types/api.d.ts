@@ -2281,6 +2281,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/inventory-items/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan jumlah item persediaan global bebas filter tabel */
+        get: operations["getInventoryItemsSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory-items/check-sku": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cek keunikan kode SKU item persediaan (case-insensitive) */
+        get: operations["checkInventoryItemSku"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/inventory-items/{id}": {
         parameters: {
             query?: never;
@@ -2346,6 +2380,40 @@ export interface paths {
         put?: never;
         /** Membuat produk katalog non-resep / dasar */
         post: operations["createProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan KPI produk katalog global (terikat RBAC catalog.view_costs) */
+        get: operations["getProductsSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/check-slug": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Validasi & cek keunikan slug produk storefront */
+        get: operations["checkProductSlug"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2467,7 +2535,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Detail satu grup modifier */
+        get: operations["getModifierGroup"];
         put?: never;
         post?: never;
         /** Soft-delete grup modifier */
@@ -2496,6 +2565,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/modifiers/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan jumlah grup dan opsi modifier global */
+        get: operations["getModifiersSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/modifiers/{id}": {
         parameters: {
             query?: never;
@@ -2503,7 +2589,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Detail satu opsi modifier beserta info bahan & biaya (RBAC) */
+        get: operations["getProductModifier"];
         put?: never;
         post?: never;
         /** Soft-delete modifier */
@@ -5565,6 +5652,8 @@ export interface components {
         InventoryItemDto: components["schemas"]["InventoryItemRequest"] & {
             /** Format: uuid */
             id: string;
+            cost_visible: boolean;
+            reference_unit_cost?: string | null;
             image_url?: string | null;
             base_unit_code?: string;
             base_unit_name?: string;
@@ -5575,6 +5664,57 @@ export interface components {
             /** Format: uuid */
             preferred_supplier_id?: string | null;
             preferred_supplier_name?: string | null;
+        };
+        InventoryItemSummaryDto: {
+            total: number;
+            raw_material: number;
+            packaging: number;
+            sub_recipe: number;
+            finished_good: number;
+        };
+        InventoryItemSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["InventoryItemSummaryDto"];
+        };
+        ProductSummaryDto: {
+            total: number;
+            published: number;
+            draft: number;
+            variants_total: number;
+            margin_eroded: number;
+            preorder: number;
+            ready_stock: number;
+            cost_visible: boolean;
+        };
+        ProductSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ProductSummaryDto"];
+        };
+        ModifierSummaryDto: {
+            groups_total: number;
+            modifiers_total: number;
+            stock_linked_total: number;
+        };
+        ModifierSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ModifierSummaryDto"];
+        };
+        AvailabilityCheckDto: {
+            value: string;
+            is_available: boolean;
+            conflict_label?: string | null;
+        };
+        AvailabilityCheckEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["AvailabilityCheckDto"];
         };
         InventoryItemEnvelope: {
             /** @constant */
@@ -5656,6 +5796,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             image_public_url?: string | null;
+            /** Format: uuid */
+            source_plan_id?: string | null;
             variants: components["schemas"]["ProductVariantDto"][];
         };
         ProductEnvelope: {
@@ -5784,6 +5926,10 @@ export interface components {
         ModifierDto: components["schemas"]["ModifierRequest"] & {
             /** Format: uuid */
             id: string;
+            linked_item_sku?: string | null;
+            linked_item_name?: string | null;
+            linked_unit_code?: string | null;
+            linked_unit_cost?: string | null;
         };
         ModifierListEnvelope: {
             /** @constant */
@@ -7933,6 +8079,8 @@ export interface components {
             can_manage_outlet: boolean;
             can_manage_global: boolean;
             can_view_margin: boolean;
+            can_view_catalog_costs: boolean;
+            can_manage_catalog: boolean;
             assigned_outlet_ids: string[];
         };
         MyPromoPermissionsEnvelope: {
@@ -14299,6 +14447,10 @@ export interface operations {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
                 item_type?: "RAW_MATERIAL" | "PACKAGING" | "SUB_RECIPE" | "FINISHED_GOOD";
+                exclude_type?: "RAW_MATERIAL" | "PACKAGING" | "SUB_RECIPE" | "FINISHED_GOOD";
+                category_id?: string;
+                search?: string;
+                ids?: string;
             };
             header?: never;
             path?: never;
@@ -14337,6 +14489,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryItemEnvelope"];
+                };
+            };
+        };
+    };
+    getInventoryItemsSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryItemSummaryEnvelope"];
+                };
+            };
+        };
+    };
+    checkInventoryItemSku: {
+        parameters: {
+            query: {
+                sku: string;
+                exclude_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityCheckEnvelope"];
                 };
             };
         };
@@ -14473,6 +14668,8 @@ export interface operations {
                 fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
                 outlet_id?: string;
                 in_stock_only?: boolean;
+                is_published_storefront?: boolean;
+                has_margin_erosion?: boolean;
             };
             header?: never;
             path?: never;
@@ -14511,6 +14708,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductEnvelope"];
+                };
+            };
+        };
+    };
+    getProductsSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductSummaryEnvelope"];
+                };
+            };
+        };
+    };
+    checkProductSlug: {
+        parameters: {
+            query: {
+                slug: string;
+                exclude_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityCheckEnvelope"];
                 };
             };
         };
@@ -14745,12 +14985,7 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
-                q?: string;
-                category_id?: string;
-                barcode?: string;
-                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
-                outlet_id?: string;
-                in_stock_only?: boolean;
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -14784,6 +15019,28 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModifierGroupEnvelope"];
+                };
+            };
+        };
+    };
+    getModifierGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14839,6 +15096,8 @@ export interface operations {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
                 modifier_group_id?: string;
+                search?: string;
+                stock_linked?: boolean;
             };
             header?: never;
             path?: never;
@@ -14872,6 +15131,48 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModifierEnvelope"];
+                };
+            };
+        };
+    };
+    getModifiersSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModifierSummaryEnvelope"];
+                };
+            };
+        };
+    };
+    getProductModifier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

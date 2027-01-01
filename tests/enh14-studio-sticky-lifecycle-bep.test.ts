@@ -12,7 +12,7 @@ import {
   formatIdrInputDisplay,
   parseIdrInputValue,
 } from "../src/features/plans/studio-enh14-helpers";
-import { shouldConstrainSidebarHeight } from "../src/features/plans/useSyncedSidebarHeight";
+import { shouldConstrainSidebarHeight } from "../src/hooks/useSyncedSidebarHeight";
 
 const simStub = {
   active_hpp_batch_high: "10075",

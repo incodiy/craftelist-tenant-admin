@@ -77,7 +77,7 @@ export function PurchaseItemLineCard({
         value: i.id,
         label: `${i.name}`,
         badge: ITEM_TYPE_LABEL[i.item_type] ?? i.item_type,
-        description: `${i.sku_code} · Acuan ${formatIdr(i.reference_unit_cost)}/${i.base_unit_code ?? "unit"} · Isi ${formatCleanNumber(i.pack_size_base_qty)} ${i.base_unit_code ?? "unit"}`,
+        description: `${i.sku_code} · ${i.cost_visible && i.reference_unit_cost !== null ? `Acuan ${formatIdr(i.reference_unit_cost)}/${i.base_unit_code ?? "unit"}` : "Acuan Terkunci"} · Isi ${formatCleanNumber(i.pack_size_base_qty)} ${i.base_unit_code ?? "unit"}`,
         searchText: `${i.sku_code} ${i.name} ${i.item_type}`,
         leading: (
           <ItemThumbnail src={i.image_url} alt={i.name} itemType={i.item_type} size="sm" />
@@ -104,9 +104,10 @@ export function PurchaseItemLineCard({
     compareDecimalStrings(line.actual_total_cost, "0") >= 0
       ? divideDecimalStrings(line.actual_total_cost, line.qty_base_received)
       : "0";
-  const deltaPct = selectedItem
-    ? computeCostDeltaPct(actualUnitCost, selectedItem.reference_unit_cost)
-    : null;
+  const deltaPct =
+    selectedItem && selectedItem.cost_visible && selectedItem.reference_unit_cost !== null
+      ? computeCostDeltaPct(actualUnitCost, selectedItem.reference_unit_cost)
+      : null;
   const isZeroCost =
     line.actual_total_cost.trim() !== "" && compareDecimalStrings(line.actual_total_cost, "0") === 0;
   const isBigDelta = deltaPct !== null && Math.abs(deltaPct) >= 20;
@@ -446,7 +447,11 @@ export function PurchaseItemLineCard({
               {formatIdr(actualUnitCost)} / {baseUnit}
             </span>
             <span className="text-[var(--text-muted)]">
-              (Acuan: {formatIdr(selectedItem.reference_unit_cost)} / {baseUnit})
+              (Acuan:{" "}
+              {selectedItem.cost_visible && selectedItem.reference_unit_cost !== null
+                ? `${formatIdr(selectedItem.reference_unit_cost)} / ${baseUnit}`
+                : "Terkunci"}
+              )
             </span>
           </div>
           {deltaPct !== null && deltaPct !== 0 ? (

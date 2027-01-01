@@ -301,7 +301,9 @@ export function InventoryItemPickerModal({
                     <span className="font-mono text-xs font-semibold tabular-nums text-[var(--text)]">
                       {row.item_type === "SUB_RECIPE"
                         ? "Auto Sub-Resep"
-                        : `${formatUnitCostRp(row.reference_unit_cost)}/${row.base_unit_code ?? "unit"}`}
+                        : !row.cost_visible || row.reference_unit_cost === null
+                          ? "Terkunci"
+                          : `${formatUnitCostRp(row.reference_unit_cost)}/${row.base_unit_code ?? "unit"}`}
                     </span>
                   ),
                 },

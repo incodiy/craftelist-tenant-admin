@@ -21,11 +21,18 @@ import type { SubstitutionGroupDto } from "@/lib/product-studio-api";
 import { sanitizeDecimalInput, zeroSelectInputProps } from "@/features/plans/plan-helpers";
 
 export interface ItemSubGroupMembershipRow {
+  clientKey?: string;
   substitution_group_id: string;
   substitution_ratio: string;
   quality_tier: SubstitutionTier;
   is_default: boolean;
   compatibility_note: string;
+}
+
+function makeClientKey(): string {
+  return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `sg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 interface ItemSubstitutionGroupsFieldProps {
@@ -51,6 +58,7 @@ export function ItemSubstitutionGroupsField({
     onChangeRows([
       ...rows,
       {
+        clientKey: makeClientKey(),
         substitution_group_id: sgId,
         substitution_ratio: "1",
         quality_tier: "STANDARD",
@@ -123,14 +131,12 @@ export function ItemSubstitutionGroupsField({
               (m) => m.inventory_item_id !== currentItemId,
             );
             const selectOpts = groups
-              .filter(
-                (g) => g.id === row.substitution_group_id || !usedIds.has(g.id),
-              )
+              .filter((g) => g.id === row.substitution_group_id || !usedIds.has(g.id))
               .map((g) => ({ value: g.id, label: g.name }));
 
             return (
               <div
-                key={`${idx}-${row.substitution_group_id}`}
+                key={row.clientKey ?? `row-${idx}`}
                 className="space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/25 p-3"
               >
                 <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_130px_96px_auto]">

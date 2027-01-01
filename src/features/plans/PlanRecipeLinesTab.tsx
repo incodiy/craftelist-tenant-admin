@@ -28,7 +28,9 @@ function formatPickedItemSummary(item: InventoryItemDto): string {
       ? "Sub-Resep"
       : item.item_type === "PACKAGING"
         ? "Kemasan"
-        : `Ref ${formatUnitCostRp(item.reference_unit_cost)}`;
+        : !item.cost_visible || item.reference_unit_cost === null
+          ? "Terkunci"
+          : `Ref ${formatUnitCostRp(item.reference_unit_cost)}`;
   return `${item.name} · ${unit} · ${tail}`;
 }
 import { StudioFieldLabel } from "./StudioFieldLabel";
@@ -189,12 +191,13 @@ export function PlanRecipeLinesTab({
             const isQuoteInactive = item ? inactiveQuoteSet.has(item.sku_code) : false;
             const driver = item ? costDriverMap.get(item.sku_code) : undefined;
             const lc = item ? lineCostMap.get(item.sku_code) : undefined;
-            const refCost = Number(item?.reference_unit_cost ?? 0);
+            const refCost = item?.cost_visible && item.reference_unit_cost !== null ? Number(item.reference_unit_cost) : null;
             const isZeroCost =
               Boolean(item) &&
               !isSubRecipe &&
               !line.override_unit_cost.trim() &&
               !line.selected_supplier_price_id &&
+              refCost !== null &&
               refCost <= 0;
 
             const defaultSgObj = substitutionGroups.find((g) => g.id === item?.substitution_group_id);
@@ -331,7 +334,15 @@ export function PlanRecipeLinesTab({
                     <StudioFieldLabel label="Harga Aktif (DB)" align="left" />
                     <div className="flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px]">
                       <span className="font-mono font-bold tabular-nums text-[var(--text)]">
-                        {lc ? `${formatUnitCostRp(lc.active_unit_cost)}/${unitLabel}` : isSubRecipe ? "Auto Sub-Resep" : item ? `${formatUnitCostRp(item.reference_unit_cost)}/${unitLabel}` : "-"}
+                        {lc
+                          ? `${formatUnitCostRp(lc.active_unit_cost)}/${unitLabel}`
+                          : isSubRecipe
+                            ? "Auto Sub-Resep"
+                            : item
+                              ? !item.cost_visible || item.reference_unit_cost === null
+                                ? "Terkunci"
+                                : `${formatUnitCostRp(item.reference_unit_cost)}/${unitLabel}`
+                              : "-"}
                       </span>
                       {!disabled && !isSubRecipe && item ? (
                         <button

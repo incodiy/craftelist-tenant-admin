@@ -7,8 +7,10 @@ import {
   AlertTriangle,
   CheckCircle2,
   ConfirmDialog,
+  CraftDateInput,
   CraftSelect,
   ErrorState,
+  FeedbackBanner,
   Plus,
   SkeletonBlock,
   StatusBadge,
@@ -37,6 +39,7 @@ interface ItemSupplierQuotesPanelProps {
   auth: TenantAuthOptions;
   defaultPackSize: string;
   preferredSupplierId: string;
+  canManageCatalog?: boolean;
   onSetPreferredSupplier: (supplierId: string, quote: SupplierItemPriceDto) => void;
   onUseAsReference: (quote: SupplierItemPriceDto) => void;
 }
@@ -49,6 +52,7 @@ export function ItemSupplierQuotesPanel({
   auth,
   defaultPackSize,
   preferredSupplierId,
+  canManageCatalog = true,
   onSetPreferredSupplier,
   onUseAsReference,
 }: ItemSupplierQuotesPanelProps) {
@@ -61,6 +65,7 @@ export function ItemSupplierQuotesPanel({
   const [leadDays, setLeadDays] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<SupplierItemPriceDto | null>(null);
+  const [expiredPrefTarget, setExpiredPrefTarget] = useState<SupplierItemPriceDto | null>(null);
   const [msg, setMsg] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
   const intelQ = useQuery({
@@ -138,18 +143,20 @@ export function ItemSupplierQuotesPanel({
             Satu bahan boleh memiliki banyak penawaran pemasok dengan ukuran kemasan dan MOQ berbeda.
           </p>
         </div>
-        <ActionButton
-          type="button"
-          variant="secondary"
-          onClick={() => {
-            setPackSize(defaultPackSize && Number(defaultPackSize) > 0 ? defaultPackSize : "1000");
-            setShowAdd((p) => !p);
-          }}
-          className="min-h-8 gap-1 px-3 text-[11px]"
-        >
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          Tambah Penawaran Supplier
-        </ActionButton>
+        {canManageCatalog ? (
+          <ActionButton
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setPackSize(defaultPackSize && Number(defaultPackSize) > 0 ? defaultPackSize : "1000");
+              setShowAdd((p) => !p);
+            }}
+            className="min-h-8 gap-1 px-3 text-[11px]"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            Tambah Penawaran Supplier
+          </ActionButton>
+        ) : null}
       </div>
 
       <div className="grid gap-2.5 sm:grid-cols-3">
@@ -169,13 +176,9 @@ export function ItemSupplierQuotesPanel({
         </div>
       </div>
 
-      {msg ? (
-        <div className={`rounded-xl border px-3 py-2 text-xs font-medium ${msg.kind === "error" ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/50 text-[var(--danger-fg)]" : "border-[var(--success)]/40 bg-[var(--success-bg)]/50 text-[var(--success-fg)]"}`}>
-          {msg.text}
-        </div>
-      ) : null}
+      <FeedbackBanner feedback={msg} onDismiss={() => setMsg(null)} />
 
-      {showAdd ? (
+      {showAdd && canManageCatalog ? (
         <form
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
@@ -215,10 +218,18 @@ export function ItemSupplierQuotesPanel({
             </label>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <label className="flex items-center gap-2 text-[11px] font-semibold">
-              <span>Berlaku s.d.</span>
-              <input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} className="min-h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-xs" />
-            </label>
+            <div className="flex items-center gap-2 text-[11px] font-semibold">
+              <span className="shrink-0">Berlaku s.d.</span>
+              <CraftDateInput
+                ariaLabel="Tanggal kedaluwarsa penawaran"
+                value={expiresAt}
+                onChange={setExpiresAt}
+                allowClear
+                size="sm"
+                placeholder="Tanpa batas"
+                className="w-44"
+              />
+            </div>
             <span className="font-mono font-bold text-[var(--primary)] tabular-nums">
               {preview !== null ? `${formatUnitCostRp(preview)} / ${unit}` : `Rp - / ${unit}`}
             </span>
@@ -255,33 +266,38 @@ export function ItemSupplierQuotesPanel({
                     {q.lead_time_days != null ? ` · Lead ${q.lead_time_days} hr` : ""}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onUseAsReference(q)}
-                    className="inline-flex min-h-7 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[10.5px] font-semibold hover:bg-[var(--surface-elevated)]"
-                  >
-                    Pakai ke Kalkulator
-                  </button>
-                  {!isPref ? (
+                {canManageCatalog ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => onSetPreferredSupplier(q.supplier_id, q)}
-                      className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-[var(--primary)]/40 bg-[var(--primary)]/10 px-2.5 text-[10.5px] font-semibold text-[var(--primary)] hover:bg-[var(--primary)]/20"
+                      onClick={() => onUseAsReference(q)}
+                      className="inline-flex min-h-7 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[10.5px] font-semibold hover:bg-[var(--surface-elevated)]"
                     >
-                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                      Jadikan Utama
+                      Pakai ke Kalkulator
                     </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget(q)}
-                    aria-label="Hapus penawaran"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--danger)]/35 bg-[var(--danger-bg)]/40 text-[var(--danger-fg)] hover:bg-[var(--danger-bg)]"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
+                    {!isPref ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (q.is_expired) setExpiredPrefTarget(q);
+                          else onSetPreferredSupplier(q.supplier_id, q);
+                        }}
+                        className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-[var(--primary)]/40 bg-[var(--primary)]/10 px-2.5 text-[10.5px] font-semibold text-[var(--primary)] hover:bg-[var(--primary)]/20"
+                      >
+                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                        Jadikan Utama
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(q)}
+                      aria-label="Hapus penawaran"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--danger)]/35 bg-[var(--danger-bg)]/40 text-[var(--danger-fg)] hover:bg-[var(--danger-bg)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : null}
               </div>
             );
           })}
@@ -316,6 +332,18 @@ export function ItemSupplierQuotesPanel({
           )}
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(expiredPrefTarget)}
+        title="Penawaran Sudah Kedaluwarsa"
+        description={expiredPrefTarget ? `Penawaran dari ${expiredPrefTarget.supplier_name} telah melewati batas berlaku (${expiredPrefTarget.expires_at ?? "-"}). Tetap jadikan Pemasok Utama?` : ""}
+        confirmLabel="Tetap Jadikan Utama"
+        onCancel={() => setExpiredPrefTarget(null)}
+        onConfirm={() => {
+          if (expiredPrefTarget) onSetPreferredSupplier(expiredPrefTarget.supplier_id, expiredPrefTarget);
+          setExpiredPrefTarget(null);
+        }}
+      />
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

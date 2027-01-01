@@ -11,10 +11,12 @@ import { SELECTION_MODE_LABELS } from "./catalog-utils";
 export function ProductModifierLinksCard({
   auth,
   productId,
+  disabled = false,
   onFeedback,
 }: {
   auth: TenantAuthOptions;
   productId: string;
+  disabled?: boolean;
   onFeedback: (fb: { kind: "success" | "error"; text: string }) => void;
 }) {
   const qc = useQueryClient();
@@ -59,7 +61,7 @@ export function ProductModifierLinksCard({
           <h2 className="text-sm font-bold text-[var(--text)]">3. Tautan Grup Modifier Storefront</h2>
           <p className="text-[11px] text-[var(--text-muted)]">Pilih grup topping/add-on yang tersedia saat pelanggan memesan produk ini.</p>
         </div>
-        <ActionButton type="button" variant="secondary" disabled={saveMut.isPending} onClick={() => saveMut.mutate()}>
+        <ActionButton type="button" variant="secondary" disabled={disabled || saveMut.isPending} onClick={() => saveMut.mutate()}>
           {saveMut.isPending ? "Menyimpan..." : "Simpan Tautan"}
         </ActionButton>
       </div>
@@ -82,7 +84,7 @@ export function ProductModifierLinksCard({
                 }`}
               >
                 <span className="flex items-center gap-2 font-semibold text-[var(--text)]">
-                  <input type="checkbox" checked={checked} onChange={() => toggle(g.id)} className="accent-[var(--primary)]" />
+                  <input type="checkbox" disabled={disabled} checked={checked} onChange={() => toggle(g.id)} className="accent-[var(--primary)]" />
                   {g.name}
                 </span>
                 <StatusBadge label={SELECTION_MODE_LABELS[g.selection_mode] ?? g.selection_mode} tone="info" />

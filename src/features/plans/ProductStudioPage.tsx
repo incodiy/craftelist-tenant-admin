@@ -38,7 +38,7 @@ import { StudioStickyHeader } from "./StudioStickyHeader";
 import { StudioTabFooterNav } from "./StudioTabFooterNav";
 import { useInventoryItemLookup } from "./useInventoryItemLookup";
 import { useStudioCodeCheck, useStudioFullscreen, useStudioSimulation } from "./useProductStudioState";
-import { useSyncedSidebarHeight } from "./useSyncedSidebarHeight";
+import { useSyncedSidebarHeight } from "@/hooks/useSyncedSidebarHeight";
 
 type FeedbackState = { kind: "success" | "error"; text: string } | null;
 type StudioTabKey = "target" | "lines" | "overhead";

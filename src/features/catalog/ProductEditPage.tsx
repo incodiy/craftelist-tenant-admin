@@ -3,26 +3,34 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { TenantImageUploadField } from "@/components/TenantImageUploadField";
 import {
   ActionButton,
-  ArrowLeft,
+  AlertTriangle,
+  CheckCircle2,
   CraftSelect,
   EmptyState,
   ErrorState,
+  ExternalLink,
+  FeedbackBanner,
   ItemThumbnail,
   MoneyText,
+  NoticeCallout,
   SkeletonBlock,
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { CatalogStickyBar } from "@/components/CatalogStickyBar";
+import { useCatalogPermissions } from "@/hooks/useCatalogPermissions";
+import { useSyncedSidebarHeight } from "@/hooks/useSyncedSidebarHeight";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { tenantRequest } from "@/lib/api-client";
-import { getProduct, updateProduct } from "@/lib/catalog-api";
-import { listInventoryItems, type MasterRefItem } from "@/lib/f3-api";
+import type { MasterRefItem } from "@/lib/inventory-items-api";
 import { ALLOWED_PUBLIC_IMAGE_MIMES, uploadPublicImage } from "@/lib/media-api";
+import { checkProductSlug, getProduct, updateProduct } from "@/lib/products-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
-import { getMinVariantPrice } from "./catalog-utils";
+import { getMinVariantPrice, isValidProductSlug } from "./catalog-utils";
 import { ProductGalleryCard } from "./ProductGalleryCard";
 import { ProductModifierLinksCard } from "./ProductModifierLinksCard";
 import { ProductVariantsCard } from "./ProductVariantsCard";
@@ -42,6 +50,9 @@ export function ProductEditPage({ productId }: { productId: string }) {
     () => ({ token: accessToken, tenantId: activeTenantId }),
     [accessToken, activeTenantId],
   );
+  const perms = useCatalogPermissions(auth);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -54,7 +65,11 @@ export function ProductEditPage({ productId }: { productId: string }) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [clearImage, setClearImage] = useState(false);
   const [hydratedId, setHydratedId] = useState<string | null>(null);
+  const [isDirty, setIsDirty] = useState(false);
+  const [slugStatus, setSlugStatus] = useState<{ state: "idle" | "checking" | "ok" | "invalid" | "taken"; text?: string }>({ state: "idle" });
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+
+  useUnsavedChangesGuard(isDirty);
 
   const productQ = useQuery({
     queryKey: ["tenant", "product-detail", activeTenantId, productId],
@@ -66,13 +81,10 @@ export function ProductEditPage({ productId }: { productId: string }) {
     queryFn: () => tenantRequest<MasterRefItem[]>("/masters/categories?page=1&per_page=100", { method: "GET" }, auth),
     enabled: Boolean(accessToken && activeTenantId),
   });
-  const itemsQ = useQuery({
-    queryKey: ["tenant", "inventory-items", activeTenantId, "all"],
-    queryFn: () => listInventoryItems(auth),
-    enabled: Boolean(accessToken && activeTenantId),
-  });
 
   const existing = productQ.data?.data;
+  const sidebarSync = useSyncedSidebarHeight(`${existing?.variants.length ?? 0}-${isFullscreen}`);
+  const markDirty = () => setIsDirty(true);
 
   useEffect(() => {
     if (!existing || hydratedId === existing.id) return;
@@ -86,8 +98,35 @@ export function ProductEditPage({ productId }: { productId: string }) {
     setImageAssetId(existing.image_asset_id ?? null);
     setImageUrl(existing.image_public_url ?? null);
     setClearImage(false);
+    setIsDirty(false);
     setHydratedId(existing.id);
   }, [existing, hydratedId]);
+
+  useEffect(() => {
+    const trimmed = slug.trim().toLowerCase();
+    if (!trimmed) { setSlugStatus({ state: "idle" }); return; }
+    if (!isValidProductSlug(trimmed)) {
+      setSlugStatus({ state: "invalid", text: "Gunakan huruf kecil, angka, dan tanda hubung (-)" });
+      return;
+    }
+    if (!accessToken || !activeTenantId) return;
+    let cancelled = false;
+    setSlugStatus({ state: "checking" });
+    const t = window.setTimeout(async () => {
+      try {
+        const res = await checkProductSlug(auth, trimmed, productId);
+        if (cancelled) return;
+        setSlugStatus(
+          res.data.is_available
+            ? { state: "ok", text: "Slug URL tersedia" }
+            : { state: "taken", text: `Sudah dipakai "${res.data.conflict_label ?? trimmed}"` },
+        );
+      } catch {
+        if (!cancelled) setSlugStatus({ state: "idle" });
+      }
+    }, 350);
+    return () => { cancelled = true; window.clearTimeout(t); };
+  }, [slug, auth, accessToken, activeTenantId, productId]);
 
   const handleUploadPhoto = useCallback(
     (file: File, onProgress?: (percent: number) => void) =>
@@ -96,8 +135,10 @@ export function ProductEditPage({ productId }: { productId: string }) {
   );
 
   const saveMut = useMutation({
-    mutationFn: () =>
-      updateProduct(auth, productId, {
+    mutationFn: () => {
+      if (!isValidProductSlug(slug)) throw new Error("Format slug URL tidak valid.");
+      if (slugStatus.state === "taken") throw new Error("Slug URL sudah dipakai produk lain.");
+      return updateProduct(auth, productId, {
         category_id: catId || undefined,
         name: name.trim(),
         slug: slug.trim().toLowerCase(),
@@ -107,10 +148,13 @@ export function ProductEditPage({ productId }: { productId: string }) {
         is_published_storefront: isPublished,
         image_asset_id: clearImage ? null : imageAssetId ?? undefined,
         clear_image: clearImage,
-      }),
+      });
+    },
     onSuccess: (res) => {
+      setIsDirty(false);
       void qc.invalidateQueries({ queryKey: ["tenant", "product-detail", activeTenantId, productId] });
       void qc.invalidateQueries({ queryKey: ["tenant", "products"] });
+      void qc.invalidateQueries({ queryKey: ["tenant", "products-summary"] });
       if (res?.data) {
         setImageAssetId(res.data.image_asset_id ?? null);
         setImageUrl(res.data.image_public_url ?? null);
@@ -140,21 +184,39 @@ export function ProductEditPage({ productId }: { productId: string }) {
     );
   }
 
-  return (
-    <div className="space-y-4">
-      <div>
-        <Link href="/catalog?tab=products" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--primary)]">
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Kembali ke Produk &amp; Varian
-        </Link>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--text)]">Edit Produk: {existing.name}</h1>
-      </div>
+  const canSubmit = slugStatus.state !== "invalid" && slugStatus.state !== "taken";
 
+  return (
+    <div
+      ref={scrollRef}
+      className={isFullscreen ? "fixed inset-0 z-40 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-4"}
+    >
+      <CatalogStickyBar
+        backHref="/catalog?tab=products"
+        backLabel="Kembali ke Produk & Varian"
+        title={`Edit Produk: ${existing.name}`}
+        badgeLabel={isPublished ? "Tayang" : "Draf"}
+        badgeTone={isPublished ? "success" : "neutral"}
+        isDirty={isDirty}
+        isSaving={saveMut.isPending}
+        canSave={perms.canManageCatalog && canSubmit}
+        saveLabel="Simpan Perubahan"
+        formId="product-edit-form"
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={() => setIsFullscreen((v) => !v)}
+        scrollContainerRef={scrollRef}
+      />
+
+      {!perms.isLoading && !perms.canManageCatalog ? (
+        <NoticeCallout tone="warning" title="Mode Hanya Baca (RBAC)">
+          Peran Anda tidak memiliki izin mengubah produk katalog.
+        </NoticeCallout>
+      ) : null}
       {catsQ.isError ? <ErrorState message={catsQ.error.message} onRetry={() => void catsQ.refetch()} /> : null}
-      {itemsQ.isError ? <ErrorState message={itemsQ.error.message} onRetry={() => void itemsQ.refetch()} /> : null}
+      <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-4">
+        <div ref={sidebarSync.leftRef} className="min-w-0 space-y-4">
           <form
             id="product-edit-form"
             onSubmit={(e: FormEvent) => {
@@ -164,67 +226,73 @@ export function ProductEditPage({ productId }: { productId: string }) {
             }}
             className="space-y-4"
           >
-            <SurfaceCard className="space-y-4">
-              <h2 className="text-sm font-bold text-[var(--text)]">1. Identitas, Foto &amp; Publikasi Produk</h2>
-              <div className="grid gap-3.5 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-[var(--text)]">Nama Produk</label>
-                  <input value={name} onChange={(e) => setName(e.target.value)} required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+            <fieldset disabled={!perms.canManageCatalog} className="space-y-4">
+              <SurfaceCard className="space-y-4">
+                <h2 className="text-sm font-bold text-[var(--text)]">1. Identitas, Foto &amp; Publikasi Produk</h2>
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-[var(--text)]">Nama Produk *</label>
+                    <input value={name} onChange={(e) => { setName(e.target.value); markDirty(); }} required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-[var(--text)]">Slug URL Storefront *</label>
+                    <input value={slug} onChange={(e) => { setSlug(e.target.value); markDirty(); }} required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm" />
+                    {slugStatus.state === "ok" ? (
+                      <p className="inline-flex items-center gap-1 text-[11px] text-[var(--success-fg)]"><CheckCircle2 className="h-3 w-3" aria-hidden="true" />{slugStatus.text}</p>
+                    ) : slugStatus.state === "taken" || slugStatus.state === "invalid" ? (
+                      <p className="inline-flex items-center gap-1 text-[11px] text-[var(--danger-fg)]"><AlertTriangle className="h-3 w-3" aria-hidden="true" />{slugStatus.text}</p>
+                    ) : null}
+                  </div>
+                  <div className="sm:col-span-2">
+                    <CraftSelect id="edit-prod-cat" label="Kategori Produk" value={catId} onChange={(v) => { setCatId(v); markDirty(); }} options={(catsQ.data?.data ?? []).map((c) => ({ value: c.id, label: c.name }))} />
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-[var(--text)]">Slug URL Storefront</label>
-                  <input value={slug} onChange={(e) => setSlug(e.target.value)} required className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm" />
+                <div className="flex flex-wrap gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-3 text-xs">
+                  <label className="flex cursor-pointer items-center gap-2 font-medium"><input type="checkbox" checked={isReadyStock} onChange={(e) => { setIsReadyStock(e.target.checked); markDirty(); }} className="accent-[var(--primary)]" />Ready Stock</label>
+                  <label className="flex cursor-pointer items-center gap-2 font-medium"><input type="checkbox" checked={isPreorder} onChange={(e) => { setIsPreorder(e.target.checked); markDirty(); }} className="accent-[var(--primary)]" />Pre-Order (PO)</label>
+                  <label className="flex cursor-pointer items-center gap-2 font-medium"><input type="checkbox" checked={isPublished} onChange={(e) => { setIsPublished(e.target.checked); markDirty(); }} className="accent-[var(--primary)]" />Tayangkan di Storefront Publik</label>
                 </div>
-                <div className="sm:col-span-2">
-                  <CraftSelect id="edit-prod-cat" label="Kategori Produk" value={catId} onChange={setCatId} options={(catsQ.data?.data ?? []).map((c) => ({ value: c.id, label: c.name }))} />
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-[var(--text)]">Deskripsi Produk</p>
+                  <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+                    <CraftEditor key={hydratedId ?? "loading"} height={180} initialContent={descHtml} onChange={({ html }) => { setDescHtml(html); markDirty(); }} />
+                  </div>
                 </div>
-              </div>
-              <div className="flex flex-wrap gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-3 text-xs">
-                <label className="flex cursor-pointer items-center gap-2 font-medium">
-                  <input type="checkbox" checked={isReadyStock} onChange={(e) => setIsReadyStock(e.target.checked)} className="accent-[var(--primary)]" />
-                  Ready Stock
-                </label>
-                <label className="flex cursor-pointer items-center gap-2 font-medium">
-                  <input type="checkbox" checked={isPreorder} onChange={(e) => setIsPreorder(e.target.checked)} className="accent-[var(--primary)]" />
-                  Pre-Order (PO)
-                </label>
-                <label className="flex cursor-pointer items-center gap-2 font-medium">
-                  <input type="checkbox" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} className="accent-[var(--primary)]" />
-                  Tayangkan di Storefront Publik
-                </label>
-              </div>
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-[var(--text)]">Deskripsi Produk</p>
-                <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-                  <CraftEditor key={hydratedId ?? "loading"} height={180} initialContent={descHtml} onChange={({ html }) => setDescHtml(html)} />
-                </div>
-              </div>
-              <TenantImageUploadField
-                auth={auth}
-                mediaKind="PRODUCT_IMAGE"
-                selectedAssetId={imageAssetId}
-                visibility="public_media_assets"
-                valueUrl={imageUrl}
-                valueLabel={name || "Foto produk"}
-                helperText="Format JPEG, PNG, atau WebP."
-                maxFileSizeMB={5}
-                allowedMimeTypes={[...ALLOWED_PUBLIC_IMAGE_MIMES]}
-                disabled={saveMut.isPending}
-                onUpload={handleUploadPhoto}
-                onUploaded={(res) => {
-                  setImageAssetId(res.id);
-                  setImageUrl(res.url);
-                  setClearImage(false);
-                  setFeedback({ kind: "success", text: "Foto terunggah. Klik Simpan Perubahan." });
-                }}
-                onRemove={imageAssetId || imageUrl ? () => { setImageAssetId(null); setImageUrl(null); setClearImage(true); } : undefined}
-              />
-            </SurfaceCard>
+                <TenantImageUploadField
+                  auth={auth}
+                  mediaKind="PRODUCT_IMAGE"
+                  selectedAssetId={imageAssetId}
+                  visibility="public_media_assets"
+                  valueUrl={imageUrl}
+                  valueLabel={name || "Foto produk"}
+                  helperText="Format JPEG, PNG, atau WebP."
+                  maxFileSizeMB={5}
+                  allowedMimeTypes={[...ALLOWED_PUBLIC_IMAGE_MIMES]}
+                  disabled={saveMut.isPending || !perms.canManageCatalog}
+                  onUpload={handleUploadPhoto}
+                  onUploaded={(res) => {
+                    setImageAssetId(res.id);
+                    setImageUrl(res.url);
+                    setClearImage(false);
+                    markDirty();
+                    setFeedback({ kind: "success", text: "Foto terunggah. Klik Simpan Perubahan." });
+                  }}
+                  onRemove={imageAssetId || imageUrl ? () => { setImageAssetId(null); setImageUrl(null); setClearImage(true); markDirty(); } : undefined}
+                />
+              </SurfaceCard>
+            </fieldset>
           </form>
 
           <ProductGalleryCard
             auth={auth}
             productId={productId}
+            disabled={!perms.canManageCatalog}
+            onPrimaryImageChanged={(nextId, nextUrl) => {
+              setImageAssetId(nextId);
+              setImageUrl(nextUrl);
+              setClearImage(false);
+              void qc.invalidateQueries({ queryKey: ["tenant", "product-detail", activeTenantId, productId] });
+            }}
             onFeedback={setFeedback}
           />
 
@@ -232,45 +300,55 @@ export function ProductEditPage({ productId }: { productId: string }) {
             auth={auth}
             productId={productId}
             variants={existing.variants}
-            items={itemsQ.data?.data ?? []}
+            categories={catsQ.data?.data ?? []}
+            canViewCosts={perms.canViewCosts}
+            canManageCatalog={perms.canManageCatalog}
             onFeedback={setFeedback}
           />
 
           <ProductModifierLinksCard
             auth={auth}
             productId={productId}
+            disabled={!perms.canManageCatalog}
             onFeedback={setFeedback}
           />
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <SurfaceCard className="space-y-3">
-            <h2 className="text-sm font-bold text-[var(--text)]">Ringkasan Produk</h2>
-            <div className="flex items-center gap-3">
-              <ItemThumbnail src={imageUrl} alt={name || "Produk"} itemType="FINISHED_GOOD" size="lg" />
-              <div className="space-y-1">
-                <StatusBadge label={isPublished ? "Tayang" : "Draf"} tone={isPublished ? "success" : "neutral"} dot />
-                <p className="font-mono text-[11px] text-[var(--text-muted)]">/{slug}</p>
+        <aside style={sidebarSync.asideStyle} className={`space-y-4 lg:sticky lg:top-20 lg:self-start ${sidebarSync.asideScrollCls}`}>
+          <div ref={sidebarSync.asideContentRef} className="space-y-4">
+            <SurfaceCard className="space-y-3">
+              <h2 className="text-sm font-bold text-[var(--text)]">Ringkasan Produk</h2>
+              <div className="flex items-center gap-3">
+                <ItemThumbnail src={imageUrl} alt={name || "Produk"} itemType="FINISHED_GOOD" size="lg" />
+                <div className="space-y-1">
+                  <StatusBadge label={isPublished ? "Tayang" : "Draf"} tone={isPublished ? "success" : "neutral"} dot />
+                  <p className="font-mono text-[11px] text-[var(--text-muted)]">/{slug}</p>
+                </div>
               </div>
-            </div>
-            <dl className="space-y-2 text-xs">
-              <div className="flex justify-between"><dt className="text-[var(--text-muted)]">Total Varian</dt><dd className="font-mono font-semibold tabular-nums">{existing.variants.length}</dd></div>
-              <div className="flex justify-between border-t border-[var(--border)] pt-2"><dt className="text-[var(--text-muted)]">Mulai Dari</dt><dd className="font-bold"><MoneyText value={getMinVariantPrice(existing.variants)} /></dd></div>
-            </dl>
-            {feedback ? (
-              <div className={`rounded-xl border px-3 py-2 text-xs font-medium ${feedback.kind === "error" ? "border-[var(--danger)]/40 bg-[var(--danger-bg)]/60 text-[var(--danger-fg)]" : "border-[var(--success)]/40 bg-[var(--success-bg)]/60 text-[var(--success-fg)]"}`}>
-                {feedback.text}
+              <dl className="space-y-2 text-xs">
+                <div className="flex justify-between"><dt className="text-[var(--text-muted)]">Total Varian</dt><dd className="font-mono font-semibold tabular-nums">{existing.variants.length}</dd></div>
+                <div className="flex justify-between border-t border-[var(--border)] pt-2"><dt className="text-[var(--text-muted)]">Mulai Dari</dt><dd className="font-bold"><MoneyText value={getMinVariantPrice(existing.variants)} /></dd></div>
+              </dl>
+              <div className="flex flex-col gap-2 pt-1">
+                {perms.canManageCatalog ? (
+                  <ActionButton type="submit" form="product-edit-form" disabled={saveMut.isPending || !canSubmit} className="w-full justify-center">
+                    {saveMut.isPending ? "Menyimpan..." : "Simpan Perubahan"}
+                  </ActionButton>
+                ) : null}
+                <Link href="/hpp-simulator" className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] text-xs font-semibold hover:border-[var(--primary)]">
+                  Kalkulator HPP <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+                {existing.source_plan_id ? (
+                  <Link href={`/catalog/plans/${existing.source_plan_id}`} className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--primary)]/40 bg-[var(--primary)]/10 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--primary)]/20">
+                    Buka Rencana R&amp;D Asal <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                ) : null}
+                <Link href="/catalog?tab=products" className="inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-[var(--border)] text-xs font-semibold hover:bg-[var(--surface-elevated)]">
+                  Kembali ke Katalog
+                </Link>
               </div>
-            ) : null}
-            <div className="flex flex-col gap-2 pt-1">
-              <ActionButton type="submit" form="product-edit-form" disabled={saveMut.isPending} className="w-full justify-center">
-                {saveMut.isPending ? "Menyimpan..." : "Simpan Perubahan"}
-              </ActionButton>
-              <Link href="/catalog?tab=products" className="inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-[var(--border)] text-xs font-semibold hover:bg-[var(--surface-elevated)]">
-                Kembali ke Katalog
-              </Link>
-            </div>
-          </SurfaceCard>
+            </SurfaceCard>
+          </div>
         </aside>
       </div>
     </div>
