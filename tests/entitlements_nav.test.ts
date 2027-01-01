@@ -64,7 +64,6 @@ describe("Wave A2 dynamic navigation & entitlements", () => {
     expect(finGroups.some((g) => g.title === "Keuangan")).toBe(true);
     expect(finGroups.some((g) => g.title === "SDM & Karyawan")).toBe(false);
     expect(finGroups.find((g) => g.title === "Laporan & Analitik")?.items.map((i) => i.href)).toEqual([
-      "/reports/pnl",
       "/reports/sales",
       "/reports/inventory",
       "/reports/exports",

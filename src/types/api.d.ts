@@ -3886,11 +3886,79 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Buku arus kas operasional terpisah BISNIS vs PRIBADI (PRD-F-13) */
+        /** Buku arus kas operasional terpisah BISNIS vs PRIBADI (PRD-F-13, Enh-26) */
         get: operations["listCashLedger"];
         put?: never;
-        /** Mencatat kas keluar/masuk wajib berlabel BISNIS atau PRIBADI (SP-07) */
+        /** Mencatat kas manual wajib berlabel BISNIS atau PRIBADI (SP-07, Enh-26) */
         post: operations["createCashLedgerEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/cash-ledger/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan KPI & grafik buku kas server-side (Enh-26) */
+        get: operations["getCashLedgerSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/cash-ledger/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail entri buku kas lengkap (Enh-26) */
+        get: operations["getCashLedgerDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/cash-ledger/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Membuat entri pembalik append-only buku kas (Enh-26) */
+        post: operations["reverseCashLedgerEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/cash-ledger/{id}/proof-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed URL privat bukti struk kas (<= 300s, Enh-26) */
+        get: operations["getCashLedgerProofUrl"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8296,25 +8364,119 @@ export interface components {
             /** Format: date-time */
             serving_at?: string | null;
         };
+        /** @enum {string} */
+        CashEntryKindEnum: "OPERATIONAL_EXPENSE" | "OWNER_DRAW" | "PO_DEPOSIT_LIABILITY" | "ORDER_REVENUE" | "DP_FORFEIT_OTHER_INCOME" | "SUPPLIER_PAYMENT" | "REFUND_OUT" | "CAPITAL_INJECTION" | "CAPEX_OUT" | "EMPLOYEE_CASH_ADVANCE" | "PAYROLL_EXPENSE";
         CreateCashLedgerRequest: {
             /** Format: uuid */
-            outlet_id?: string;
+            outlet_id?: string | null;
             /** Format: uuid */
-            expense_category_id?: string;
+            expense_category_id?: string | null;
             /** @enum {string} */
             allocation: "BISNIS" | "PRIBADI";
             /** @enum {string} */
             direction: "IN" | "OUT";
-            /** @enum {string} */
-            entry_kind: "OPERATIONAL_EXPENSE" | "OWNER_DRAW" | "PO_DEPOSIT_LIABILITY" | "ORDER_REVENUE" | "DP_FORFEIT_OTHER_INCOME" | "SUPPLIER_PAYMENT" | "REFUND_OUT" | "CAPITAL_INJECTION" | "CAPEX_OUT";
+            entry_kind: components["schemas"]["CashEntryKindEnum"];
             amount: components["schemas"]["DecimalString"];
             /** Format: date-time */
             occurred_at: string;
-            notes?: string;
+            notes?: string | null;
+            /** Format: uuid */
+            proof_asset_id?: string | null;
         };
-        CashLedgerEntryDto: components["schemas"]["CreateCashLedgerRequest"] & {
+        ReverseCashLedgerRequest: {
+            reason: string;
+        };
+        CashLedgerEntryDto: {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            outlet_id?: string | null;
+            outlet_name?: string | null;
+            /** Format: uuid */
+            expense_category_id?: string | null;
+            expense_category_code?: string | null;
+            expense_category_name?: string | null;
+            /** @enum {string} */
+            allocation: "BISNIS" | "PRIBADI";
+            /** @enum {string} */
+            direction: "IN" | "OUT";
+            entry_kind: components["schemas"]["CashEntryKindEnum"];
+            amount: components["schemas"]["DecimalString"];
+            /** Format: date-time */
+            occurred_at: string;
+            /** Format: date-time */
+            created_at: string;
+            ref_table?: string | null;
+            /** Format: uuid */
+            ref_id?: string | null;
+            notes?: string | null;
+            idempotency_key: string;
+            /** Format: uuid */
+            created_by_user_id?: string | null;
+            created_by_name?: string | null;
+            /** Format: uuid */
+            reversal_of_id?: string | null;
+            /** Format: uuid */
+            reversed_by_id?: string | null;
+            reversal_reason?: string | null;
+            is_reversed: boolean;
+            /** Format: uuid */
+            proof_asset_id?: string | null;
+        };
+        CashLedgerDailyPointDto: {
+            /** Format: date */
+            date: string;
+            cash_in_biz: components["schemas"]["DecimalString"];
+            cash_out_biz: components["schemas"]["DecimalString"];
+        };
+        CashLedgerKindBreakdownDto: {
+            entry_kind: components["schemas"]["CashEntryKindEnum"];
+            /** @enum {string} */
+            allocation: "BISNIS" | "PRIBADI";
+            net_amount: components["schemas"]["DecimalString"];
+            tx_count: number;
+        };
+        CashLedgerCategoryBreakdownDto: {
+            /** Format: uuid */
+            expense_category_id?: string | null;
+            category_code?: string | null;
+            category_name: string;
+            net_amount: components["schemas"]["DecimalString"];
+            tx_count: number;
+        };
+        CashLedgerSummaryDto: {
+            total_in_biz: components["schemas"]["DecimalString"];
+            total_out_biz: components["schemas"]["DecimalString"];
+            net_cash_biz: components["schemas"]["DecimalString"];
+            opex_pnl_net: components["schemas"]["DecimalString"];
+            payroll_pnl_net: components["schemas"]["DecimalString"];
+            supplier_payment_net: components["schemas"]["DecimalString"];
+            capex_out_net: components["schemas"]["DecimalString"];
+            po_deposit_in_net: components["schemas"]["DecimalString"];
+            personal_out_net?: components["schemas"]["DecimalString"];
+            personal_visible: boolean;
+            total_entries: number;
+            reversed_count: number;
+            daily_series: components["schemas"]["CashLedgerDailyPointDto"][];
+            by_kind: components["schemas"]["CashLedgerKindBreakdownDto"][];
+            by_category: components["schemas"]["CashLedgerCategoryBreakdownDto"][];
+        };
+        CashLedgerSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["CashLedgerSummaryDto"];
+        };
+        SignedGetResponseEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: {
+                /** Format: uuid */
+                asset_id: string;
+                signed_url: string;
+                expires_in_seconds: number;
+            };
         };
         CashLedgerEnvelope: {
             /** @constant */
@@ -8952,6 +9114,9 @@ export interface components {
             can_manage_transfer: boolean;
             can_view_production_costs: boolean;
             can_manage_production: boolean;
+            can_view_ledger: boolean;
+            can_manage_ledger: boolean;
+            can_reverse_ledger: boolean;
             assigned_outlet_ids: string[];
         };
         MyPromoPermissionsEnvelope: {
@@ -9417,9 +9582,10 @@ export interface components {
         };
         PrivateAssetUploadRequest: {
             /** @enum {string} */
-            asset_kind: "PAYMENT_PROOF" | "IMPORT_FILE" | "PRIVACY_EXPORT" | "INVOICE_PDF";
+            asset_kind: "PAYMENT_PROOF" | "IMPORT_FILE" | "PRIVACY_EXPORT" | "INVOICE_PDF" | "ATTENDANCE_SELFIE" | "LEAVE_ATTACHMENT" | "PAYSLIP_PDF" | "CASH_RECEIPT";
             ext: string;
             mime_type: string;
+            size_bytes?: number;
         };
         UploadUrlEnvelope: {
             /** @constant */
@@ -18462,8 +18628,11 @@ export interface operations {
                 per_page?: components["parameters"]["PerPageParam"];
                 allocation?: "BISNIS" | "PRIBADI";
                 direction?: "IN" | "OUT";
-                entry_kind?: "OPERATIONAL_EXPENSE" | "OWNER_DRAW" | "PO_DEPOSIT_LIABILITY" | "ORDER_REVENUE" | "DP_FORFEIT_OTHER_INCOME" | "SUPPLIER_PAYMENT" | "REFUND_OUT" | "CAPITAL_INJECTION" | "CAPEX_OUT";
+                entry_kind?: "OPERATIONAL_EXPENSE" | "OWNER_DRAW" | "PO_DEPOSIT_LIABILITY" | "ORDER_REVENUE" | "DP_FORFEIT_OTHER_INCOME" | "SUPPLIER_PAYMENT" | "REFUND_OUT" | "CAPITAL_INJECTION" | "CAPEX_OUT" | "EMPLOYEE_CASH_ADVANCE" | "PAYROLL_EXPENSE";
+                expense_category_id?: string;
                 outlet_id?: string;
+                search?: string;
+                include_reversed?: boolean;
                 date_from?: string;
                 date_to?: string;
             };
@@ -18506,6 +18675,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CashLedgerEnvelope"];
+                };
+            };
+        };
+    };
+    getCashLedgerSummary: {
+        parameters: {
+            query?: {
+                allocation?: "BISNIS" | "PRIBADI";
+                direction?: "IN" | "OUT";
+                entry_kind?: "OPERATIONAL_EXPENSE" | "OWNER_DRAW" | "PO_DEPOSIT_LIABILITY" | "ORDER_REVENUE" | "DP_FORFEIT_OTHER_INCOME" | "SUPPLIER_PAYMENT" | "REFUND_OUT" | "CAPITAL_INJECTION" | "CAPEX_OUT" | "EMPLOYEE_CASH_ADVANCE" | "PAYROLL_EXPENSE";
+                expense_category_id?: string;
+                outlet_id?: string;
+                search?: string;
+                date_from?: string;
+                date_to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashLedgerSummaryEnvelope"];
+                };
+            };
+        };
+    };
+    getCashLedgerDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashLedgerEnvelope"];
+                };
+            };
+        };
+    };
+    reverseCashLedgerEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyHeader"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseCashLedgerRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashLedgerEnvelope"];
+                };
+            };
+        };
+    };
+    getCashLedgerProofUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedGetResponseEnvelope"];
                 };
             };
         };

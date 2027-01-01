@@ -2,8 +2,14 @@ import { tenantRequest, type ApiEnvelope, type TenantAuthOptions } from "./api-c
 import { useTenantContextStore } from "../stores/tenant-context";
 import type { components } from "../types/api";
 
+export type CashEntryKind = components["schemas"]["CashEntryKindEnum"];
 export type CashLedgerEntryDto = components["schemas"]["CashLedgerEntryDto"];
 export type CreateCashLedgerRequest = components["schemas"]["CreateCashLedgerRequest"];
+export type ReverseCashLedgerRequest = components["schemas"]["ReverseCashLedgerRequest"];
+export type CashLedgerSummaryDto = components["schemas"]["CashLedgerSummaryDto"];
+export type CashLedgerDailyPointDto = components["schemas"]["CashLedgerDailyPointDto"];
+export type CashLedgerKindBreakdownDto = components["schemas"]["CashLedgerKindBreakdownDto"];
+export type CashLedgerCategoryBreakdownDto = components["schemas"]["CashLedgerCategoryBreakdownDto"];
 export type ProfitAndLossDto = components["schemas"]["ProfitAndLossEnvelope"]["data"];
 
 export interface CashLedgerQueryParams {
@@ -11,8 +17,11 @@ export interface CashLedgerQueryParams {
   per_page?: number;
   allocation?: "BISNIS" | "PRIBADI";
   direction?: "IN" | "OUT";
-  entry_kind?: CreateCashLedgerRequest["entry_kind"];
+  entry_kind?: CashEntryKind;
+  expense_category_id?: string;
   outlet_id?: string;
+  search?: string;
+  include_reversed?: boolean;
   date_from?: string;
   date_to?: string;
 }
@@ -32,7 +41,7 @@ function resolveAuth(auth?: TenantAuthOptions): TenantAuthOptions {
   };
 }
 
-function buildQuery(params: Record<string, string | number | undefined>): string {
+function buildQuery(params: Record<string, string | number | boolean | undefined>): string {
   const sp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== "") sp.set(k, String(v));
@@ -51,11 +60,38 @@ export async function listCashLedger(
     allocation: params.allocation,
     direction: params.direction,
     entry_kind: params.entry_kind,
+    expense_category_id: params.expense_category_id,
     outlet_id: params.outlet_id,
+    search: params.search,
+    include_reversed: params.include_reversed,
     date_from: params.date_from,
     date_to: params.date_to,
   });
   return tenantRequest<CashLedgerEntryDto[]>(`/finance/cash-ledger${qs}`, { method: "GET" }, resolveAuth(auth));
+}
+
+export async function getCashLedgerSummary(
+  params: Omit<CashLedgerQueryParams, "page" | "per_page" | "include_reversed"> = {},
+  auth?: TenantAuthOptions,
+): Promise<ApiEnvelope<CashLedgerSummaryDto>> {
+  const qs = buildQuery({
+    allocation: params.allocation,
+    direction: params.direction,
+    entry_kind: params.entry_kind,
+    expense_category_id: params.expense_category_id,
+    outlet_id: params.outlet_id,
+    search: params.search,
+    date_from: params.date_from,
+    date_to: params.date_to,
+  });
+  return tenantRequest<CashLedgerSummaryDto>(`/finance/cash-ledger/summary${qs}`, { method: "GET" }, resolveAuth(auth));
+}
+
+export async function getCashLedgerDetail(
+  id: string,
+  auth?: TenantAuthOptions,
+): Promise<ApiEnvelope<CashLedgerEntryDto>> {
+  return tenantRequest<CashLedgerEntryDto>(`/finance/cash-ledger/${id}`, { method: "GET" }, resolveAuth(auth));
 }
 
 export async function createCashLedgerEntry(
@@ -73,6 +109,65 @@ export async function createCashLedgerEntry(
     },
     resolveAuth(auth),
   );
+}
+
+export async function reverseCashLedgerEntry(
+  id: string,
+  body: ReverseCashLedgerRequest,
+  idempotencyKey?: string,
+  auth?: TenantAuthOptions,
+): Promise<ApiEnvelope<CashLedgerEntryDto>> {
+  const key = idempotencyKey ?? `cash-rev-${crypto.randomUUID()}`;
+  return tenantRequest<CashLedgerEntryDto>(
+    `/finance/cash-ledger/${id}/reverse`,
+    {
+      method: "POST",
+      headers: { "Idempotency-Key": key },
+      body: JSON.stringify(body),
+    },
+    resolveAuth(auth),
+  );
+}
+
+export async function getCashLedgerProofUrl(
+  id: string,
+  auth?: TenantAuthOptions,
+): Promise<ApiEnvelope<{ asset_id: string; signed_url: string; expires_in_seconds: number }>> {
+  return tenantRequest<{ asset_id: string; signed_url: string; expires_in_seconds: number }>(
+    `/finance/cash-ledger/${id}/proof-url`,
+    { method: "GET" },
+    resolveAuth(auth),
+  );
+}
+
+export async function uploadCashReceiptToStorage(
+  file: File,
+  auth?: TenantAuthOptions,
+): Promise<{ assetId: string }> {
+  const ext = (file.name.split(".").pop() ?? "").toLowerCase();
+  const mime = file.type || (ext === "pdf" ? "application/pdf" : ext === "png" ? "image/png" : "image/jpeg");
+  const presign = await tenantRequest<{ asset_id: string; upload_url: string }>(
+    "/assets/upload-url",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        asset_kind: "CASH_RECEIPT",
+        ext: ext === "jpg" ? "jpg" : ext,
+        mime_type: mime,
+        size_bytes: file.size,
+      }),
+    },
+    resolveAuth(auth),
+  );
+  const putRes = await fetch(presign.data.upload_url, {
+    method: "PUT",
+    headers: { "Content-Type": mime },
+    body: file,
+  });
+  if (!putRes.ok) {
+    throw new Error(`Gagal mengunggah bukti struk ke penyimpanan privat (HTTP ${putRes.status}).`);
+  }
+  return { assetId: presign.data.asset_id };
 }
 
 export async function getProfitAndLoss(

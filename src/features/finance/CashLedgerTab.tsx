@@ -1,345 +1,337 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActionButton,
   CraftSelect,
   EmptyState,
   ErrorState,
   FeedbackBanner,
-  formatIdr,
+  Maximize2,
+  Minimize2,
+  Plus,
+  RefreshCw,
+  RotateCcw,
   RowActions,
   SkeletonBlock,
-  StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
-import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
-import { useState, type FormEvent } from "react";
+import { CraftTable } from "@craftelist/ui/table";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
+import { useFinancePermissions } from "@/hooks/useFinancePermissions";
+import { useFullscreen } from "@/hooks/useFullscreen";
+import { tenantRequest } from "@/lib/api-client";
 import {
-  createCashLedgerEntry,
+  buildCashDatePresetRange,
+  canReverseCashEntry,
+  type CashDatePreset,
+} from "@/lib/cash-ledger-utils";
+import { getLocalTodayIso } from "@/lib/date-utils";
+import {
+  getCashLedgerSummary,
   listCashLedger,
+  type CashEntryKind,
   type CashLedgerEntryDto,
-  type CreateCashLedgerRequest,
-} from "../../lib/f7-api";
-import { useTenantContextStore } from "../../stores/tenant-context";
-import { CashLedgerDetailDrawer } from "./FinanceDetailDrawers";
-
-const ENTRY_KIND_OPTIONS: CreateCashLedgerRequest["entry_kind"][] = [
-  "OPERATIONAL_EXPENSE",
-  "OWNER_DRAW",
-  "PO_DEPOSIT_LIABILITY",
-  "SUPPLIER_PAYMENT",
-  "REFUND_OUT",
-  "CAPITAL_INJECTION",
-  "CAPEX_OUT",
-];
-
-type CashTableRow = CashLedgerEntryDto & Record<string, unknown>;
-
-const ENTRY_KIND_LABELS: Record<string, string> = {
-  OPERATIONAL_EXPENSE: "Beban Operasional",
-  OWNER_DRAW: "Prive Pemilik",
-  PO_DEPOSIT_LIABILITY: "Titipan DP PO",
-  SUPPLIER_PAYMENT: "Pembayaran Pemasok",
-  REFUND_OUT: "Pengembalian Dana",
-  CAPITAL_INJECTION: "Setoran Modal",
-  CAPEX_OUT: "Investasi Aset",
-};
-
-const COLUMNS: CraftTableProps<CashTableRow>["columns"] = [
-  {
-    key: "occurred_at",
-    label_id: "Tanggal",
-    label_en: "Date",
-    sortable: true,
-    render: (val: unknown) =>
-      new Date(String(val)).toLocaleString("id-ID", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }),
-  },
-  {
-    key: "allocation",
-    label_id: "Alokasi",
-    label_en: "Allocation",
-    sortable: true,
-    render: (val: unknown) => {
-      const alloc = String(val);
-      return (
-        <StatusBadge
-          label={alloc === "BISNIS" ? "Bisnis" : "Pribadi"}
-          tone={alloc === "BISNIS" ? "success" : "warning"}
-          dot
-        />
-      );
-    },
-  },
-  {
-    key: "direction",
-    label_id: "Arah",
-    label_en: "Direction",
-    sortable: true,
-    render: (val: unknown) => {
-      const dir = String(val);
-      return (
-        <span className={`text-xs font-semibold ${dir === "IN" ? "text-[var(--success-fg)]" : "text-[var(--danger-fg)]"}`}>
-          {dir === "IN" ? "Masuk" : "Keluar"}
-        </span>
-      );
-    },
-  },
-  {
-    key: "entry_kind",
-    label_id: "Jenis Entri",
-    label_en: "Entry Kind",
-    sortable: true,
-    render: (val: unknown) => (
-      <span className="text-xs font-medium text-[var(--text)]">
-        {ENTRY_KIND_LABELS[String(val ?? "")] ?? String(val ?? "-")}
-      </span>
-    ),
-  },
-  {
-    key: "amount",
-    label_id: "Nominal",
-    label_en: "Amount",
-    sortable: true,
-    align: "right",
-    render: (val: unknown) => (
-      <span className="font-mono text-xs font-bold text-[var(--text)] tabular-nums">
-        {formatIdr(String(val))}
-      </span>
-    ),
-  },
-  {
-    key: "notes",
-    label_id: "Catatan",
-    label_en: "Notes",
-    render: (val: unknown) => <span className="text-xs text-[var(--text-muted)]">{val ? String(val) : "-"}</span>,
-  },
-];
+} from "@/lib/f7-api";
+import { useTenantContextStore } from "@/stores/tenant-context";
+import { CashLedgerCharts } from "./CashLedgerCharts";
+import { CashLedgerDetailDrawer } from "./CashLedgerDetailDrawer";
+import {
+  CashLedgerFilterBar,
+  type ExpenseCategoryOption,
+} from "./CashLedgerFilterBar";
+import {
+  CASH_LEDGER_COLUMNS,
+  CashLedgerKpiRow,
+  type CashTableRow,
+} from "./CashLedgerKpiRow";
 
 export function CashLedgerTab() {
+  const router = useRouter();
   const qc = useQueryClient();
-  const activeTenantId = useTenantContextStore((s) => s.activeTenantId);
-  const activeRole = useTenantContextStore((s) => s.activeRole);
-  const isOwner = activeRole === "OWNER";
+  const { accessToken, activeTenantId, activeRole, hydrate } = useTenantContextStore();
+  const { activeOutletId, outletIdParam } = useActiveOutlet();
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
+
+  useEffect(() => {
+    hydrate();
+  }, [hydrate]);
+
+  const auth = useMemo(
+    () => (accessToken && activeTenantId ? { token: accessToken, tenantId: activeTenantId } : null),
+    [accessToken, activeTenantId],
+  );
+  const perms = useFinancePermissions(auth ?? { token: "", tenantId: "" });
+  const isOwner = perms.isOwner || activeRole === "OWNER";
 
   const [page, setPage] = useState(1);
-  const [allocFilter, setAllocFilter] = useState<"" | "BISNIS" | "PRIBADI">(
-    isOwner ? "" : "BISNIS",
-  );
-  const [showForm, setShowForm] = useState(false);
+  const [perPage, setPerPage] = useState(20);
+  const [allocFilter, setAllocFilter] = useState<"" | "BISNIS" | "PRIBADI">("");
+  const [dirFilter, setDirFilter] = useState<"" | "IN" | "OUT">("");
+  const [kindFilter, setKindFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [includeReversed, setIncludeReversed] = useState(true);
+  const [datePreset, setDatePreset] = useState<CashDatePreset>("30d");
+  const initialRange = useMemo(() => buildCashDatePresetRange("30d", getLocalTodayIso()), []);
+  const [dateFrom, setDateFrom] = useState(initialRange.dateFrom);
+  const [dateTo, setDateTo] = useState(initialRange.dateTo);
   const [detailEntry, setDetailEntry] = useState<CashLedgerEntryDto | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
-  // SP-07: allocation starts empty — user MUST explicitly pick BISNIS or PRIBADI.
-  const [allocation, setAllocation] = useState<"" | "BISNIS" | "PRIBADI">("");
-  const [direction, setDirection] = useState<"IN" | "OUT">("OUT");
-  const [entryKind, setEntryKind] =
-    useState<CreateCashLedgerRequest["entry_kind"]>("OPERATIONAL_EXPENSE");
-  const [amount, setAmount] = useState("");
-  const [notes, setNotes] = useState("");
-  const [formError, setFormError] = useState<string | null>(null);
+  useEffect(() => {
+    if (activeRole && activeRole !== "OWNER" && allocFilter !== "BISNIS") {
+      setAllocFilter("BISNIS");
+    }
+  }, [activeRole, allocFilter]);
 
-  const { activeOutletId, outletIdParam } = useActiveOutlet();
-  const ledgerQuery = useQuery({
-    queryKey: ["finance", "cash-ledger", activeTenantId, activeOutletId ?? "all", page, allocFilter],
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setPage(1);
+      setSearchQuery(searchInput.trim());
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  const effectiveAlloc: "BISNIS" | "PRIBADI" | undefined = isOwner
+    ? allocFilter || undefined
+    : "BISNIS";
+
+  const filterParams = {
+    allocation: effectiveAlloc,
+    direction: dirFilter || undefined,
+    entry_kind: (kindFilter || undefined) as CashEntryKind | undefined,
+    expense_category_id: categoryFilter || undefined,
+    outlet_id: outletIdParam,
+    search: searchQuery || undefined,
+    date_from: dateFrom || undefined,
+    date_to: dateTo || undefined,
+  };
+
+  const categoriesQ = useQuery({
+    queryKey: ["finance", "expense-categories", activeTenantId],
     queryFn: () =>
-      listCashLedger({
-        page,
-        per_page: 20,
-        allocation: allocFilter === "" ? undefined : allocFilter,
-        outlet_id: outletIdParam,
-      }),
-    enabled: Boolean(activeTenantId),
+      tenantRequest<ExpenseCategoryOption[]>("/masters/expense-categories?page=1&per_page=100", { method: "GET" }, auth!),
+    enabled: Boolean(auth),
   });
 
-  const createMut = useMutation({
-    mutationFn: (payload: CreateCashLedgerRequest) => createCashLedgerEntry(payload),
-    onSuccess: () => {
-      setShowForm(false);
-      setAllocation("");
-      setAmount("");
-      setNotes("");
-      setFormError(null);
-      void qc.invalidateQueries({ queryKey: ["finance"] });
-    },
-    onError: (err) => {
-      setFormError(err instanceof Error ? err.message : "Gagal menyimpan entri kas.");
-    },
+  const ledgerQ = useQuery({
+    queryKey: ["finance", "cash-ledger", activeTenantId, activeOutletId ?? "all", page, perPage, includeReversed, filterParams],
+    queryFn: () => listCashLedger({ ...filterParams, page, per_page: perPage, include_reversed: includeReversed }, auth!),
+    enabled: Boolean(auth),
   });
 
-  function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!allocation) {
-      setFormError("Alokasi kas wajib dipilih: Kas Bisnis atau Kas Pribadi.");
-      return;
+  const summaryQ = useQuery({
+    queryKey: ["finance", "cash-ledger-summary", activeTenantId, activeOutletId ?? "all", filterParams],
+    queryFn: () => getCashLedgerSummary(filterParams, auth!),
+    enabled: Boolean(auth),
+  });
+
+  async function handleRefresh() {
+    if (refreshing) return;
+    setRefreshing(true);
+    setFeedback(null);
+    try {
+      await Promise.all([
+        qc.refetchQueries({ queryKey: ["finance", "cash-ledger"], type: "active" }),
+        qc.refetchQueries({ queryKey: ["finance", "cash-ledger-summary"], type: "active" }),
+        qc.refetchQueries({ queryKey: ["finance", "expense-categories"], type: "active" }),
+        qc.refetchQueries({ queryKey: ["rbac-me"], type: "active" }),
+      ]);
+      const ts = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      setFeedback({ kind: "success", text: `Buku kas & grafik diperbarui (${ts}).` });
+    } catch (err) {
+      setFeedback({ kind: "error", text: err instanceof Error ? err.message : "Gagal memuat ulang buku kas." });
+    } finally {
+      setRefreshing(false);
     }
-    if (!amount || Number(amount) <= 0) {
-      setFormError("Nominal harus lebih besar dari 0.");
-      return;
-    }
-    setFormError(null);
-    createMut.mutate({
-      allocation,
-      direction,
-      entry_kind: entryKind,
-      amount: amount.trim(),
-      occurred_at: new Date().toISOString(),
-      notes: notes.trim() || undefined,
-    });
   }
 
-  const rows = (ledgerQuery.data?.data ?? []) as Array<
-    CashLedgerEntryDto & Record<string, unknown>
-  >;
-  const total = ledgerQuery.data?.meta?.total ?? 0;
+  function applyPreset(preset: CashDatePreset) {
+    setDatePreset(preset);
+    setPage(1);
+    const r = buildCashDatePresetRange(preset, getLocalTodayIso());
+    setDateFrom(r.dateFrom);
+    setDateTo(r.dateTo);
+  }
+
+  function resetAllFilters() {
+    setPage(1);
+    setAllocFilter(isOwner ? "" : "BISNIS");
+    setDirFilter("");
+    setKindFilter("");
+    setCategoryFilter("");
+    setSearchInput("");
+    setSearchQuery("");
+    setIncludeReversed(true);
+    applyPreset("30d");
+  }
+
+  const rows = (ledgerQ.data?.data ?? []) as CashTableRow[];
+  const total = ledgerQ.data?.meta?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  const summary = summaryQ.data?.data;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <CraftSelect
-            id="cash-alloc-filter"
-            value={allocFilter}
-            onChange={(v) => {
-              setPage(1);
-              setAllocFilter(v as "" | "BISNIS" | "PRIBADI");
-            }}
-            className="w-44"
-            options={[
-              ...(isOwner ? [{ value: "", label: "Semua Alokasi" }] : []),
-              { value: "BISNIS", label: "Kas Bisnis" },
-              ...(isOwner ? [{ value: "PRIBADI", label: "Kas Pribadi" }] : []),
-            ]}
-          />
+    <div className={isFullscreen ? "min-h-screen space-y-4 bg-[var(--canvas)] p-4 sm:p-5" : "space-y-4"}>
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          {isFullscreen ? (
+            <h1 className="text-xl font-bold text-[var(--text)]">Buku Kas (Layar Penuh)</h1>
+          ) : (
+            <p className="text-xs text-[var(--text-muted)]">
+              Ledger kas append-only dengan validasi SP-07, bukti struk privat, &amp; entri pembalik otomatis.
+            </p>
+          )}
         </div>
-
-        <ActionButton
-          type="button"
-          variant={showForm ? "secondary" : "primary"}
-          onClick={() => setShowForm((v) => !v)}
-          className="min-h-10 text-xs"
-        >
-          {showForm ? "Tutup Form" : "+ Catat Kas"}
-        </ActionButton>
+        <div className="flex flex-wrap items-center gap-2">
+          <ActionButton variant="secondary" onClick={toggleFullscreen} className="min-h-10 text-xs">
+            {isFullscreen ? (
+              <><Minimize2 className="mr-1.5 h-4 w-4" aria-hidden="true" /> Keluar (Esc)</>
+            ) : (
+              <><Maximize2 className="mr-1.5 h-4 w-4" aria-hidden="true" /> Layar Penuh</>
+            )}
+          </ActionButton>
+          <ActionButton variant="secondary" disabled={refreshing} onClick={() => void handleRefresh()} className="min-h-10 text-xs">
+            <RefreshCw className={`mr-1.5 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+            {refreshing ? "Memuat..." : "Muat Ulang"}
+          </ActionButton>
+          {perms.canManageLedger ? (
+            <Link
+              href="/finance/ledger/create"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 text-xs font-semibold text-[var(--primary-fg)] shadow-sm transition hover:opacity-90"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" /> Catat Kas
+            </Link>
+          ) : null}
+        </div>
       </div>
 
-      {showForm ? (
-        <SurfaceCard className="space-y-4">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-[var(--text)]">
-              Catat Arus Kas Baru
-            </h2>
-            <FeedbackBanner
-              feedback={formError ? { kind: "error", text: formError } : null}
-              onDismiss={() => setFormError(null)}
-            />
-            <div className="grid gap-3 md:grid-cols-4 md:items-end">
-              <CraftSelect
-                id="cash-alloc"
-                value={allocation}
-                onChange={(v) => setAllocation(v as "" | "BISNIS" | "PRIBADI")}
-                placeholder="Pilih Alokasi (Wajib)"
-                options={[
-                  { value: "BISNIS", label: "Kas Bisnis" },
-                  ...(isOwner ? [{ value: "PRIBADI", label: "Kas Pribadi" }] : []),
-                ]}
-              />
-              <CraftSelect
-                id="cash-dir"
-                value={direction}
-                onChange={(v) => setDirection(v as "IN" | "OUT")}
-                options={[
-                  { value: "OUT", label: "Kas Keluar" },
-                  { value: "IN", label: "Kas Masuk" },
-                ]}
-              />
-              <CraftSelect
-                id="cash-kind"
-                value={entryKind}
-                onChange={(v) => setEntryKind(v as CreateCashLedgerRequest["entry_kind"])}
-                options={ENTRY_KIND_OPTIONS.map((k) => ({
-                  value: k,
-                  label: k
-                    .toLowerCase()
-                    .split("_")
-                    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
-                    .join(" "),
-                }))}
-              />
-              <input
-                type="number"
-                min="1"
-                step="1"
-                placeholder="Nominal (Rp)"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                required
-                className="min-h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums text-[var(--text)]"
-              />
-            </div>
-            <input
-              type="text"
-              placeholder="Catatan (mis. Gas oven 12kg / listrik produksi)"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text)]"
-            />
-            <ActionButton type="submit" disabled={createMut.isPending} className="min-h-10 text-xs">
-              {createMut.isPending ? "Menyimpan..." : "Simpan Entri Kas"}
-            </ActionButton>
-          </form>
-        </SurfaceCard>
+      <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
+
+      {summaryQ.isLoading ? (
+        <SkeletonBlock className="h-24 w-full rounded-2xl" />
+      ) : summaryQ.isError ? (
+        <ErrorState
+          message={summaryQ.error instanceof Error ? summaryQ.error.message : "Gagal memuat ringkasan buku kas."}
+          onRetry={() => void summaryQ.refetch()}
+        />
+      ) : summary ? (
+        <>
+          <CashLedgerKpiRow summary={summary} />
+          <CashLedgerCharts
+            summary={summary}
+            activeKind={kindFilter}
+            activeCategoryId={categoryFilter}
+            onSelectDate={(d) => { setPage(1); setDatePreset("all"); setDateFrom(d); setDateTo(d); }}
+            onSelectKind={(ek) => { setPage(1); setKindFilter(ek); }}
+            onSelectCategory={(cid) => { setPage(1); setCategoryFilter(cid); }}
+          />
+        </>
       ) : null}
 
-      {ledgerQuery.isLoading ? (
+      <CashLedgerFilterBar
+        isOwner={isOwner}
+        searchInput={searchInput}
+        onSearchChange={setSearchInput}
+        allocFilter={allocFilter}
+        onAllocChange={(v) => { setPage(1); setAllocFilter(v); }}
+        dirFilter={dirFilter}
+        onDirChange={(v) => { setPage(1); setDirFilter(v); }}
+        kindFilter={kindFilter}
+        onKindChange={(v) => { setPage(1); setKindFilter(v); }}
+        categoryFilter={categoryFilter}
+        onCategoryChange={(v) => { setPage(1); setCategoryFilter(v); }}
+        categories={categoriesQ.data?.data ?? []}
+        categoriesError={categoriesQ.isError ? (categoriesQ.error instanceof Error ? categoriesQ.error.message : "Error") : null}
+        onRetryCategories={() => void categoriesQ.refetch()}
+        datePreset={datePreset}
+        onPresetChange={applyPreset}
+        dateFrom={dateFrom}
+        dateTo={dateTo}
+        onDateFromChange={(v) => { setPage(1); setDatePreset("all"); setDateFrom(v); }}
+        onDateToChange={(v) => { setPage(1); setDatePreset("all"); setDateTo(v); }}
+        includeReversed={includeReversed}
+        onIncludeReversedChange={(v) => { setPage(1); setIncludeReversed(v); }}
+        onResetFilters={resetAllFilters}
+      />
+
+      {ledgerQ.isLoading ? (
         <SkeletonBlock className="h-48 w-full rounded-2xl" />
-      ) : ledgerQuery.isError ? (
+      ) : ledgerQ.isError ? (
         <ErrorState
-          message={
-            ledgerQuery.error instanceof Error
-              ? ledgerQuery.error.message
-              : "Gagal memuat buku kas."
-          }
-          onRetry={() => void ledgerQuery.refetch()}
+          message={ledgerQ.error instanceof Error ? ledgerQ.error.message : "Gagal memuat buku kas."}
+          onRetry={() => void ledgerQ.refetch()}
         />
       ) : rows.length === 0 ? (
         <SurfaceCard>
           <EmptyState
             title="Belum ada entri buku kas"
-            description="Belum ada transaksi kas pada filter yang dipilih. Catat arus kas baru atau ubah filter alokasi."
+            description="Tidak ada transaksi kas yang cocok dengan filter saat ini. Ubah filter atau catat arus kas baru."
+            actionLabel={perms.canManageLedger ? "+ Catat Kas Baru" : undefined}
+            onAction={perms.canManageLedger ? () => router.push("/finance/ledger/create") : undefined}
           />
         </SurfaceCard>
       ) : (
-        <SurfaceCard className="space-y-3">
+        <SurfaceCard className="space-y-3 p-4">
           <CraftTable<CashTableRow>
             tableId="tenant-cash-ledger"
             tier="enterprise"
             language="id"
             data={rows}
-            columns={COLUMNS}
-            isLoading={ledgerQuery.isLoading}
-            searchPlaceholder="Cari jenis entri atau catatan kas..."
+            columns={CASH_LEDGER_COLUMNS}
+            isLoading={ledgerQ.isLoading}
+            hideToolbar
+            enableFilterChips={false}
+            enableSavedViews={false}
+            enableExport
+            exportFilename="craftelist-cash-ledger"
             emptyMessage="Belum ada entri buku kas pada filter ini."
             enableRowDuplicate={false}
             enableAuditDrawer={false}
             onRowClick={(row) => setDetailEntry(row)}
-            onRefresh={() => void ledgerQuery.refetch()}
             actions={(row) => (
               <RowActions
                 onView={() => setDetailEntry(row)}
                 viewLabel="Lihat detail entri kas"
+                overflowItems={
+                  canReverseCashEntry(row, perms.canReverseLedger, isOwner)
+                    ? [
+                        {
+                          id: "reverse",
+                          label: "Balik Entri (Append-Only)",
+                          icon: <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />,
+                          danger: true,
+                          onSelect: () => setDetailEntry(row),
+                        },
+                      ]
+                    : []
+                }
               />
             )}
           />
-          <CashLedgerDetailDrawer
-            entry={detailEntry}
-            onClose={() => setDetailEntry(null)}
-          />
+
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-            <span className="font-mono tabular-nums">Total entri: {total}</span>
+            <div className="flex items-center gap-2">
+              <span className="font-mono tabular-nums">Total: {total} entri</span>
+              <CraftSelect
+                id="cash-per-page"
+                value={String(perPage)}
+                onChange={(v) => { setPage(1); setPerPage(Number(v) || 20); }}
+                className="w-28"
+                options={[
+                  { value: "10", label: "10 / hal" },
+                  { value: "20", label: "20 / hal" },
+                  { value: "50", label: "50 / hal" },
+                  { value: "100", label: "100 / hal" },
+                ]}
+              />
+            </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -349,11 +341,11 @@ export function CashLedgerTab() {
               >
                 Sebelumnya
               </button>
-              <span className="font-mono tabular-nums">Halaman {page}</span>
+              <span className="font-mono tabular-nums">Halaman {page} dari {totalPages}</span>
               <button
                 type="button"
-                disabled={page * 20 >= total}
-                onClick={() => setPage((p) => p + 1)}
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 className="min-h-8 cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--text)] transition hover:border-[var(--primary)]/50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Berikutnya
@@ -362,6 +354,14 @@ export function CashLedgerTab() {
           </div>
         </SurfaceCard>
       )}
+
+      <CashLedgerDetailDrawer
+        entry={detailEntry}
+        onClose={() => setDetailEntry(null)}
+        canReversePerm={perms.canReverseLedger}
+        isOwner={isOwner}
+        onReversed={(msg) => setFeedback({ kind: "success", text: msg })}
+      />
     </div>
   );
 }

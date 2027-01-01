@@ -11,7 +11,7 @@ import {
   StatusBadge,
 } from "@craftelist/ui/primitives";
 import type { TenantAuthOptions } from "@/lib/api-client";
-import type { CashLedgerEntryDto } from "@/lib/f7-api";
+export { CashLedgerDetailDrawer } from "./CashLedgerDetailDrawer";
 import {
   getAccountLedger,
   getGatewaySettlementDetail,
@@ -286,46 +286,6 @@ export function DepreciationDetailDrawer({
             { label: "Periode Fiskal", value: `${run.period_year}-${String(run.period_month).padStart(2, "0")}`, mono: true },
             { label: "Nominal Penyusutan", value: formatIdr(run.amount), mono: true },
             { label: "ID Jurnal GL", value: run.journal_entry_id, mono: true },
-          ]}
-        />
-      ) : null}
-    </DetailDrawer>
-  );
-}
-
-export function CashLedgerDetailDrawer({
-  entry,
-  onClose,
-}: {
-  entry: CashLedgerEntryDto | null;
-  onClose: () => void;
-}) {
-  return (
-    <DetailDrawer
-      open={Boolean(entry)}
-      onClose={onClose}
-      maxWidthClass="max-w-lg"
-      title="Detail Entri Buku Kas"
-      subtitle="Catatan kas bersifat append-only (koreksi melalui entri pembalik baru)."
-      badge={
-        entry ? (
-          <StatusBadge
-            label={entry.allocation === "BISNIS" ? "Kas Bisnis" : "Kas Pribadi"}
-            tone={entry.allocation === "BISNIS" ? "success" : "warning"}
-            dot
-          />
-        ) : null
-      }
-      footer={<ActionButton variant="secondary" onClick={onClose}>Tutup</ActionButton>}
-    >
-      {entry ? (
-        <DetailKeyValueGrid
-          items={[
-            { label: "Waktu Transaksi", value: new Date(entry.occurred_at).toLocaleString("id-ID"), mono: true },
-            { label: "Arah Arus Kas", value: entry.direction === "IN" ? "Kas Masuk" : "Kas Keluar" },
-            { label: "Jenis Entri", value: entry.entry_kind, mono: true },
-            { label: "Nominal", value: formatIdr(entry.amount), mono: true },
-            { label: "Catatan Lengkap", value: entry.notes, fullWidth: true },
           ]}
         />
       ) : null}

@@ -104,7 +104,8 @@ export function CapexFormPage({ capexId }: { capexId?: string }) {
           ),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["finance", "capex"] });
-      void qc.invalidateQueries({ queryKey: ["cash-ledger"] });
+      void qc.invalidateQueries({ queryKey: ["finance", "cash-ledger"] });
+      void qc.invalidateQueries({ queryKey: ["finance", "cash-ledger-summary"] });
       router.push("/finance/capex");
     },
     onError: (err) =>

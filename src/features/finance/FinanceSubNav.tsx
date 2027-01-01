@@ -7,6 +7,7 @@ import { EntitlementLockedCard } from "@/components/EntitlementLockedCard";
 import { ModuleSubNav, type ModuleSubNavItem } from "@/components/ModuleSubNav";
 import { PageHeader } from "@/components/PageHeader";
 import { useEntitlements } from "@/hooks/useEntitlements";
+import { useFullscreen } from "@/hooks/useFullscreen";
 
 const FINANCE_TABS: readonly ModuleSubNavItem[] = [
   {
@@ -55,16 +56,17 @@ export function FinancePageShell({
   children: ReactNode;
 }) {
   const { getModule, isLoading, isArchivedReadOnly, hasTier } = useEntitlements();
+  const { isFullscreen } = useFullscreen({ nativeOnly: true });
   const ent = getModule("finance");
   const archived = isArchivedReadOnly("finance", requiredTier);
   const allowed = hasTier("finance", requiredTier) || archived;
   const locked = !isLoading && Boolean(ent) && !allowed;
 
   return (
-    <section className="space-y-5">
-      <PageHeader title={title} subtitle={subtitle} actions={action} />
+    <section className={isFullscreen ? "space-y-4" : "space-y-5"}>
+      {!isFullscreen ? <PageHeader title={title} subtitle={subtitle} actions={action} /> : null}
 
-      <ModuleSubNav items={FINANCE_TABS} ariaLabel="Navigasi Keuangan" />
+      {!isFullscreen ? <ModuleSubNav items={FINANCE_TABS} ariaLabel="Navigasi Keuangan" /> : null}
 
       {archived && ent ? (
         <ArchiveReadOnlyBanner
