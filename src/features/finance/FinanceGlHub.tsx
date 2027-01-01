@@ -94,6 +94,8 @@ export function FinanceGlHub() {
   const [detailJe, setDetailJe] = useState<JournalEntryDto | null>(null);
   const [detailTb, setDetailTb] = useState<TrialBalanceRowDto | null>(null);
   const [detailDep, setDetailDep] = useState<AssetDepreciationRunDto | null>(null);
+  const [depYear, setDepYear] = useState(() => String(now.getFullYear()));
+  const [depMonth, setDepMonth] = useState(() => String(now.getMonth() + 1));
   const [coaModalOpen, setCoaModalOpen] = useState(false);
   const [editingCoa, setEditingCoa] = useState<ChartOfAccountDto | null>(null);
   const [editingMap, setEditingMap] = useState<AccountMappingRuleDto | null>(null);
@@ -181,9 +183,9 @@ export function FinanceGlHub() {
   });
 
   const depMut = useMutation({
-    mutationFn: () => runMonthlyDepreciation(auth, { period_year: now.getFullYear(), period_month: now.getMonth() + 1 }),
+    mutationFn: () => runMonthlyDepreciation(auth, { period_year: Number(depYear), period_month: Number(depMonth) }),
     onSuccess: (r) => {
-      setFeedback({ kind: "success", text: `Penyusutan bulanan diproses untuk ${r.data.processed_assets} aset.` });
+      setFeedback({ kind: "success", text: `Penyusutan ${depYear}-${depMonth.padStart(2, "0")} diproses untuk ${r.data.processed_assets} aset.` });
       void qc.invalidateQueries({ queryKey: ["fin-gl"] });
     },
     onError: (e) => setFeedback({ kind: "error", text: e instanceof Error ? e.message : "Gagal memproses penyusutan." }),
@@ -363,9 +365,22 @@ export function FinanceGlHub() {
 
           {tab === "assets" ? (
             <div className="space-y-4">
-              <div className="flex flex-wrap justify-end gap-2">
-                <Link href="/finance/gl/recurring/create" className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold hover:bg-[var(--surface-elevated)]">+ Tambah Beban Rutin</Link>
-                <ActionButton disabled={depMut.isPending} onClick={() => depMut.mutate()}>Jalankan Penyusutan Bulan Ini</ActionButton>
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div className="flex flex-wrap items-end gap-2 text-xs">
+                  <label className="space-y-1">
+                    <span className="font-semibold text-[var(--text-muted)]">Tahun</span>
+                    <input type="number" min="2020" max="2099" value={depYear} onChange={(e) => setDepYear(e.target.value)} className={`${inputCls} w-24 font-mono tabular-nums`} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-[var(--text-muted)]">Bulan</span>
+                    <input type="number" min="1" max="12" value={depMonth} onChange={(e) => setDepMonth(e.target.value)} className={`${inputCls} w-20 font-mono tabular-nums`} />
+                  </label>
+                  <Link href="/finance/capex?tab=depreciation" className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold hover:bg-[var(--surface-elevated)]">Pratinjau di CapEx &amp; ROI →</Link>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link href="/finance/gl/recurring/create" className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold hover:bg-[var(--surface-elevated)]">+ Tambah Beban Rutin</Link>
+                  <ActionButton disabled={depMut.isPending} onClick={() => depMut.mutate()}>Jalankan Penyusutan {depYear}-{depMonth.padStart(2, "0")}</ActionButton>
+                </div>
               </div>
               {depQ.isError ? <ErrorState message={depQ.error.message} onRetry={() => void depQ.refetch()} /> : null}
               <CraftTable<DepRow> tableId="fin-gl-dep" tier="enterprise" language="id" data={(depQ.data?.data ?? []) as DepRow[]} columns={depCols} isLoading={depQ.isLoading} emptyMessage="Belum ada riwayat penyusutan aset." enableRowDuplicate={false} enableAuditDrawer={false} onRowClick={(r) => setDetailDep(r)} onRefresh={() => void depQ.refetch()} actions={(r) => <RowActions onView={() => setDetailDep(r)} viewLabel="Lihat detail penyusutan" />} />

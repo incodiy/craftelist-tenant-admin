@@ -4229,11 +4229,62 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Daftar aset CapEx & estimasi ROI Payback (Wave 1.5 PRD-F-18) */
+        /** Daftar aset CapEx & estimasi ROI proporsional (Wave 1.5 PRD-F-18, Enh-28) */
         get: operations["listCapexAssets"];
         put?: never;
-        /** Mencatat aset CapEx baru + entri kas CAPEX_OUT terpisah dari P&L opex */
+        /** Mencatat aset CapEx baru (idempoten + payload_hash) + opsional CAPEX_OUT */
         post: operations["createCapexAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/capex/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan portofolio CapEx, nilai buku, proyeksi susut 12 bulan & ROI */
+        get: operations["getCapexSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/capex/check-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cek ketersediaan & saran kode aset CapEx unik */
+        get: operations["checkCapexCode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/capex/depreciation-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pratinjau aset siap susut vs dilewati untuk periode tertentu (Finance FULL) */
+        get: operations["previewCapexDepreciation"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4247,15 +4298,120 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Detail satu aset CapEx lengkap dengan progres ROI & nilai buku */
+        get: operations["getCapexDetail"];
         put?: never;
         post?: never;
-        /** Soft-delete aset CapEx */
+        /** Soft-delete aset CapEx belum disusutkan (auto-reversal CAPEX_OUT) */
         delete: operations["deleteCapexAsset"];
         options?: never;
         head?: never;
-        /** Memperbarui metadata aset CapEx */
+        /** Memperbarui metadata aset CapEx (dengan guard kunci pasca depresiasi/CAPEX_OUT) */
         patch: operations["updateCapexAsset"];
+        trace?: never;
+    };
+    "/finance/capex/{capex_id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jadwal penyusutan garis lurus aset beserta status posting GL */
+        get: operations["getCapexSchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/capex/{capex_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ubah status operasional aset (ACTIVE <-> UNDER_MAINTENANCE) */
+        post: operations["changeCapexStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/capex/{capex_id}/dispose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pelepasan permanen aset CapEx (DISPOSED) tanpa menghapus histori akuntansi */
+        post: operations["disposeCapexAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/capex/{capex_id}/proof-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed GET URL singkat (<= 5 menit) bukti pembelian privat aset CapEx */
+        get: operations["getCapexProofUrl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/capex-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar kategori aset CapEx dinamis */
+        get: operations["listCapexCategories"];
+        put?: never;
+        /** Tambah kategori aset CapEx baru */
+        post: operations["createCapexCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/capex-categories/{cat_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Hapus kategori aset CapEx yang tidak lagi dipakai */
+        delete: operations["deleteCapexCategory"];
+        options?: never;
+        head?: never;
+        /** Perbarui kategori aset CapEx */
+        patch: operations["updateCapexCategory"];
         trace?: never;
     };
     "/promotions": {
@@ -9190,35 +9346,233 @@ export interface components {
                 }[];
             };
         };
+        CapexCategoryDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            default_useful_life_months?: number | null;
+            default_salvage_pct: components["schemas"]["DecimalString"];
+            is_active: boolean;
+            active_asset_count: number;
+        };
+        CreateCapexCategoryRequest: {
+            code: string;
+            name: string;
+            default_useful_life_months?: number | null;
+            default_salvage_pct?: components["schemas"]["DecimalString"];
+            is_active?: boolean;
+        };
+        UpdateCapexCategoryRequest: {
+            code?: string;
+            name?: string;
+            default_useful_life_months?: number | null;
+            clear_useful_life?: boolean;
+            default_salvage_pct?: components["schemas"]["DecimalString"];
+            is_active?: boolean;
+        };
         CapexRequest: {
             /** Format: uuid */
-            outlet_id?: string;
+            outlet_id?: string | null;
+            /** Format: uuid */
+            category_id?: string | null;
+            asset_code?: string | null;
             name: string;
+            serial_number?: string | null;
+            vendor_name?: string | null;
+            /** Format: date */
+            warranty_until?: string | null;
             /** Format: date */
             purchase_date: string;
             acquisition_cost: components["schemas"]["DecimalString"];
-            target_payback_months?: number;
-            notes?: string;
+            salvage_value?: components["schemas"]["DecimalString"];
+            useful_life_months?: number | null;
+            /** Format: date */
+            depreciation_start_date?: string | null;
+            target_payback_months?: number | null;
+            notes?: string | null;
+            /** Format: uuid */
+            proof_asset_id?: string | null;
             record_cash_out?: boolean;
         };
         UpdateCapexRequest: {
             /** Format: uuid */
-            outlet_id?: string;
+            outlet_id?: string | null;
+            clear_outlet?: boolean;
+            /** Format: uuid */
+            category_id?: string | null;
+            clear_category?: boolean;
+            asset_code?: string | null;
+            clear_asset_code?: boolean;
             name?: string;
+            serial_number?: string | null;
+            clear_serial_number?: boolean;
+            vendor_name?: string | null;
+            clear_vendor_name?: boolean;
+            /** Format: date */
+            warranty_until?: string | null;
+            clear_warranty_until?: boolean;
             /** Format: date */
             purchase_date?: string;
             acquisition_cost?: components["schemas"]["DecimalString"];
-            target_payback_months?: number;
-            notes?: string;
+            salvage_value?: components["schemas"]["DecimalString"];
+            useful_life_months?: number | null;
+            clear_useful_life_months?: boolean;
+            /** Format: date */
+            depreciation_start_date?: string | null;
+            clear_depreciation_start_date?: boolean;
+            target_payback_months?: number | null;
+            clear_target_payback_months?: boolean;
+            notes?: string | null;
+            clear_notes?: boolean;
+            /** Format: uuid */
+            proof_asset_id?: string | null;
+            clear_proof_asset?: boolean;
         };
-        CapexDto: components["schemas"]["CapexRequest"] & {
+        ChangeCapexStatusRequest: {
+            /** @enum {string} */
+            status: "ACTIVE" | "UNDER_MAINTENANCE";
+            reason?: string | null;
+        };
+        DisposeCapexRequest: {
+            reason: string;
+            disposal_proceeds?: components["schemas"]["DecimalString"];
+            /** Format: date-time */
+            disposed_at?: string | null;
+        };
+        CapexDto: {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            outlet_id?: string | null;
+            outlet_name?: string | null;
+            /** Format: uuid */
+            category_id?: string | null;
+            category_code?: string | null;
+            category_name?: string | null;
+            asset_code?: string | null;
+            name: string;
+            serial_number?: string | null;
+            vendor_name?: string | null;
+            /** Format: date */
+            warranty_until?: string | null;
+            /** Format: date */
+            purchase_date: string;
+            acquisition_cost: components["schemas"]["DecimalString"];
+            salvage_value: components["schemas"]["DecimalString"];
+            useful_life_months?: number | null;
+            depreciation_method: string;
+            /** Format: date */
+            depreciation_start_date?: string | null;
+            target_payback_months?: number | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "UNDER_MAINTENANCE" | "DISPOSED";
+            notes?: string | null;
+            /** Format: uuid */
+            proof_asset_id?: string | null;
+            /** Format: uuid */
+            cash_ledger_entry_id?: string | null;
+            is_pre_cutover: boolean;
+            /** Format: uuid */
+            created_by_user_id?: string | null;
+            created_by_name?: string | null;
+            /** Format: date-time */
+            disposed_at?: string | null;
+            disposal_proceeds?: components["schemas"]["DecimalString"];
+            disposal_reason?: string | null;
+            accumulated_depreciation: components["schemas"]["DecimalString"];
+            net_book_value: components["schemas"]["DecimalString"];
+            monthly_depreciation_est: components["schemas"]["DecimalString"];
+            months_depreciated: number;
+            depreciation_status: string;
+            has_depreciation_runs: boolean;
+            cost_weight_pct: components["schemas"]["DecimalString"];
             accumulated_net_profit: components["schemas"]["DecimalString"];
             remaining_to_payback: components["schemas"]["DecimalString"];
             payback_progress_pct: components["schemas"]["DecimalString"];
             estimated_months_to_payback?: components["schemas"]["DecimalString"];
             is_paid_back: boolean;
+        };
+        CapexSummaryDto: {
+            total_active_assets: number;
+            count_active: number;
+            count_maintenance: number;
+            count_disposed: number;
+            count_pre_cutover: number;
+            count_fully_depreciated: number;
+            total_acquisition_cost: components["schemas"]["DecimalString"];
+            accumulated_depreciation_total: components["schemas"]["DecimalString"];
+            net_book_value_total: components["schemas"]["DecimalString"];
+            monthly_depreciation_run_rate: components["schemas"]["DecimalString"];
+            portfolio_net_profit: components["schemas"]["DecimalString"];
+            /** Format: date */
+            portfolio_roi_from?: string | null;
+            /** Format: date */
+            portfolio_roi_to: string;
+            portfolio_remaining_to_payback: components["schemas"]["DecimalString"];
+            portfolio_payback_pct: components["schemas"]["DecimalString"];
+            portfolio_is_paid_back: boolean;
+            has_finance_full_depreciation: boolean;
+            gl_cutover_active: boolean;
+            by_category: {
+                /** Format: uuid */
+                category_id?: string | null;
+                category_name: string;
+                asset_count: number;
+                total_cost: components["schemas"]["DecimalString"];
+                net_book_value: components["schemas"]["DecimalString"];
+            }[];
+            by_status: {
+                status: string;
+                asset_count: number;
+                total_cost: components["schemas"]["DecimalString"];
+            }[];
+            projection_12m: {
+                period_label: string;
+                monthly_depreciation: components["schemas"]["DecimalString"];
+                projected_nbv: components["schemas"]["DecimalString"];
+            }[];
+        };
+        CapexCodeCheckDto: {
+            code: string;
+            available: boolean;
+            suggested_code: string;
+        };
+        CapexScheduleItemDto: {
+            month_index: number;
+            period_year: number;
+            period_month: number;
+            amount: components["schemas"]["DecimalString"];
+            accumulated: components["schemas"]["DecimalString"];
+            net_book_value: components["schemas"]["DecimalString"];
+            is_final_adjustment: boolean;
+            is_posted: boolean;
+            /** Format: uuid */
+            journal_entry_id?: string | null;
+        };
+        DepreciationPreviewItemDto: {
+            /** Format: uuid */
+            capex_asset_id: string;
+            asset_code?: string | null;
+            asset_name: string;
+            status: string;
+            amount: components["schemas"]["DecimalString"];
+            net_book_value_after: components["schemas"]["DecimalString"];
+            is_final_adjustment: boolean;
+            already_posted: boolean;
+            reason?: string | null;
+        };
+        DepreciationPreviewDto: {
+            period_year: number;
+            period_month: number;
+            gl_cutover_active: boolean;
+            period_closed: boolean;
+            ready_count: number;
+            already_posted_count: number;
+            skipped_count: number;
+            total_amount: components["schemas"]["DecimalString"];
+            ready_items: components["schemas"]["DepreciationPreviewItemDto"][];
+            skipped_items: components["schemas"]["DepreciationPreviewItemDto"][];
         };
         CapexEnvelope: {
             /** @constant */
@@ -9232,6 +9586,42 @@ export interface components {
             message: string;
             data: components["schemas"]["CapexDto"][];
             meta: components["schemas"]["PaginatedMeta"];
+        };
+        CapexSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["CapexSummaryDto"];
+        };
+        CapexCodeCheckEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["CapexCodeCheckDto"];
+        };
+        CapexScheduleEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["CapexScheduleItemDto"][];
+        };
+        DepreciationPreviewEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["DepreciationPreviewDto"];
+        };
+        CapexCategoryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["CapexCategoryDto"];
+        };
+        CapexCategoryListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["CapexCategoryDto"][];
         };
         BundleItemInput: {
             /** Format: uuid */
@@ -9521,6 +9911,9 @@ export interface components {
             can_manage_payables: boolean;
             can_view_receivables: boolean;
             can_manage_receivables: boolean;
+            can_view_capex: boolean;
+            can_manage_capex: boolean;
+            can_dispose_capex: boolean;
             assigned_outlet_ids: string[];
         };
         MyPromoPermissionsEnvelope: {
@@ -10940,6 +11333,8 @@ export interface components {
             gl_cutover_status: string;
             inventory_lots_value: string;
             capex_assets_cost: string;
+            capex_accumulated_depreciation?: string;
+            capex_net_book_value?: string;
             unpaid_tempo_po_amount: string;
             active_cash_advances: string;
             unsettled_gateway_amount: string;
@@ -19626,6 +20021,13 @@ export interface operations {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
                 outlet_id?: string;
+                category_id?: string;
+                status?: "ACTIVE" | "UNDER_MAINTENANCE" | "DISPOSED";
+                roi_status?: "PAID_BACK" | "IN_PROGRESS" | "PRE_CUTOVER" | "FULLY_DEPRECIATED";
+                search?: string;
+                date_from?: string;
+                date_to?: string;
+                include_disposed?: boolean;
             };
             header?: never;
             path?: never;
@@ -19657,8 +20059,108 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Idempotent replay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapexEnvelope"];
+                };
+            };
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapexEnvelope"];
+                };
+            };
+        };
+    };
+    getCapexSummary: {
+        parameters: {
+            query?: {
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapexSummaryEnvelope"];
+                };
+            };
+        };
+    };
+    checkCapexCode: {
+        parameters: {
+            query?: {
+                code?: string;
+                prefix?: string;
+                exclude_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapexCodeCheckEnvelope"];
+                };
+            };
+        };
+    };
+    previewCapexDepreciation: {
+        parameters: {
+            query: {
+                period_year: number;
+                period_month: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepreciationPreviewEnvelope"];
+                };
+            };
+        };
+    };
+    getCapexDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capex_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19704,6 +20206,188 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CapexEnvelope"];
+                };
+            };
+        };
+    };
+    getCapexSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capex_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapexScheduleEnvelope"];
+                };
+            };
+        };
+    };
+    changeCapexStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capex_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeCapexStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapexEnvelope"];
+                };
+            };
+        };
+    };
+    disposeCapexAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capex_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisposeCapexRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapexEnvelope"];
+                };
+            };
+        };
+    };
+    getCapexProofUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capex_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedGetResponseEnvelope"];
+                };
+            };
+        };
+    };
+    listCapexCategories: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapexCategoryListEnvelope"];
+                };
+            };
+        };
+    };
+    createCapexCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCapexCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapexCategoryEnvelope"];
+                };
+            };
+        };
+    };
+    deleteCapexCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    updateCapexCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCapexCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapexCategoryEnvelope"];
                 };
             };
         };
