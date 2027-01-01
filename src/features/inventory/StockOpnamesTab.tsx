@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   ActionButton,
@@ -8,6 +9,7 @@ import {
   ContextualGuideBanner,
   CraftDateInput,
   ErrorState,
+  FeedbackBanner,
   formatIdr,
   InfoTooltip,
   ItemThumbnail,
@@ -17,9 +19,13 @@ import {
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
-import { getLocalMonthStartIso, getLocalTodayIso } from "@/lib/date-utils";
+import { TenantApiError } from "@/lib/api-client";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
+import { useInventoryPermissions } from "@/hooks/useInventoryPermissions";
+import { useTenantTimezone } from "@/hooks/useTenantTimezone";
 import {
+  cancelStockOpname,
+  getStockOpnamesSummary,
   getWasteAnalytics,
   listStockOpnames,
   postStockOpname,
@@ -28,6 +34,8 @@ import {
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { InventoryTabLayout } from "./InventoryTabLayout";
 import {
+  compareDecimalStringsSafe,
+  formatCostOrLocked,
   formatQty,
   OPNAME_STATUS_META,
   type FeedbackState,
@@ -38,16 +46,28 @@ type OpnameRow = StockOpnameDto & Record<string, unknown>;
 
 export function StockOpnamesTab() {
   const qc = useQueryClient();
+  const router = useRouter();
+  const accessToken = useTenantContextStore((s) => s.accessToken);
   const activeTenantId = useTenantContextStore((s) => s.activeTenantId);
-  const activeRole = useTenantContextStore((s) => s.activeRole);
   const { activeOutletId, outletIdParam } = useActiveOutlet();
-  const canPost = activeRole === "OWNER" || activeRole === "ADMIN_OUTLET";
+  const auth = { token: accessToken ?? "", tenantId: activeTenantId ?? "" };
+  const perms = useInventoryPermissions(auth);
+  const { todayIso, monthStartIso } = useTenantTimezone(auth);
+  const canPost = perms.canPostOpname;
 
-  const [dateFrom, setDateFrom] = useState(() => getLocalMonthStartIso());
-  const [dateTo, setDateTo] = useState(() => getLocalTodayIso());
+  const [dateFrom, setDateFrom] = useState(monthStartIso);
+  const [dateTo, setDateTo] = useState(todayIso);
   const [detailTarget, setDetailTarget] = useState<StockOpnameDto | null>(null);
   const [postTarget, setPostTarget] = useState<StockOpnameDto | null>(null);
+  const [driftTarget, setDriftTarget] = useState<{ opname: StockOpnameDto; message: string } | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<StockOpnameDto | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
+
+  const summaryQ = useQuery({
+    queryKey: ["inventory", "opnames-summary", activeTenantId, activeOutletId ?? "all"],
+    queryFn: () => getStockOpnamesSummary(outletIdParam),
+    enabled: Boolean(activeTenantId),
+  });
 
   const opnamesQuery = useQuery({
     queryKey: ["inventory", "opnames", activeTenantId, activeOutletId ?? "all"],
@@ -58,23 +78,42 @@ export function StockOpnamesTab() {
   const wasteQuery = useQuery({
     queryKey: ["inventory", "waste-analytics", activeTenantId, activeOutletId ?? "all", dateFrom, dateTo],
     queryFn: () => getWasteAnalytics({ date_from: dateFrom, date_to: dateTo, outlet_id: outletIdParam }),
-    enabled: Boolean(activeTenantId && canPost),
+    enabled: Boolean(activeTenantId && canPost && perms.canViewCosts),
   });
 
+  const invalidateAll = () => {
+    void qc.invalidateQueries({ queryKey: ["inventory"] });
+    void qc.invalidateQueries({ queryKey: ["tenant", "inventory-lots"] });
+    void qc.invalidateQueries({ queryKey: ["tenant", "inventory-lots-summary"] });
+    void qc.invalidateQueries({ queryKey: ["tenant", "inventory-alerts"] });
+  };
+
   const postMut = useMutation({
-    mutationFn: (id: string) => postStockOpname(id),
+    mutationFn: ({ id, acceptDrift }: { id: string; acceptDrift: boolean }) =>
+      postStockOpname(id, { acceptDrift }),
     onSuccess: () => {
       setPostTarget(null);
+      setDriftTarget(null);
       setFeedback({
         kind: "success",
         text: "Stock opname berhasil diposting dan saldo lot diperbarui.",
       });
-      void qc.invalidateQueries({ queryKey: ["inventory"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "inventory-lots"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "inventory-alerts"] });
+      invalidateAll();
     },
-    onError: (err) => {
+    onError: (err, vars) => {
+      const target = postTarget ?? driftTarget?.opname ?? null;
       setPostTarget(null);
+      if (
+        !vars.acceptDrift &&
+        target &&
+        err instanceof TenantApiError &&
+        err.status === 409 &&
+        /berubah|drift|saldo/i.test(err.message)
+      ) {
+        setDriftTarget({ opname: target, message: err.message });
+        return;
+      }
+      setDriftTarget(null);
       setFeedback({
         kind: "error",
         text: err instanceof Error ? err.message : "Gagal memposting penyesuaian stock opname.",
@@ -82,12 +121,30 @@ export function StockOpnamesTab() {
     },
   });
 
+  const cancelMut = useMutation({
+    mutationFn: (id: string) => cancelStockOpname(id),
+    onSuccess: () => {
+      setCancelTarget(null);
+      setFeedback({ kind: "success", text: "Draft sesi stock opname berhasil dibatalkan." });
+      invalidateAll();
+    },
+    onError: (err) => {
+      setCancelTarget(null);
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Gagal membatalkan draft opname.",
+      });
+    },
+  });
+
   const rows = (opnamesQuery.data?.data ?? []) as OpnameRow[];
+  const summary = summaryQ.data?.data;
   const waste = wasteQuery.data?.data;
 
   const filterChips = useMemo(() => {
     const draftCnt = rows.filter((r) => r.status === "DRAFT").length;
     const postedCnt = rows.filter((r) => r.status === "POSTED").length;
+    const cancelledCnt = rows.filter((r) => r.status === "CANCELLED").length;
     return [
       { id: "__all__", label_id: "Semua", label_en: "All", count: rows.length, filterFn: () => true },
       ...(draftCnt > 0
@@ -95,6 +152,9 @@ export function StockOpnamesTab() {
         : []),
       ...(postedCnt > 0
         ? [{ id: "POSTED", label_id: "Diposting", label_en: "Posted", count: postedCnt, filterFn: (r: OpnameRow) => r.status === "POSTED" }]
+        : []),
+      ...(cancelledCnt > 0
+        ? [{ id: "CANCELLED", label_id: "Dibatalkan", label_en: "Cancelled", count: cancelledCnt, filterFn: (r: OpnameRow) => r.status === "CANCELLED" }]
         : []),
     ];
   }, [rows]);
@@ -171,12 +231,19 @@ export function StockOpnamesTab() {
       align: "right",
       sortable: true,
       render: (_v, row) => {
-        const val = Number(row.total_variance_value);
+        if (!row.cost_visible || row.total_variance_value === null || row.total_variance_value === undefined) {
+          return (
+            <span className="text-[11px] font-medium text-[var(--text-muted)]">
+              {formatCostOrLocked(null, false, formatIdr)}
+            </span>
+          );
+        }
+        const cmp = compareDecimalStringsSafe(row.total_variance_value, "0");
         return (
           <div className="flex items-center justify-end gap-1">
             <span
               className={`font-mono text-xs font-bold tabular-nums ${
-                val < 0 ? "text-[var(--danger-fg)]" : val > 0 ? "text-[var(--success-fg)]" : "text-[var(--text-muted)]"
+                cmp < 0 ? "text-[var(--danger-fg)]" : cmp > 0 ? "text-[var(--success-fg)]" : "text-[var(--text-muted)]"
               }`}
             >
               {formatIdr(row.total_variance_value)}
@@ -196,7 +263,7 @@ export function StockOpnamesTab() {
     <InventoryTabLayout
       sidebar={
         <>
-          {canPost ? (
+          {canPost && perms.canViewCosts ? (
             <div className="space-y-2.5">
               <SurfaceCard className="space-y-2.5 p-3.5">
                 <p className="text-xs font-bold text-[var(--text)]">Periode Analitik Waste</p>
@@ -249,8 +316,8 @@ export function StockOpnamesTab() {
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-1">
-              <StatCard label="Total Sesi Opname" value={rows.length} tone="neutral" loading={opnamesQuery.isLoading} />
-              <StatCard label="Menunggu Posting" value={rows.filter((r) => r.status === "DRAFT").length} tone="warning" loading={opnamesQuery.isLoading} />
+              <StatCard label="Total Sesi Opname" value={summary?.total_count ?? rows.length} tone="neutral" loading={summaryQ.isLoading} />
+              <StatCard label="Menunggu Posting" value={summary?.draft_count ?? 0} tone="warning" loading={summaryQ.isLoading} />
             </div>
           )}
 
@@ -261,26 +328,15 @@ export function StockOpnamesTab() {
             compact
             defaultOpen
             items={[
-              { term: "Draf vs Diposting", description: "Draf belum mengubah stok. Klik Posting agar saldo lot diperbarui." },
+              { term: "Draf vs Diposting", description: "Draf bisa diubah atau dibatalkan sebelum diposting ke saldo lot." },
+              { term: "Perlindungan Drift", description: "Bila saldo sistem berubah setelah draf dibuat, server memberi peringatan 409 sebelum posting." },
               { term: "Write-Off & Susut", description: "Kerugian bahan kedaluwarsa, dibuang, atau selisih kurang opname." },
-              { term: "Batch Gagal", description: "Nilai bahan batch produksi dengan hasil 0 produk layak jual." },
             ]}
           />
         </>
       }
     >
-      {feedback ? (
-        <div
-          className={`rounded-xl border px-4 py-3 text-xs font-medium ${
-            feedback.kind === "error"
-              ? "border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-              : "border-[var(--success)]/40 bg-[var(--success-bg)] text-[var(--success-fg)]"
-          }`}
-        >
-          {feedback.text}
-        </div>
-      ) : null}
-
+      <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
       {opnamesQuery.isError ? (
         <ErrorState message={opnamesQuery.error.message} onRetry={() => void opnamesQuery.refetch()} />
       ) : null}
@@ -303,12 +359,25 @@ export function StockOpnamesTab() {
         onRowClick={(row) => setDetailTarget(row)}
         onRefresh={() => {
           void opnamesQuery.refetch();
-          if (canPost) void wasteQuery.refetch();
+          void summaryQ.refetch();
+          if (canPost && perms.canViewCosts) void wasteQuery.refetch();
         }}
         actions={(row) => (
           <RowActions
             onView={() => setDetailTarget(row)}
             viewLabel="Lihat detail sesi opname"
+            onEdit={
+              perms.canManageOpname && row.status === "DRAFT"
+                ? () => router.push(`/inventory/opnames/${row.id}/edit`)
+                : undefined
+            }
+            editLabel="Edit draf opname"
+            onDelete={
+              perms.canManageOpname && row.status === "DRAFT"
+                ? () => setCancelTarget(row)
+                : undefined
+            }
+            deleteLabel="Batalkan draf opname"
             primaryAction={
               canPost && row.status === "DRAFT" ? (
                 <ActionButton
@@ -328,8 +397,10 @@ export function StockOpnamesTab() {
       <OpnameDetailDrawer
         opname={detailTarget}
         canPost={canPost}
+        canEdit={perms.canManageOpname}
         onClose={() => setDetailTarget(null)}
         onRequestPost={(row) => setPostTarget(row)}
+        onRequestCancel={(row) => setCancelTarget(row)}
       />
 
       <ConfirmDialog
@@ -344,7 +415,39 @@ export function StockOpnamesTab() {
         loading={postMut.isPending}
         onCancel={() => setPostTarget(null)}
         onConfirm={() => {
-          if (postTarget) postMut.mutate(postTarget.id);
+          if (postTarget) postMut.mutate({ id: postTarget.id, acceptDrift: false });
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(driftTarget)}
+        title="Saldo Sistem Berubah (Drift)"
+        description={
+          driftTarget
+            ? `${driftTarget.message} Tetap posting dengan menggunakan saldo sistem terbaru (selisih dihitung ulang)?`
+            : ""
+        }
+        confirmLabel="Ya, Tetap Posting"
+        loading={postMut.isPending}
+        onCancel={() => setDriftTarget(null)}
+        onConfirm={() => {
+          if (driftTarget) postMut.mutate({ id: driftTarget.opname.id, acceptDrift: true });
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(cancelTarget)}
+        title="Batalkan Draf Opname?"
+        description={
+          cancelTarget
+            ? `Sesi draf ${cancelTarget.opname_code} akan ditandai Dibatalkan. Saldo lot tidak berubah.`
+            : ""
+        }
+        confirmLabel="Ya, Batalkan"
+        loading={cancelMut.isPending}
+        onCancel={() => setCancelTarget(null)}
+        onConfirm={() => {
+          if (cancelTarget) cancelMut.mutate(cancelTarget.id);
         }}
       />
     </InventoryTabLayout>

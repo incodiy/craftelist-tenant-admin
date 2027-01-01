@@ -1,14 +1,13 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import { CraftTable } from "@craftelist/ui/table";
 import {
-  ActionButton,
-  ConfirmDialog,
   ContextualGuideBanner,
   CraftSelect,
   ErrorState,
+  FeedbackBanner,
   formatIdr,
   InfoTooltip,
   ItemThumbnail,
@@ -20,127 +19,119 @@ import {
   type StatusTone,
 } from "@craftelist/ui/primitives";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
+import { useTenantTimezone } from "@/hooks/useTenantTimezone";
 import { tenantRequest, type TenantAuthOptions } from "@/lib/api-client";
-import { formatIndoDateShort, getLocalTodayIso } from "@/lib/date-utils";
-import type { MasterRefItem } from "@/lib/f3-api";
+import { formatIndoDateShort } from "@/lib/date-utils";
 import {
+  getInventoryLotsSummary,
   listInventoryLots,
-  writeOffInventoryLot,
   type InventoryLotDto,
-  type WriteOffSourceContext,
 } from "@/lib/f4-api";
 import { InventoryTabLayout } from "./InventoryTabLayout";
 import {
+  compareDecimalStringsSafe,
+  formatCostOrLocked,
   formatQty,
   getExpiryState,
   LOT_SOURCE_META,
-  sumDecimalStrings,
   TEMP_ZONE_LABEL,
-  WRITEOFF_OPTIONS,
   type FeedbackState,
 } from "./inventory-labels";
 import { LotDetailDrawer } from "./LotDetailDrawer";
+import { LotWriteOffDrawer } from "./LotWriteOffDrawer";
 
 type LotRow = InventoryLotDto & Record<string, unknown>;
 
 export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
-  const qc = useQueryClient();
-  const { activeOutletId, outletIdParam, errorMessage: outletRefErr, refetch: refetchOutlets } = useActiveOutlet();
+  const { activeOutletId, outletIdParam, errorMessage: outletRefErr, refetch: refetchOutlets } =
+    useActiveOutlet();
+  const { todayIso } = useTenantTimezone(auth);
   const [expDays, setExpDays] = useState("");
+  const [warehouseId, setWarehouseId] = useState("");
+  const [sourceType, setSourceType] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"" | "active" | "expiring" | "expired" | "empty" | "conflict">("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [hideEmpty, setHideEmpty] = useState(true);
   const [detailLotId, setDetailLotId] = useState<string | null>(null);
   const [woTarget, setWoTarget] = useState<InventoryLotDto | null>(null);
-  const [woQty, setWoQty] = useState("");
-  const [woReasonId, setWoReasonId] = useState("");
-  const [woCtx, setWoCtx] = useState<WriteOffSourceContext>("SPOILAGE");
-  const [woNotes, setWoNotes] = useState("");
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
 
+  const whQ = useQuery({
+    queryKey: ["tenant", "masters", "warehouses", auth.tenantId],
+    queryFn: () =>
+      tenantRequest<{ id: string; name: string; outlet_id?: string }[]>(
+        "/masters/warehouses?page=1&per_page=100",
+        { method: "GET" },
+        auth,
+      ),
+    enabled: Boolean(auth.token && auth.tenantId),
+  });
+
+  const summaryQ = useQuery({
+    queryKey: ["tenant", "inventory-lots-summary", auth.tenantId, activeOutletId ?? "all"],
+    queryFn: () => getInventoryLotsSummary(auth, outletIdParam),
+    enabled: Boolean(auth.token && auth.tenantId),
+  });
+
   const lotsQ = useQuery({
-    queryKey: ["tenant", "inventory-lots", auth.tenantId, activeOutletId ?? "all", expDays],
+    queryKey: [
+      "tenant",
+      "inventory-lots",
+      auth.tenantId,
+      activeOutletId ?? "all",
+      warehouseId,
+      sourceType,
+      statusFilter,
+      searchTerm,
+      hideEmpty,
+      expDays,
+    ],
     queryFn: () =>
       listInventoryLots(auth, {
+        page: 1,
+        perPage: 100,
         outletId: outletIdParam,
+        warehouseId: warehouseId || undefined,
+        sourceType: sourceType || undefined,
+        status: statusFilter || undefined,
+        search: searchTerm.trim() || undefined,
+        hideEmpty,
         expiringWithinDays: expDays ? Number(expDays) : undefined,
       }),
     enabled: Boolean(auth.token && auth.tenantId),
   });
-  const reasonsQ = useQuery({
-    queryKey: ["tenant", "masters", "waste-reasons", auth.tenantId],
-    queryFn: () => tenantRequest<MasterRefItem[]>("/masters/waste-reasons?page=1&per_page=50", { method: "GET" }, auth),
-    enabled: Boolean(auth.token && auth.tenantId),
-  });
 
-  const woMut = useMutation({
-    mutationFn: () =>
-      writeOffInventoryLot(auth, {
-        inventory_lot_id: woTarget!.id,
-        waste_reason_id: woReasonId,
-        qty_written_off: woQty.trim(),
-        source_context: woCtx,
-        notes: woNotes.trim() || null,
-      }),
-    onSuccess: () => {
-      setConfirmOpen(false);
-      setWoTarget(null);
-      setWoQty("");
-      setWoReasonId("");
-      setWoNotes("");
-      setFeedback({ kind: "success", text: "Penghapusan stok (write-off) berhasil dicatat." });
-      void qc.invalidateQueries({ queryKey: ["tenant", "inventory-lots"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "lot-detail"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "inventory-alerts"] });
-      void qc.invalidateQueries({ queryKey: ["inventory"] });
-    },
-    onError: (err) => {
-      setConfirmOpen(false);
-      setFeedback({
-        kind: "error",
-        text: err instanceof Error ? err.message : "Gagal mencatat write-off lot.",
-      });
-    },
-  });
-
-  function startWriteOff(row: InventoryLotDto) {
-    setWoTarget(row);
-    setWoQty(row.qty_remaining);
-    setWoCtx(getExpiryState(row.expiry_date).kind === "expired" ? "EXPIRED" : "SPOILAGE");
-    setFeedback(null);
-  }
-
-  function handleRequestConfirm(e: FormEvent) {
-    e.preventDefault();
-    setFeedback(null);
-    if (!woReasonId) {
-      setFeedback({ kind: "error", text: "Alasan waste wajib dipilih sebelum write-off." });
-      return;
-    }
-    if (!woQty.trim() || Number(woQty) <= 0) {
-      setFeedback({ kind: "error", text: "Jumlah write-off harus lebih besar dari 0." });
-      return;
-    }
-    setConfirmOpen(true);
-  }
-
-  const today = useMemo(() => getLocalTodayIso(), []);
   const lots = lotsQ.data?.data ?? [];
-  const totalValueStr = sumDecimalStrings(lots.map((l) => l.remaining_value));
-  const conflictOrExpiredLots = lots.filter(
-    (l) => l.has_negative_conflict || (Number(l.qty_remaining) > 0 && getExpiryState(l.expiry_date, today).kind === "expired"),
+  const summary = summaryQ.data?.data;
+  const costVisible = summary?.cost_visible ?? lots[0]?.cost_visible ?? true;
+  const warehouses = (whQ.data?.data ?? []).filter(
+    (w) => !outletIdParam || w.outlet_id === outletIdParam,
   );
-  const conflictOrExpiredCount = conflictOrExpiredLots.length;
-  const conflictOrExpiredValueStr = sumDecimalStrings(conflictOrExpiredLots.map((l) => l.remaining_value));
-  const refError = reasonsQ.error ?? (outletRefErr ? new Error(outletRefErr) : null);
+  const problemCount = (summary?.expired_count ?? 0) + (summary?.conflict_count ?? 0);
 
   const filterChips = useMemo(() => {
     const purCnt = lots.filter((l) => l.source_type === "PURCHASE").length;
     const prodCnt = lots.filter((l) => l.source_type === "PRODUCTION").length;
     const trfCnt = lots.filter((l) => l.source_type === "TRANSFER").length;
-    const expCnt = lots.filter((l) => Number(l.qty_remaining) > 0 && getExpiryState(l.expiry_date).kind === "expired").length;
+    const expCnt = lots.filter(
+      (l) =>
+        compareDecimalStringsSafe(l.qty_remaining, "0") > 0 &&
+        getExpiryState(l.expiry_date, todayIso).kind === "expired",
+    ).length;
     return [
       { id: "__all__", label_id: "Semua", label_en: "All", count: lots.length, filterFn: () => true },
       ...(expCnt > 0
-        ? [{ id: "EXPIRED", label_id: "Kedaluwarsa", label_en: "Expired", count: expCnt, filterFn: (r: LotRow) => Number(r.qty_remaining) > 0 && getExpiryState(r.expiry_date).kind === "expired" }]
+        ? [
+            {
+              id: "EXPIRED",
+              label_id: "Kedaluwarsa",
+              label_en: "Expired",
+              count: expCnt,
+              filterFn: (r: LotRow) =>
+                compareDecimalStringsSafe(r.qty_remaining, "0") > 0 &&
+                getExpiryState(r.expiry_date, todayIso).kind === "expired",
+            },
+          ]
         : []),
       ...(purCnt > 0
         ? [{ id: "PURCHASE", label_id: "Pembelian", label_en: "Purchase", count: purCnt, filterFn: (r: LotRow) => r.source_type === "PURCHASE" }]
@@ -152,26 +143,105 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
         ? [{ id: "TRANSFER", label_id: "Transfer", label_en: "Transfer", count: trfCnt, filterFn: (r: LotRow) => r.source_type === "TRANSFER" }]
         : []),
     ];
-  }, [lots]);
+  }, [lots, todayIso]);
+
+  const totalValueLabel = formatCostOrLocked(
+    summary?.total_remaining_value,
+    summary?.cost_visible ?? costVisible,
+    formatIdr,
+  );
+  const affectedValueLabel = formatCostOrLocked(
+    summary?.affected_value,
+    summary?.cost_visible ?? costVisible,
+    formatIdr,
+  );
 
   return (
     <InventoryTabLayout
       sidebar={
         <>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:grid-cols-1">
-            <StatCard label="Total Lot Aktif" value={lots.length} subtitle={`Total ${formatIdr(totalValueStr)}`} tone="neutral" loading={lotsQ.isLoading} />
-            <StatCard label="Total Nilai Stok" value={formatIdr(totalValueStr)} subtitle={`${lots.length} lot persediaan tercatat`} tone="primary" loading={lotsQ.isLoading} />
+            <StatCard
+              label="Lot Aktif Tersisa"
+              value={summary?.active_lots ?? 0}
+              subtitle={`dari ${summary?.total_lots ?? 0} total lot`}
+              tone="neutral"
+              loading={summaryQ.isLoading}
+            />
+            <StatCard
+              label="Total Nilai Stok"
+              value={totalValueLabel}
+              subtitle={costVisible ? "Valuasi FEFO server-side" : "Nominal terkunci (RBAC)"}
+              tone="primary"
+              loading={summaryQ.isLoading}
+            />
             <StatCard
               label="Kedaluwarsa / Konflik"
-              value={conflictOrExpiredCount}
-              subtitle={conflictOrExpiredCount > 0 ? `Nilai terdampak ${formatIdr(conflictOrExpiredValueStr)}` : "Tidak ada lot bermasalah"}
-              tone={conflictOrExpiredCount > 0 ? "danger" : "success"}
-              pulse={conflictOrExpiredCount > 0}
-              loading={lotsQ.isLoading}
+              value={problemCount}
+              subtitle={
+                problemCount > 0
+                  ? costVisible
+                    ? `Nilai terdampak ${affectedValueLabel}`
+                    : `${summary?.expired_count ?? 0} exp · ${summary?.conflict_count ?? 0} konflik`
+                  : "Tidak ada lot bermasalah"
+              }
+              tone={problemCount > 0 ? "danger" : "success"}
+              pulse={problemCount > 0}
+              loading={summaryQ.isLoading}
             />
           </div>
 
           <SurfaceCard className="space-y-3 p-3.5">
+            <div className="space-y-1.5">
+              <label htmlFor="lot-server-search" className="block text-xs font-semibold text-[var(--text)]">
+                Cari di Server (Lot / SKU)
+              </label>
+              <input
+                id="lot-server-search"
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Kode lot, SKU, atau lokasi..."
+                className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs"
+              />
+            </div>
+            <CraftSelect
+              id="lot-warehouse-filter"
+              label="Gudang"
+              value={warehouseId}
+              onChange={setWarehouseId}
+              options={[
+                { value: "", label: "Semua Gudang" },
+                ...warehouses.map((w) => ({ value: w.id, label: w.name })),
+              ]}
+            />
+            <CraftSelect
+              id="lot-source-filter"
+              label="Asal Lot"
+              value={sourceType}
+              onChange={setSourceType}
+              options={[
+                { value: "", label: "Semua Asal" },
+                { value: "PURCHASE", label: "Pembelian" },
+                { value: "PRODUCTION", label: "Produksi" },
+                { value: "TRANSFER", label: "Transfer Masuk" },
+                { value: "ADJUSTMENT", label: "Penyesuaian / Opname" },
+              ]}
+            />
+            <CraftSelect
+              id="lot-status-filter"
+              label="Status Lot"
+              value={statusFilter}
+              onChange={(v) => setStatusFilter(v as typeof statusFilter)}
+              options={[
+                { value: "", label: "Semua Status" },
+                { value: "active", label: "Aktif (Layak Pakai)" },
+                { value: "expiring", label: "Segera Kedaluwarsa (≤ 7 Hari)" },
+                { value: "expired", label: "Kedaluwarsa" },
+                { value: "conflict", label: "Konflik Stok Negatif" },
+                { value: "empty", label: "Habis (0)" },
+              ]}
+            />
             <div className="space-y-1.5">
               <label htmlFor="lot-exp-days" className="block text-xs font-semibold text-[var(--text)]">
                 Kedaluwarsa ≤ N Hari
@@ -183,9 +253,18 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
                 type="number"
                 min={0}
                 placeholder="Mis. 7"
-                className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs tabular-nums"
+                className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs tabular-nums"
               />
             </div>
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text)]">
+              <input
+                type="checkbox"
+                checked={hideEmpty}
+                onChange={(e) => setHideEmpty(e.target.checked)}
+                className="h-4 w-4 accent-[var(--primary)]"
+              />
+              Sembunyikan lot habis (0)
+            </label>
           </SurfaceCard>
 
           <ContextualGuideBanner
@@ -196,97 +275,20 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
             defaultOpen
             items={[
               { term: "FEFO (First Expired, First Out)", description: "Stok paling cepat kedaluwarsa dipotong lebih dulu saat produksi atau penjualan." },
-              { term: "Write-Off (Hapus Stok)", description: "Mencatat pembuangan stok basi/rusak agar tidak ikut terpakai dan masuk analitik waste." },
+              { term: "Write-Off (Hapus Stok)", description: "Mencatat pembuangan stok basi/rusak via laci samping agar tidak ikut terpakai." },
               { term: "Nilai Sisa", description: "Sisa Qty × Biaya Aktual per satuan dasar." },
             ]}
           />
         </>
       }
     >
-      {refError ? (
-        <ErrorState
-          message={refError instanceof Error ? refError.message : "Gagal memuat filter outlet atau alasan waste."}
-          onRetry={() => {
-            refetchOutlets();
-            void reasonsQ.refetch();
-          }}
-        />
+      {outletRefErr ? (
+        <ErrorState message={outletRefErr} onRetry={refetchOutlets} />
       ) : null}
-
-      {woTarget ? (
-        <SurfaceCard className="space-y-3 border-[var(--danger)]/35">
-          <h3 className="text-sm font-bold text-[var(--text)]">
-            Write-Off Lot: {woTarget.lot_code} ({woTarget.item_name} — sisa{" "}
-            {formatQty(woTarget.qty_remaining, woTarget.base_unit_code)})
-          </h3>
-          <form onSubmit={handleRequestConfirm} className="grid gap-3 md:grid-cols-4 md:items-end">
-            <div className="space-y-1.5">
-              <label htmlFor="wo-qty" className="block text-xs font-semibold text-[var(--text)]">
-                Jumlah ({woTarget.base_unit_code}, maks {formatQty(woTarget.qty_remaining)})
-              </label>
-              <input
-                id="wo-qty"
-                type="number"
-                min="0.0001"
-                step="0.0001"
-                max={woTarget.qty_remaining}
-                value={woQty}
-                onChange={(e) => setWoQty(e.target.value)}
-                required
-                className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs tabular-nums"
-              />
-            </div>
-            <CraftSelect
-              id="wo-reason"
-              label="Alasan Waste"
-              value={woReasonId}
-              onChange={setWoReasonId}
-              placeholder="Pilih alasan..."
-              options={(reasonsQ.data?.data ?? []).map((r) => ({ value: r.id, label: r.name }))}
-            />
-            <CraftSelect
-              id="wo-ctx"
-              label="Kategori"
-              value={woCtx}
-              onChange={(v) => setWoCtx(v as WriteOffSourceContext)}
-              options={WRITEOFF_OPTIONS}
-            />
-            <div className="space-y-1.5">
-              <label htmlFor="wo-notes" className="block text-xs font-semibold text-[var(--text)]">
-                Catatan
-              </label>
-              <input
-                id="wo-notes"
-                value={woNotes}
-                onChange={(e) => setWoNotes(e.target.value)}
-                placeholder="Opsional"
-                className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs"
-              />
-            </div>
-            <div className="flex gap-2 md:col-span-4">
-              <ActionButton type="submit" variant="danger" disabled={woMut.isPending}>
-                Lanjutkan Write-Off
-              </ActionButton>
-              <ActionButton type="button" variant="secondary" onClick={() => setWoTarget(null)}>
-                Batal
-              </ActionButton>
-            </div>
-          </form>
-        </SurfaceCard>
+      {summaryQ.isError ? (
+        <ErrorState message={summaryQ.error.message} onRetry={() => void summaryQ.refetch()} />
       ) : null}
-
-      {feedback ? (
-        <div
-          className={`rounded-xl border px-4 py-3 text-xs font-medium ${
-            feedback.kind === "error"
-              ? "border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-              : "border-[var(--success)]/40 bg-[var(--success-bg)] text-[var(--success-fg)]"
-          }`}
-        >
-          {feedback.text}
-        </div>
-      ) : null}
-
+      <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
       {lotsQ.isError ? <ErrorState message={lotsQ.error.message} onRetry={() => void lotsQ.refetch()} /> : null}
 
       <CraftTable<LotRow>
@@ -295,8 +297,8 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
         language="id"
         data={lots as LotRow[]}
         isLoading={lotsQ.isLoading}
-        searchPlaceholder="Cari kode lot, SKU, nama bahan, atau lokasi simpan..."
-        emptyMessage="Belum ada lot persediaan."
+        searchPlaceholder="Filter cepat hasil halaman ini..."
+        emptyMessage="Belum ada lot persediaan sesuai filter."
         enableExport
         exportFilename="craftelist-inventory-lots"
         enableColumnToggle
@@ -304,7 +306,10 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
         enableAuditDrawer={false}
         filterChips={filterChips}
         onRowClick={(row) => setDetailLotId(row.id)}
-        onRefresh={() => void lotsQ.refetch()}
+        onRefresh={() => {
+          void lotsQ.refetch();
+          void summaryQ.refetch();
+        }}
         columns={[
           {
             key: "lot_code",
@@ -381,17 +386,25 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
             sortable: true,
             render: (_v, row) => (
               <div className="flex flex-col items-end gap-0.5">
-                <div className="flex items-center gap-1">
-                  <MoneyText value={row.remaining_value} />
-                  <InfoTooltip
-                    align="right"
-                    title="Cara Hitung Nilai Sisa"
-                    content={`${formatQty(row.qty_remaining, row.base_unit_code)} × ${formatIdr(row.actual_unit_cost)}/${row.base_unit_code} ≈ ${formatIdr(row.remaining_value)}. Nilai awal batch: ${formatIdr(row.initial_total_value)}.`}
-                  />
-                </div>
-                <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
-                  {formatIdr(row.actual_unit_cost)}/{row.base_unit_code}
-                </span>
+                {row.cost_visible && row.remaining_value != null && row.actual_unit_cost != null ? (
+                  <>
+                    <div className="flex items-center gap-1">
+                      <MoneyText value={row.remaining_value} />
+                      <InfoTooltip
+                        align="right"
+                        title="Cara Hitung Nilai Sisa"
+                        content={`${formatQty(row.qty_remaining, row.base_unit_code)} × ${formatIdr(row.actual_unit_cost)}/${row.base_unit_code} ≈ ${formatIdr(row.remaining_value)}. Nilai awal batch: ${formatCostOrLocked(row.initial_total_value, row.cost_visible, formatIdr)}.`}
+                      />
+                    </div>
+                    <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                      {formatIdr(row.actual_unit_cost)}/{row.base_unit_code}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                    {formatCostOrLocked(null, false, formatIdr)}
+                  </span>
+                )}
               </div>
             ),
           },
@@ -412,16 +425,17 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
             label_en: "Expiry",
             sortable: true,
             render: (_v, row) => {
-              const exp = getExpiryState(row.expiry_date, today);
+              const exp = getExpiryState(row.expiry_date, todayIso);
+              const hasQty = compareDecimalStringsSafe(row.qty_remaining, "0") > 0;
               return (
                 <div className="flex flex-col items-start gap-1">
                   <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
                     {formatIndoDateShort(row.expiry_date)}
                   </span>
-                  {exp.kind === "expired" && Number(row.qty_remaining) > 0 ? (
+                  {exp.kind === "expired" && hasQty ? (
                     <StatusBadge label={`Kedaluwarsa (${exp.label})`} tone="danger" />
                   ) : null}
-                  {exp.kind === "soon" && Number(row.qty_remaining) > 0 ? (
+                  {exp.kind === "soon" && hasQty ? (
                     <StatusBadge label={exp.label} tone="warning" />
                   ) : null}
                 </div>
@@ -434,10 +448,13 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
             onView={() => setDetailLotId(row.id)}
             viewLabel="Lihat silsilah & riwayat mutasi lot"
             primaryAction={
-              Number(row.qty_remaining) > 0 ? (
+              compareDecimalStringsSafe(row.qty_remaining, "0") > 0 ? (
                 <button
                   type="button"
-                  onClick={() => startWriteOff(row)}
+                  onClick={() => {
+                    setFeedback(null);
+                    setWoTarget(row);
+                  }}
                   className="h-8 rounded-lg border border-[var(--danger)]/35 bg-[var(--danger-bg)]/40 px-2.5 text-[11px] font-semibold text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]"
                 >
                   Write-Off
@@ -451,26 +468,20 @@ export function InventoryLotsTab({ auth }: { auth: TenantAuthOptions }) {
       <LotDetailDrawer
         auth={auth}
         lotId={detailLotId}
+        todayIso={todayIso}
         onClose={() => setDetailLotId(null)}
-        onRequestWriteOff={(id) => {
-          const match = lots.find((l) => l.id === id);
-          if (match) startWriteOff(match);
+        onRequestWriteOff={(lotId) => {
+          const hit = lots.find((l) => l.id === lotId);
+          if (hit) setWoTarget(hit);
         }}
       />
 
-      <ConfirmDialog
-        open={confirmOpen}
-        title="Konfirmasi Write-Off Lot?"
-        description={
-          woTarget
-            ? `Lot ${woTarget.lot_code} akan dikurangi sebanyak ${formatQty(woQty, woTarget.base_unit_code)} secara permanen dan dicatat sebagai beban waste.`
-            : ""
-        }
-        confirmLabel="Ya, Hapus Stok"
-        danger
-        loading={woMut.isPending}
-        onCancel={() => setConfirmOpen(false)}
-        onConfirm={() => woMut.mutate()}
+      <LotWriteOffDrawer
+        auth={auth}
+        lot={woTarget}
+        todayIso={todayIso}
+        onClose={() => setWoTarget(null)}
+        onSuccess={(msg) => setFeedback({ kind: "success", text: msg })}
       />
     </InventoryTabLayout>
   );

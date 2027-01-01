@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import {
@@ -46,13 +47,14 @@ const NOTIF_STATUS_META: Record<string, { label: string; tone: "success" | "dang
 };
 
 const ALERT_ACTION_TARGET: Partial<
-  Record<InventoryAlertItemDto["category"], { tab: InventoryTabId; label: string }>
+  Record<InventoryAlertItemDto["category"], { tab?: InventoryTabId; href?: string; label: string }>
 > = {
-  LOW_STOCK: { tab: "purchases", label: "Beli Stok" },
-  PO_MATERIAL_SHORTAGE: { tab: "purchases", label: "Beli Bahan" },
+  LOW_STOCK: { href: "/inventory/purchases/create", label: "Beli Stok" },
+  PO_MATERIAL_SHORTAGE: { href: "/inventory/purchases/create", label: "Beli Bahan" },
   EXPIRING_SOON: { tab: "lots", label: "Cek Lot" },
   EXPIRED_PENDING_WRITEOFF: { tab: "lots", label: "Write-Off" },
   OFFLINE_STOCK_CONFLICT: { tab: "lots", label: "Cek Konflik" },
+  MARGIN_EROSION: { href: "/hpp-simulator?filter=eroded", label: "Cek Margin" },
 };
 
 const SEVERITY_ORDER: Record<string, number> = { CRITICAL: 0, WARN: 1, INFO: 2 };
@@ -64,6 +66,7 @@ export function AlertsTab({
   auth: TenantAuthOptions;
   onNavigateTab?: (tab: InventoryTabId) => void;
 }) {
+  const router = useRouter();
   const { activeOutletId, outletIdParam } = useActiveOutlet();
   const [channelFilter, setChannelFilter] = useState("");
   const [alertFilter, setAlertFilter] = useState<string>("ALL");
@@ -88,12 +91,18 @@ export function AlertsTab({
     return [...raw].sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 9) - (SEVERITY_ORDER[b.severity] ?? 9));
   }, [alertsQ.data]);
 
-  const criticalCount = sortedAlerts.filter((a) => a.severity === "CRITICAL").length;
-  const warnCount = sortedAlerts.filter((a) => a.severity === "WARN").length;
+  const totalRealCount = alertsQ.data?.data.total_real_count ?? sortedAlerts.length;
+  const criticalCount =
+    alertsQ.data?.data.critical_real_count ??
+    sortedAlerts.filter((a) => a.severity === "CRITICAL").length;
+  const warnCount =
+    alertsQ.data?.data.warn_real_count ??
+    sortedAlerts.filter((a) => a.severity === "WARN").length;
   const lowStockCount = sortedAlerts.filter((a) => a.category === "LOW_STOCK").length;
   const expCount = sortedAlerts.filter(
     (a) => a.category === "EXPIRING_SOON" || a.category === "EXPIRED_PENDING_WRITEOFF",
   ).length;
+  const isTruncated = totalRealCount > sortedAlerts.length;
 
   const filteredAlerts = useMemo(() => {
     if (alertFilter === "ALL") return sortedAlerts;
@@ -185,7 +194,8 @@ export function AlertsTab({
             <StatCard
               compact
               label="Total Peringatan"
-              value={sortedAlerts.length}
+              value={totalRealCount}
+              subtitle={isTruncated ? `Tampil ${sortedAlerts.length} prioritas teratas` : undefined}
               tone="neutral"
               active={section === "alerts" && alertFilter === "ALL"}
               onClick={() => filterFromCard("ALL")}
@@ -365,11 +375,19 @@ export function AlertsTab({
                     <span className="inline-flex items-center gap-1 text-[var(--text-muted)] group-hover:text-[var(--text)]">
                       <AlertTriangle className="h-3.5 w-3.5" /> Lihat detail &amp; saran
                     </span>
-                    {action && onNavigateTab ? (
+                    {action ? (
                       <span
                         onClick={(e) => {
                           e.stopPropagation();
-                          onNavigateTab(action.tab);
+                          if (action.href) {
+                            const url =
+                              (a.category === "LOW_STOCK" || a.category === "PO_MATERIAL_SHORTAGE") && a.entity_id
+                                ? `${action.href}?item_id=${encodeURIComponent(a.entity_id)}`
+                                : action.href;
+                            router.push(url);
+                          } else if (action.tab && onNavigateTab) {
+                            onNavigateTab(action.tab);
+                          }
                         }}
                         className="font-semibold text-[var(--primary)] hover:underline"
                       >
@@ -437,7 +455,14 @@ export function AlertsTab({
 
       <AlertDetailDrawer
         alert={selectedAlert}
-        actionTarget={selectedAlert ? ALERT_ACTION_TARGET[selectedAlert.category] : undefined}
+        actionTarget={
+          selectedAlert && ALERT_ACTION_TARGET[selectedAlert.category]?.tab
+            ? {
+                tab: ALERT_ACTION_TARGET[selectedAlert.category]!.tab!,
+                label: ALERT_ACTION_TARGET[selectedAlert.category]!.label,
+              }
+            : undefined
+        }
         onClose={() => setSelectedAlert(null)}
         onNavigateTab={onNavigateTab}
       />

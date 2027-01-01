@@ -20,6 +20,7 @@ export const LOT_SOURCE_META: Record<string, { label: string; tone: StatusTone }
   PRODUCTION: { label: "Produksi", tone: "success" },
   TRANSFER: { label: "Transfer Masuk", tone: "info" },
   TRANSFER_IN: { label: "Transfer Masuk", tone: "info" },
+  ADJUSTMENT: { label: "Penyesuaian / Opname", tone: "warning" },
   OPNAME_ADJUST: { label: "Opname", tone: "warning" },
 };
 
@@ -171,6 +172,28 @@ export function sumDecimalStrings(values: ReadonlyArray<string | null | undefine
   const whole = abs / 10000n;
   const frac = (abs % 10000n).toString().padStart(4, "0");
   return `${neg ? "-" : ""}${whole.toString()}.${frac}`;
+}
+
+export const MASKED_COST_LABEL = "Terkunci (RBAC)";
+
+export function formatCostOrLocked(
+  raw: string | null | undefined,
+  costVisible: boolean | undefined,
+  formatFn: (v: string) => string,
+): string {
+  if (!costVisible || raw === null || raw === undefined) return MASKED_COST_LABEL;
+  return formatFn(raw);
+}
+
+export { compareDecimalStrings as compareDecimalStringsSafe } from "./purchase-form-utils";
+
+export function computeOpnameLineVariance(line: {
+  inventory_lot_id: string;
+  system_qty: string;
+  counted_qty: string;
+}): string | null {
+  if (!line.inventory_lot_id || line.counted_qty.trim() === "") return null;
+  return sumDecimalStrings([line.counted_qty, `-${line.system_qty}`]);
 }
 
 export function getExpiryState(

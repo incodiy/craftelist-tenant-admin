@@ -15,6 +15,8 @@ import {
 import type { TenantAuthOptions } from "@/lib/api-client";
 import { getInventoryLotDetail } from "@/lib/f4-api";
 import {
+  compareDecimalStringsSafe,
+  formatCostOrLocked,
   formatHumanDateTime,
   formatQty,
   getExpiryState,
@@ -28,6 +30,7 @@ import {
 interface LotDetailDrawerProps {
   auth: TenantAuthOptions;
   lotId: string | null;
+  todayIso?: string;
   onClose: () => void;
   onRequestWriteOff?: (lotId: string) => void;
 }
@@ -35,6 +38,7 @@ interface LotDetailDrawerProps {
 export function LotDetailDrawer({
   auth,
   lotId,
+  todayIso,
   onClose,
   onRequestWriteOff,
 }: LotDetailDrawerProps) {
@@ -46,7 +50,7 @@ export function LotDetailDrawer({
 
   const d = q.data?.data;
   const srcMeta = d ? LOT_SOURCE_META[d.source_type] ?? { label: d.source_type, tone: "info" as const } : null;
-  const exp = d ? getExpiryState(d.expiry_date) : null;
+  const exp = d ? getExpiryState(d.expiry_date, todayIso) : null;
 
   return (
     <DetailDrawer
@@ -58,7 +62,7 @@ export function LotDetailDrawer({
       maxWidthClass="max-w-2xl"
       footer={
         <>
-          {d && onRequestWriteOff && Number(d.qty_remaining) > 0 ? (
+          {d && onRequestWriteOff && compareDecimalStringsSafe(d.qty_remaining, "0") > 0 ? (
             <ActionButton
               type="button"
               variant="danger"
@@ -86,7 +90,6 @@ export function LotDetailDrawer({
 
       {d ? (
         <div className="space-y-5">
-          {/* Item Identity */}
           <div className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)]/30 p-4">
             <ItemThumbnail src={d.image_url} alt={d.item_name} itemType={d.item_type} size="lg" />
             <div className="min-w-0 flex-1 space-y-1">
@@ -110,7 +113,6 @@ export function LotDetailDrawer({
             </div>
           </div>
 
-          {/* Calculation & Value Formula Box */}
           <section className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)]/25 p-4">
             <h3 className="text-sm font-bold text-[var(--text)]">Kalkulasi Nilai Stok &amp; Silsilah</h3>
             <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
@@ -126,21 +128,27 @@ export function LotDetailDrawer({
               </div>
               <div>
                 <p className="text-[var(--text-muted)]">Biaya / {d.base_unit_code}</p>
-                <p className="mt-0.5 font-mono font-bold tabular-nums">{formatIdr(d.actual_unit_cost)}</p>
+                <p className="mt-0.5 font-mono font-bold tabular-nums">
+                  {formatCostOrLocked(d.actual_unit_cost, d.cost_visible, formatIdr)}
+                </p>
               </div>
               <div>
                 <p className="text-[var(--text-muted)]">Nilai Sisa</p>
-                <p className="mt-0.5 font-mono font-bold tabular-nums">{formatIdr(d.remaining_value)}</p>
+                <p className="mt-0.5 font-mono font-bold tabular-nums">
+                  {formatCostOrLocked(d.remaining_value, d.cost_visible, formatIdr)}
+                </p>
               </div>
             </div>
-            <div className="rounded-xl border border-[var(--border)]/70 bg-[var(--surface)]/70 px-3 py-2 text-xs text-[var(--text-muted)]">
-              <strong className="text-[var(--text)]">Cara hitung:</strong>{" "}
-              <span className="font-mono tabular-nums">
-                {formatQty(d.qty_remaining, d.base_unit_code)} × {formatIdr(d.actual_unit_cost)}/{d.base_unit_code} ≈{" "}
-                {formatIdr(d.remaining_value)}
-              </span>{" "}
-              (Nilai awal batch: {formatIdr(d.initial_total_value)}).
-            </div>
+            {d.cost_visible && d.actual_unit_cost !== null && d.remaining_value !== null ? (
+              <div className="rounded-xl border border-[var(--border)]/70 bg-[var(--surface)]/70 px-3 py-2 text-xs text-[var(--text-muted)]">
+                <strong className="text-[var(--text)]">Cara hitung:</strong>{" "}
+                <span className="font-mono tabular-nums">
+                  {formatQty(d.qty_remaining, d.base_unit_code)} × {formatIdr(d.actual_unit_cost)}/{d.base_unit_code} ≈{" "}
+                  {formatIdr(d.remaining_value)}
+                </span>{" "}
+                (Nilai awal batch: {formatCostOrLocked(d.initial_total_value, d.cost_visible, formatIdr)}).
+              </div>
+            ) : null}
             <div className="flex flex-wrap gap-3 text-xs text-[var(--text-muted)]">
               <span>
                 Asal data:{" "}
@@ -163,7 +171,6 @@ export function LotDetailDrawer({
             </div>
           </section>
 
-          {/* Write-Off History */}
           {d.write_offs.length > 0 ? (
             <section className="space-y-2">
               <h3 className="text-sm font-bold text-[var(--text)]">Riwayat Write-Off ({d.write_offs.length})</h3>
@@ -183,14 +190,15 @@ export function LotDetailDrawer({
                   </div>
                   <div className="text-right font-mono tabular-nums">
                     <p className="font-bold text-[var(--danger-fg)]">-{formatQty(w.qty_written_off, d.base_unit_code)}</p>
-                    <p className="text-[11px] text-[var(--text-muted)]">{formatIdr(w.value_written_off)}</p>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      {formatCostOrLocked(w.value_written_off, d.cost_visible, formatIdr)}
+                    </p>
                   </div>
                 </div>
               ))}
             </section>
           ) : null}
 
-          {/* Stock Movements */}
           <section className="space-y-2">
             <h3 className="text-sm font-bold text-[var(--text)]">
               Riwayat Mutasi Stok ({d.movements.length})
@@ -201,7 +209,7 @@ export function LotDetailDrawer({
               <div className="space-y-2">
                 {d.movements.map((m) => {
                   const meta = MOVEMENT_TYPE_LABEL[m.movement_type] ?? { label: m.movement_type, tone: "neutral" as const };
-                  const isOut = Number(m.qty_delta) < 0;
+                  const isOut = compareDecimalStringsSafe(m.qty_delta, "0") < 0;
                   return (
                     <div
                       key={m.id}
@@ -221,7 +229,9 @@ export function LotDetailDrawer({
                           {isOut ? "" : "+"}
                           {formatQty(m.qty_delta, d.base_unit_code)}
                         </p>
-                        <p className="text-[11px] text-[var(--text-muted)]">{formatIdr(m.value_delta)}</p>
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          {formatCostOrLocked(m.value_delta, d.cost_visible, formatIdr)}
+                        </p>
                       </div>
                     </div>
                   );

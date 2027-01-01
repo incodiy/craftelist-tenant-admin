@@ -2948,6 +2948,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/purchases/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan KPI pembelian bahan baku lintas halaman (server-authoritative) */
+        get: operations["getPurchasesSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/purchases/payables": {
         parameters: {
             query?: never;
@@ -2957,6 +2974,23 @@ export interface paths {
         };
         /** Daftar hutang supplier TEMPO / PARTIAL beserta status jatuh tempo (Wave 1.5 PRD-F-31) */
         get: operations["listSupplierPayables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchases/payables/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan KPI hutang supplier (server-authoritative) */
+        get: operations["getSupplierPayablesSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3009,6 +3043,23 @@ export interface paths {
         };
         /** Daftar batch/lot terurut FEFO beserta tanggal kedaluwarsa & konflik offline */
         get: operations["listInventoryLots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/lots/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan KPI lot persediaan FEFO (server-authoritative) */
+        get: operations["getInventoryLotsSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3086,6 +3137,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/inventory/opnames/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan KPI sesi stock opname (server-authoritative) */
+        get: operations["getStockOpnamesSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/opnames/{opname_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail sesi stock opname */
+        get: operations["getStockOpname"];
+        put?: never;
+        post?: never;
+        /** Membatalkan sesi stock opname DRAFT */
+        delete: operations["cancelStockOpname"];
+        options?: never;
+        head?: never;
+        /** Memperbarui sesi stock opname DRAFT */
+        patch: operations["updateStockOpname"];
+        trace?: never;
+    };
     "/inventory/opnames/{opname_id}/post": {
         parameters: {
             query?: never;
@@ -3136,6 +3223,42 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/inventory/transfers/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan KPI transfer antar-outlet (server-authoritative) */
+        get: operations["getStockTransfersSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/transfers/{transfer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail mutasi transfer antar-outlet */
+        get: operations["getStockTransfer"];
+        put?: never;
+        post?: never;
+        /** Membatalkan transfer DRAFT atau IN_TRANSIT (mengembalikan stok ke lot asal via VOID_RESTORE) */
+        delete: operations["cancelStockTransfer"];
+        options?: never;
+        head?: never;
+        /** Memperbarui mutasi transfer DRAFT */
+        patch: operations["updateStockTransfer"];
         trace?: never;
     };
     "/inventory/transfers/{transfer_id}/ship": {
@@ -6569,6 +6692,7 @@ export interface components {
             payment_method_id?: string | null;
             /** Format: date */
             due_date?: string | null;
+            notes?: string | null;
             items: components["schemas"]["PurchaseOrderItemInput"][];
         };
         PurchaseItemPreviewDto: {
@@ -6595,16 +6719,35 @@ export interface components {
             supplier_phone?: string | null;
             /** Format: date */
             purchase_date: string;
-            total_amount: components["schemas"]["DecimalString"];
-            paid_amount: components["schemas"]["DecimalString"];
+            total_amount?: string | null;
+            paid_amount?: string | null;
+            cost_visible: boolean;
             /** @enum {string} */
             payment_status: "LUNAS" | "PARTIAL" | "TEMPO";
             /** Format: date */
             due_date?: string | null;
             /** @enum {string} */
             status: "DRAFT" | "RECEIVED" | "CANCELLED";
+            notes?: string | null;
             item_count: number;
             items_preview: components["schemas"]["PurchaseItemPreviewDto"][];
+        };
+        PurchaseSummaryDto: {
+            total_count: number;
+            total_amount?: string | null;
+            paid_amount?: string | null;
+            unpaid_count: number;
+            unpaid_balance?: string | null;
+            overdue_count: number;
+            /** Format: date */
+            nearest_due_date?: string | null;
+            cost_visible: boolean;
+        };
+        PurchaseSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PurchaseSummaryDto"];
         };
         PurchaseOrderDetailItemDto: {
             /** Format: uuid */
@@ -6620,9 +6763,9 @@ export interface components {
             image_url?: string | null;
             qty_purchased: components["schemas"]["DecimalString"];
             qty_base_received: components["schemas"]["DecimalString"];
-            pack_price: components["schemas"]["DecimalString"];
-            actual_total_cost: components["schemas"]["DecimalString"];
-            actual_unit_cost: components["schemas"]["DecimalString"];
+            pack_price?: string | null;
+            actual_total_cost?: string | null;
+            actual_unit_cost?: string | null;
             lot_code: string;
             /** Format: date */
             expiry_date?: string | null;
@@ -6653,6 +6796,7 @@ export interface components {
             paid_at: string;
             /** Format: uuid */
             proof_asset_id?: string | null;
+            notes?: string | null;
         };
         PurchaseOrderDetailDto: {
             /** Format: uuid */
@@ -6666,13 +6810,15 @@ export interface components {
             purchase_date: string;
             /** Format: date */
             due_date?: string | null;
-            total_amount: components["schemas"]["DecimalString"];
-            paid_amount: components["schemas"]["DecimalString"];
-            balance_due: components["schemas"]["DecimalString"];
+            total_amount?: string | null;
+            paid_amount?: string | null;
+            balance_due?: string | null;
+            cost_visible: boolean;
             /** @enum {string} */
             payment_status: "LUNAS" | "PARTIAL" | "TEMPO";
             /** @enum {string} */
             status: "DRAFT" | "RECEIVED" | "CANCELLED";
+            notes?: string | null;
             /** Format: date-time */
             created_at: string;
             supplier: components["schemas"]["PurchaseSupplierInfoDto"];
@@ -6736,6 +6882,20 @@ export interface components {
             item_count: number;
             items_preview: components["schemas"]["PurchaseItemPreviewDto"][];
         };
+        SupplierPayablesSummaryDto: {
+            unpaid_count: number;
+            overdue_count: number;
+            total_balance_due: components["schemas"]["DecimalString"];
+            overdue_balance_due: components["schemas"]["DecimalString"];
+            /** Format: date */
+            nearest_due_date?: string | null;
+        };
+        SupplierPayablesSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["SupplierPayablesSummaryDto"];
+        };
         SupplierPayableListEnvelope: {
             /** @constant */
             success: true;
@@ -6756,6 +6916,7 @@ export interface components {
             paid_at: string;
             /** Format: uuid */
             proof_asset_id?: string | null;
+            notes?: string | null;
             idempotency_key: string;
             /** @enum {string} */
             resulting_payment_status: "LUNAS" | "PARTIAL" | "TEMPO";
@@ -6772,6 +6933,22 @@ export interface components {
             success: true;
             message: string;
             data: components["schemas"]["SupplierPaymentDto"][];
+        };
+        InventoryLotSummaryDto: {
+            total_lots: number;
+            active_lots: number;
+            total_remaining_value?: string | null;
+            expiring_soon_count: number;
+            expired_count: number;
+            conflict_count: number;
+            affected_value?: string | null;
+            cost_visible: boolean;
+        };
+        InventoryLotSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["InventoryLotSummaryDto"];
         };
         InventoryLotDto: {
             /** Format: uuid */
@@ -6806,9 +6983,10 @@ export interface components {
             received_date?: string | null;
             qty_initial: components["schemas"]["DecimalString"];
             qty_remaining: components["schemas"]["DecimalString"];
-            initial_total_value: components["schemas"]["DecimalString"];
-            remaining_value: components["schemas"]["DecimalString"];
-            actual_unit_cost: components["schemas"]["DecimalString"];
+            initial_total_value?: string | null;
+            remaining_value?: string | null;
+            actual_unit_cost?: string | null;
+            cost_visible: boolean;
             has_negative_conflict: boolean;
         };
         LotMovementItemDto: {
@@ -6816,7 +6994,7 @@ export interface components {
             id: string;
             movement_type: string;
             qty_delta: components["schemas"]["DecimalString"];
-            value_delta: components["schemas"]["DecimalString"];
+            value_delta?: string | null;
             ref_table: string;
             /** Format: uuid */
             ref_id?: string | null;
@@ -6829,7 +7007,7 @@ export interface components {
             id: string;
             waste_reason_name: string;
             qty_written_off: components["schemas"]["DecimalString"];
-            value_written_off: components["schemas"]["DecimalString"];
+            value_written_off?: string | null;
             source_context: string;
             notes?: string | null;
             /** Format: date-time */
@@ -6864,9 +7042,10 @@ export interface components {
             expiry_date?: string | null;
             qty_initial: components["schemas"]["DecimalString"];
             qty_remaining: components["schemas"]["DecimalString"];
-            initial_total_value: components["schemas"]["DecimalString"];
-            remaining_value: components["schemas"]["DecimalString"];
-            actual_unit_cost: components["schemas"]["DecimalString"];
+            initial_total_value?: string | null;
+            remaining_value?: string | null;
+            actual_unit_cost?: string | null;
+            cost_visible: boolean;
             has_negative_conflict: boolean;
             /** Format: date-time */
             created_at: string;
@@ -6894,12 +7073,12 @@ export interface components {
             qty_written_off: components["schemas"]["DecimalString"];
             /** @enum {string} */
             source_context: "EXPIRED" | "DAMAGED_RETURN" | "SPOILAGE" | "MANUAL";
-            notes?: string;
+            notes?: string | null;
         };
         LotWriteOffDto: components["schemas"]["LotWriteOffRequest"] & {
             /** Format: uuid */
             id: string;
-            value_written_off: components["schemas"]["DecimalString"];
+            value_written_off?: string | null;
         };
         LotWriteOffEnvelope: {
             /** @constant */
@@ -6919,7 +7098,27 @@ export interface components {
             outlet_id: string;
             /** Format: uuid */
             warehouse_id: string;
+            notes?: string | null;
             lines: components["schemas"]["CreateOpnameLineInput"][];
+        };
+        UpdateOpnameRequest: {
+            notes?: string | null;
+            lines: components["schemas"]["CreateOpnameLineInput"][];
+        };
+        PostOpnameRequest: {
+            accept_drift?: boolean;
+        };
+        StockOpnameSummaryDto: {
+            total_count: number;
+            draft_count: number;
+            posted_count: number;
+            cancelled_count: number;
+        };
+        StockOpnameSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["StockOpnameSummaryDto"];
         };
         StockOpnameLineDto: {
             /** Format: uuid */
@@ -6939,8 +7138,8 @@ export interface components {
             system_qty: components["schemas"]["DecimalString"];
             counted_qty: components["schemas"]["DecimalString"];
             variance_qty: components["schemas"]["DecimalString"];
-            actual_unit_cost: components["schemas"]["DecimalString"];
-            value_delta: components["schemas"]["DecimalString"];
+            actual_unit_cost?: string | null;
+            value_delta?: string | null;
             /** Format: uuid */
             waste_reason_id?: string | null;
             waste_reason_name?: string | null;
@@ -6957,11 +7156,13 @@ export interface components {
             warehouse_name: string;
             /** @enum {string} */
             status: "DRAFT" | "COUNTING" | "POSTED" | "CANCELLED";
+            notes?: string | null;
             /** Format: date-time */
             posted_at?: string | null;
             /** Format: date-time */
             created_at: string;
-            total_variance_value: components["schemas"]["DecimalString"];
+            total_variance_value?: string | null;
+            cost_visible: boolean;
             shortage_line_count: number;
             lines: components["schemas"]["StockOpnameLineDto"][];
         };
@@ -7008,6 +7209,15 @@ export interface components {
             from_outlet_id: string;
             /** Format: uuid */
             to_outlet_id: string;
+            notes?: string | null;
+            items: {
+                /** Format: uuid */
+                source_lot_id: string;
+                qty_sent: components["schemas"]["DecimalString"];
+            }[];
+        };
+        UpdateTransferRequest: {
+            notes?: string | null;
             items: {
                 /** Format: uuid */
                 source_lot_id: string;
@@ -7025,6 +7235,21 @@ export interface components {
             /** Format: uuid */
             dest_storage_location_id: string;
             items?: components["schemas"]["ReceiveTransferItemInput"][] | null;
+        };
+        StockTransferSummaryDto: {
+            total_count: number;
+            draft_count: number;
+            in_transit_count: number;
+            received_count: number;
+            cancelled_count: number;
+            total_transfer_value?: string | null;
+            cost_visible: boolean;
+        };
+        StockTransferSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["StockTransferSummaryDto"];
         };
         StockTransferItemDto: {
             /** Format: uuid */
@@ -7046,8 +7271,8 @@ export interface components {
             expiry_date?: string | null;
             qty_sent: components["schemas"]["DecimalString"];
             qty_received?: components["schemas"]["DecimalString"];
-            actual_unit_cost: components["schemas"]["DecimalString"];
-            line_value: components["schemas"]["DecimalString"];
+            actual_unit_cost?: string | null;
+            line_value?: string | null;
         };
         StockTransferDto: {
             /** Format: uuid */
@@ -7061,13 +7286,15 @@ export interface components {
             to_outlet_name: string;
             /** @enum {string} */
             status: "DRAFT" | "IN_TRANSIT" | "RECEIVED" | "CANCELLED";
+            notes?: string | null;
             /** Format: date-time */
             shipped_at?: string | null;
             /** Format: date-time */
             received_at?: string | null;
             /** Format: date-time */
             created_at: string;
-            total_transfer_value: components["schemas"]["DecimalString"];
+            total_transfer_value?: string | null;
+            cost_visible: boolean;
             items: components["schemas"]["StockTransferItemDto"][];
         };
         StockTransferEnvelope: {
@@ -7250,6 +7477,9 @@ export interface components {
             data: {
                 /** Format: date-time */
                 generated_at: string;
+                total_real_count?: number | null;
+                critical_real_count?: number | null;
+                warn_real_count?: number | null;
                 alerts: {
                     /** @enum {string} */
                     category: "LOW_STOCK" | "EXPIRING_SOON" | "EXPIRED_PENDING_WRITEOFF" | "PO_MATERIAL_SHORTAGE" | "OFFLINE_STOCK_CONFLICT" | "MARGIN_EROSION";
@@ -7259,6 +7489,18 @@ export interface components {
                     message: string;
                     /** Format: uuid */
                     entity_id: string;
+                    sku_code?: string | null;
+                    item_name?: string | null;
+                    item_type?: string | null;
+                    base_unit_code?: string | null;
+                    image_url?: string | null;
+                    lot_code?: string | null;
+                    outlet_name?: string | null;
+                    current_qty?: string | null;
+                    threshold_qty?: string | null;
+                    /** Format: date */
+                    expiry_date?: string | null;
+                    recommended_action?: string | null;
                 }[];
             };
         };
@@ -8523,6 +8765,11 @@ export interface components {
             can_view_margin: boolean;
             can_view_catalog_costs: boolean;
             can_manage_catalog: boolean;
+            can_view_inventory_costs: boolean;
+            can_manage_purchases: boolean;
+            can_manage_opname: boolean;
+            can_post_opname: boolean;
+            can_manage_transfer: boolean;
             assigned_outlet_ids: string[];
         };
         MyPromoPermissionsEnvelope: {
@@ -16296,12 +16543,12 @@ export interface operations {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
-                q?: string;
-                category_id?: string;
-                barcode?: string;
-                fulfillment_mode?: "WALK_IN" | "PRE_ORDER";
                 outlet_id?: string;
-                in_stock_only?: boolean;
+                search?: string;
+                payment_status?: "LUNAS" | "PARTIAL" | "TEMPO";
+                supplier_id?: string;
+                date_from?: string;
+                date_to?: string;
             };
             header?: never;
             path?: never;
@@ -16346,12 +16593,37 @@ export interface operations {
             };
         };
     };
+    getPurchasesSummary: {
+        parameters: {
+            query?: {
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseSummaryEnvelope"];
+                };
+            };
+        };
+    };
     listSupplierPayables: {
         parameters: {
             query?: {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
                 outlet_id?: string;
+                supplier_id?: string;
+                search?: string;
+                overdue_only?: boolean;
                 include_settled?: boolean;
             };
             header?: never;
@@ -16367,6 +16639,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierPayableListEnvelope"];
+                };
+            };
+        };
+    };
+    getSupplierPayablesSummary: {
+        parameters: {
+            query?: {
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPayablesSummaryEnvelope"];
                 };
             };
         };
@@ -16449,6 +16743,13 @@ export interface operations {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
                 outlet_id?: string;
+                warehouse_id?: string;
+                storage_location_id?: string;
+                item_id?: string;
+                source_type?: string;
+                status?: "active" | "expiring" | "expired" | "empty" | "conflict";
+                search?: string;
+                hide_empty?: boolean;
                 expiring_within_days?: number;
             };
             header?: never;
@@ -16464,6 +16765,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryLotListEnvelope"];
+                };
+            };
+        };
+    };
+    getInventoryLotsSummary: {
+        parameters: {
+            query?: {
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryLotSummaryEnvelope"];
                 };
             };
         };
@@ -16544,6 +16867,9 @@ export interface operations {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
                 outlet_id?: string;
+                warehouse_id?: string;
+                status?: "DRAFT" | "COUNTING" | "POSTED" | "CANCELLED";
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -16586,6 +16912,100 @@ export interface operations {
             };
         };
     };
+    getStockOpnamesSummary: {
+        parameters: {
+            query?: {
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockOpnameSummaryEnvelope"];
+                };
+            };
+        };
+    };
+    getStockOpname: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                opname_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockOpnameEnvelope"];
+                };
+            };
+        };
+    };
+    cancelStockOpname: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                opname_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockOpnameEnvelope"];
+                };
+            };
+            409: components["responses"]["ConflictError"];
+        };
+    };
+    updateStockOpname: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                opname_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOpnameRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockOpnameEnvelope"];
+                };
+            };
+            409: components["responses"]["ConflictError"];
+        };
+    };
     postStockOpname: {
         parameters: {
             query?: never;
@@ -16597,7 +17017,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PostOpnameRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -16641,6 +17065,8 @@ export interface operations {
                 page?: components["parameters"]["PageParam"];
                 per_page?: components["parameters"]["PerPageParam"];
                 outlet_id?: string;
+                status?: "DRAFT" | "IN_TRANSIT" | "RECEIVED" | "CANCELLED";
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -16681,6 +17107,102 @@ export interface operations {
                     "application/json": components["schemas"]["StockTransferEnvelope"];
                 };
             };
+        };
+    };
+    getStockTransfersSummary: {
+        parameters: {
+            query?: {
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferSummaryEnvelope"];
+                };
+            };
+        };
+    };
+    getStockTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transfer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferEnvelope"];
+                };
+            };
+        };
+    };
+    cancelStockTransfer: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                transfer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferEnvelope"];
+                };
+            };
+            409: components["responses"]["ConflictError"];
+        };
+    };
+    updateStockTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transfer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTransferRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferEnvelope"];
+                };
+            };
+            409: components["responses"]["ConflictError"];
         };
     };
     shipStockTransfer: {

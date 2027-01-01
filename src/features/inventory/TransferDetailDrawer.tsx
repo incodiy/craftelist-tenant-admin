@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   ActionButton,
   ArrowRight,
@@ -10,6 +11,7 @@ import {
 } from "@craftelist/ui/primitives";
 import type { StockTransferDto } from "@/lib/f6a-api";
 import {
+  formatCostOrLocked,
   formatHumanDateTime,
   formatQty,
   ITEM_TYPE_LABEL,
@@ -18,16 +20,20 @@ import {
 
 interface TransferDetailDrawerProps {
   transfer: StockTransferDto | null;
+  canManage?: boolean;
   onClose: () => void;
   onRequestShip?: (row: StockTransferDto) => void;
   onRequestReceive?: (row: StockTransferDto) => void;
+  onRequestCancel?: (row: StockTransferDto) => void;
 }
 
 export function TransferDetailDrawer({
   transfer,
+  canManage = false,
   onClose,
   onRequestShip,
   onRequestReceive,
+  onRequestCancel,
 }: TransferDetailDrawerProps) {
   const meta = transfer
     ? TRANSFER_STATUS_META[transfer.status] ?? { label: transfer.status, tone: "neutral" as const }
@@ -43,7 +49,27 @@ export function TransferDetailDrawer({
       maxWidthClass="max-w-2xl"
       footer={
         <>
-          {transfer && onRequestShip && transfer.status === "DRAFT" ? (
+          {transfer && canManage && transfer.status === "DRAFT" ? (
+            <Link
+              href={`/inventory/transfers/${transfer.id}/edit`}
+              className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--text)] transition hover:bg-[var(--surface-elevated)]"
+            >
+              Edit Draf
+            </Link>
+          ) : null}
+          {transfer && canManage && onRequestCancel && (transfer.status === "DRAFT" || transfer.status === "IN_TRANSIT") ? (
+            <ActionButton
+              type="button"
+              variant="danger"
+              onClick={() => {
+                onClose();
+                onRequestCancel(transfer);
+              }}
+            >
+              {transfer.status === "IN_TRANSIT" ? "Batalkan & Pulihkan" : "Batalkan Draf"}
+            </ActionButton>
+          ) : null}
+          {transfer && canManage && onRequestShip && transfer.status === "DRAFT" ? (
             <ActionButton
               type="button"
               onClick={() => {
@@ -54,7 +80,7 @@ export function TransferDetailDrawer({
               Kirim Sekarang
             </ActionButton>
           ) : null}
-          {transfer && onRequestReceive && transfer.status === "IN_TRANSIT" ? (
+          {transfer && canManage && onRequestReceive && transfer.status === "IN_TRANSIT" ? (
             <ActionButton
               type="button"
               onClick={() => {
@@ -73,8 +99,7 @@ export function TransferDetailDrawer({
     >
       {transfer ? (
         <div className="space-y-5">
-          {/* Route & Timeline */}
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)]/30 p-4 space-y-3">
+          <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)]/30 p-4">
             <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-[var(--text)]">
               <span>{transfer.from_outlet_name}</span>
               <ArrowRight className="h-4 w-4 text-[var(--primary)]" />
@@ -97,10 +122,17 @@ export function TransferDetailDrawer({
             <div className="flex items-center justify-between border-t border-[var(--border)]/60 pt-2.5 text-xs">
               <span className="text-[var(--text-muted)]">Total Nilai Barang Ditransfer</span>
               <span className="font-mono text-sm font-bold text-[var(--text)] tabular-nums">
-                {formatIdr(transfer.total_transfer_value)}
+                {formatCostOrLocked(transfer.total_transfer_value, transfer.cost_visible, formatIdr)}
               </span>
             </div>
           </div>
+
+          {transfer.notes ? (
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/25 px-3.5 py-2.5 text-xs">
+              <p className="font-semibold text-[var(--text)]">Catatan Transfer</p>
+              <p className="mt-0.5 text-[var(--text-muted)]">{transfer.notes}</p>
+            </div>
+          ) : null}
 
           <section className="space-y-2.5">
             <h3 className="text-sm font-bold text-[var(--text)]">
@@ -152,10 +184,14 @@ export function TransferDetailDrawer({
                   ) : null}
                 </div>
                 <div className="shrink-0 text-right font-mono tabular-nums">
-                  <p className="text-sm font-bold text-[var(--text)]">{formatIdr(it.line_value)}</p>
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    {formatIdr(it.actual_unit_cost)}/{it.base_unit_code}
+                  <p className="text-sm font-bold text-[var(--text)]">
+                    {formatCostOrLocked(it.line_value, transfer.cost_visible, formatIdr)}
                   </p>
+                  {transfer.cost_visible && it.actual_unit_cost !== null ? (
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      {formatIdr(it.actual_unit_cost)}/{it.base_unit_code}
+                    </p>
+                  ) : null}
                 </div>
               </div>
             ))}

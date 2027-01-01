@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   ActionButton,
   DetailDrawer,
@@ -9,6 +10,8 @@ import {
 } from "@craftelist/ui/primitives";
 import type { StockOpnameDto } from "@/lib/f6a-api";
 import {
+  compareDecimalStringsSafe,
+  formatCostOrLocked,
   formatHumanDateTime,
   formatQty,
   ITEM_TYPE_LABEL,
@@ -18,15 +21,19 @@ import {
 interface OpnameDetailDrawerProps {
   opname: StockOpnameDto | null;
   canPost: boolean;
+  canEdit?: boolean;
   onClose: () => void;
   onRequestPost: (opname: StockOpnameDto) => void;
+  onRequestCancel?: (opname: StockOpnameDto) => void;
 }
 
 export function OpnameDetailDrawer({
   opname,
   canPost,
+  canEdit = false,
   onClose,
   onRequestPost,
+  onRequestCancel,
 }: OpnameDetailDrawerProps) {
   const meta = opname
     ? OPNAME_STATUS_META[opname.status] ?? { label: opname.status, tone: "neutral" as const }
@@ -42,6 +49,26 @@ export function OpnameDetailDrawer({
       maxWidthClass="max-w-2xl"
       footer={
         <>
+          {opname && canEdit && opname.status === "DRAFT" ? (
+            <Link
+              href={`/inventory/opnames/${opname.id}/edit`}
+              className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--text)] transition hover:bg-[var(--surface-elevated)]"
+            >
+              Edit Draf
+            </Link>
+          ) : null}
+          {opname && canEdit && onRequestCancel && opname.status === "DRAFT" ? (
+            <ActionButton
+              type="button"
+              variant="danger"
+              onClick={() => {
+                onClose();
+                onRequestCancel(opname);
+              }}
+            >
+              Batalkan Draf
+            </ActionButton>
+          ) : null}
           {opname && canPost && opname.status === "DRAFT" ? (
             <ActionButton
               type="button"
@@ -61,7 +88,7 @@ export function OpnameDetailDrawer({
     >
       {opname ? (
         <div className="space-y-5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
+          <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-3">
               <p className="text-[var(--text-muted)]">Dibuat</p>
               <p className="mt-1 font-semibold text-[var(--text)]">{formatHumanDateTime(opname.created_at)}</p>
@@ -75,18 +102,25 @@ export function OpnameDetailDrawer({
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-3">
               <p className="text-[var(--text-muted)]">Dampak Nilai Total</p>
               <p className="mt-1 font-mono text-base font-bold tabular-nums">
-                {formatIdr(opname.total_variance_value)}
+                {formatCostOrLocked(opname.total_variance_value, opname.cost_visible, formatIdr)}
               </p>
             </div>
           </div>
+
+          {opname.notes ? (
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/25 px-3.5 py-2.5 text-xs">
+              <p className="font-semibold text-[var(--text)]">Catatan Sesi</p>
+              <p className="mt-0.5 text-[var(--text-muted)]">{opname.notes}</p>
+            </div>
+          ) : null}
 
           <section className="space-y-2.5">
             <h3 className="text-sm font-bold text-[var(--text)]">
               Rincian Hitung Fisik per Lot ({opname.lines.length})
             </h3>
             {opname.lines.map((ln) => {
-              const v = Number(ln.variance_qty);
-              const tone = v < 0 ? "danger" : v > 0 ? "info" : "success";
+              const cmp = compareDecimalStringsSafe(ln.variance_qty, "0");
+              const tone = cmp < 0 ? "danger" : cmp > 0 ? "info" : "success";
               return (
                 <div
                   key={ln.id}
@@ -118,14 +152,14 @@ export function OpnameDetailDrawer({
                   <div className="shrink-0 text-right">
                     <StatusBadge
                       label={
-                        v === 0
+                        cmp === 0
                           ? "Sesuai"
-                          : `${v > 0 ? "+" : ""}${formatQty(ln.variance_qty, ln.base_unit_code)}`
+                          : `${cmp > 0 ? "+" : ""}${formatQty(ln.variance_qty, ln.base_unit_code)}`
                       }
                       tone={tone}
                     />
                     <p className="mt-1 font-mono text-xs text-[var(--text-muted)] tabular-nums">
-                      {formatIdr(ln.value_delta)}
+                      {formatCostOrLocked(ln.value_delta, opname.cost_visible, formatIdr)}
                     </p>
                   </div>
                 </div>

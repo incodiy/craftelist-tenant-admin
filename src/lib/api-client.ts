@@ -20,6 +20,16 @@ export interface TenantAuthOptions {
   tenantId?: string | null;
 }
 
+export class TenantApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "TenantApiError";
+    this.status = status;
+  }
+}
+
 const SKIP_REFRESH_PATHS = new Set(["/auth/login", "/auth/register", "/auth/refresh"]);
 let inflightRefresh: Promise<string | null> | null = null;
 
@@ -125,7 +135,7 @@ export async function tenantRequest<T>(
       ? Object.values(body.errors).flat().find((msg) => Boolean(msg && msg.trim()))
       : undefined;
     const baseMsg = body?.message || `Permintaan gagal (HTTP ${res.status})`;
-    throw new Error(firstDetail ? `${baseMsg}: ${firstDetail}` : baseMsg);
+    throw new TenantApiError(firstDetail ? `${baseMsg}: ${firstDetail}` : baseMsg, res.status);
   }
   return body;
 }

@@ -1,12 +1,32 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { ActionButton, CraftSlidingTabs, EmptyState, SurfaceCard } from "@craftelist/ui/primitives";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ActionButton,
+  CraftSlidingTabs,
+  EmptyState,
+  Maximize2,
+  Minimize2,
+  SurfaceCard,
+} from "@craftelist/ui/primitives";
 import { StockSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
+import { useFullscreen } from "@/hooks/useFullscreen";
+import { useInventoryPermissions } from "@/hooks/useInventoryPermissions";
+import {
+  getInventoryAlerts,
+  getInventoryLotsSummary,
+  getPurchasesSummary,
+} from "@/lib/f4-api";
+import {
+  getStockOpnamesSummary,
+  getStockTransfersSummary,
+  getSupplierPayablesSummary,
+} from "@/lib/f6a-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { AlertsTab } from "./AlertsTab";
 import { InventoryLotsTab } from "./InventoryLotsTab";
@@ -23,7 +43,7 @@ export type InventoryTabId =
   | "transfers"
   | "alerts";
 
-const TABS: { id: InventoryTabId; label: string }[] = [
+const TAB_DEFS: { id: InventoryTabId; label: string }[] = [
   { id: "purchases", label: "Pembelian Bahan" },
   { id: "payables", label: "Hutang Supplier" },
   { id: "lots", label: "Lot FEFO & Write-Off" },
@@ -33,22 +53,22 @@ const TABS: { id: InventoryTabId; label: string }[] = [
 ];
 
 function isTabId(val: string | null): val is InventoryTabId {
-  return TABS.some((t) => t.id === val);
+  return TAB_DEFS.some((t) => t.id === val);
 }
 
 export function InventoryHub() {
   const qc = useQueryClient();
   const searchParams = useSearchParams();
-  const { accessToken, activeTenantId, activeRole, hydrate } = useTenantContextStore();
+  const { accessToken, activeTenantId, hydrate } = useTenantContextStore();
+  const { activeOutletId, outletIdParam } = useActiveOutlet();
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
   const initial = searchParams.get("tab");
   const [tab, setTab] = useState<InventoryTabId>(isTabId(initial) ? initial : "purchases");
-  const canCreateTransfer = activeRole === "OWNER" || activeRole === "ADMIN_OUTLET";
 
   useEffect(() => {
     hydrate();
   }, [hydrate]);
 
-  // Keep browser Back/Forward synced without triggering Next.js RSC snap-back flicker
   useEffect(() => {
     const onPopState = () => {
       const param = new URLSearchParams(window.location.search).get("tab");
@@ -57,6 +77,68 @@ export function InventoryHub() {
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
+
+  const auth = { token: accessToken ?? "", tenantId: activeTenantId ?? "" };
+  const ready = Boolean(accessToken && activeTenantId);
+  const perms = useInventoryPermissions(auth);
+
+  const poSumQ = useQuery({
+    queryKey: ["tenant", "purchases-summary", activeTenantId, activeOutletId ?? "all"],
+    queryFn: () => getPurchasesSummary(auth, outletIdParam),
+    enabled: ready,
+  });
+  const paySumQ = useQuery({
+    queryKey: ["inventory", "payables-summary", activeTenantId, activeOutletId ?? "all"],
+    queryFn: () => getSupplierPayablesSummary(outletIdParam),
+    enabled: ready && perms.canManagePayables,
+  });
+  const lotSumQ = useQuery({
+    queryKey: ["tenant", "inventory-lots-summary", activeTenantId, activeOutletId ?? "all"],
+    queryFn: () => getInventoryLotsSummary(auth, outletIdParam),
+    enabled: ready,
+  });
+  const opnSumQ = useQuery({
+    queryKey: ["inventory", "opnames-summary", activeTenantId, activeOutletId ?? "all"],
+    queryFn: () => getStockOpnamesSummary(outletIdParam),
+    enabled: ready,
+  });
+  const trfSumQ = useQuery({
+    queryKey: ["inventory", "transfers-summary", activeTenantId, activeOutletId ?? "all"],
+    queryFn: () => getStockTransfersSummary(outletIdParam),
+    enabled: ready,
+  });
+  const alertsQ = useQuery({
+    queryKey: ["tenant", "inventory-alerts", activeTenantId, activeOutletId ?? "all"],
+    queryFn: () => getInventoryAlerts(auth, outletIdParam),
+    enabled: ready,
+  });
+
+  const tabs = useMemo(() => {
+    const alertTotal =
+      alertsQ.data?.data?.total_real_count ?? alertsQ.data?.data?.alerts?.length;
+    const badgeMap: Partial<Record<InventoryTabId, number | undefined>> = {
+      purchases: poSumQ.data?.data?.total_count,
+      payables: perms.canManagePayables ? paySumQ.data?.data?.unpaid_count : undefined,
+      lots: lotSumQ.data?.data?.active_lots,
+      opnames: opnSumQ.data?.data?.draft_count,
+      transfers: trfSumQ.data?.data
+        ? trfSumQ.data.data.draft_count + trfSumQ.data.data.in_transit_count
+        : undefined,
+      alerts: alertTotal,
+    };
+    return TAB_DEFS.map((t) => ({
+      ...t,
+      badge: badgeMap[t.id],
+    }));
+  }, [
+    poSumQ.data,
+    paySumQ.data,
+    lotSumQ.data,
+    opnSumQ.data,
+    trfSumQ.data,
+    alertsQ.data,
+    perms.canManagePayables,
+  ]);
 
   function selectTab(next: InventoryTabId) {
     if (next === tab) return;
@@ -68,7 +150,7 @@ export function InventoryHub() {
     }
   }
 
-  if (!accessToken || !activeTenantId) {
+  if (!ready) {
     return (
       <SurfaceCard className="mx-auto max-w-lg p-6">
         <EmptyState
@@ -85,26 +167,25 @@ export function InventoryHub() {
     );
   }
 
-  const auth = { token: accessToken, tenantId: activeTenantId };
   const primaryLinkClass =
     "inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] shadow-sm transition hover:opacity-90";
 
-  const headerAction = (() => {
-    if (tab === "purchases") {
+  const tabAction = (() => {
+    if (tab === "purchases" && perms.canManagePurchases) {
       return (
         <Link href="/inventory/purchases/create" className={primaryLinkClass}>
           + Catat Pembelian
         </Link>
       );
     }
-    if (tab === "opnames") {
+    if (tab === "opnames" && perms.canManageOpname) {
       return (
         <Link href="/inventory/opnames/create" className={primaryLinkClass}>
           + Sesi Opname Baru
         </Link>
       );
     }
-    if (tab === "transfers" && canCreateTransfer) {
+    if (tab === "transfers" && perms.canManageTransfer) {
       return (
         <Link href="/inventory/transfers/create" className={primaryLinkClass}>
           + Transfer Lot Baru
@@ -127,16 +208,44 @@ export function InventoryHub() {
     return null;
   })();
 
+  const headerActions = (
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={toggleFullscreen}
+        aria-pressed={isFullscreen}
+        className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] transition hover:bg-[var(--surface-elevated)]"
+      >
+        {isFullscreen ? (
+          <>
+            <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Keluar (Esc)</span>
+          </>
+        ) : (
+          <>
+            <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Layar Penuh</span>
+          </>
+        )}
+      </button>
+      {tabAction}
+    </div>
+  );
+
+  const shellCls = isFullscreen
+    ? "fixed inset-0 z-50 space-y-5 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6"
+    : "space-y-5";
+
   return (
-    <section className="space-y-5">
+    <section className={shellCls}>
       <PageHeader
         title="Pembelian, Lot FEFO, Opname & Transfer"
         subtitle="Kelola pembelian bahan aktual, hutang jatuh tempo supplier, lot FEFO, stock opname & analitik waste, transfer antar-outlet, dan peringatan persediaan."
-        actions={headerAction}
+        actions={headerActions}
       />
-      <StockSubNav />
+      {!isFullscreen ? <StockSubNav /> : null}
       <CraftSlidingTabs
-        tabs={TABS}
+        tabs={tabs}
         activeId={tab}
         ariaLabel="Modul Persediaan"
         onChange={selectTab}

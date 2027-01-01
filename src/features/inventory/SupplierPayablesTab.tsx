@@ -1,14 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import {
   ActionButton,
-  ConfirmDialog,
   ContextualGuideBanner,
-  CraftSelect,
   ErrorState,
+  FeedbackBanner,
   formatIdr,
   ItemThumbnail,
   RowActions,
@@ -18,10 +17,11 @@ import {
 } from "@craftelist/ui/primitives";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
+import { useTenantTimezone } from "@/hooks/useTenantTimezone";
 import {
   fetchInventoryRefs,
+  getSupplierPayablesSummary,
   listSupplierPayables,
-  recordSupplierPayment,
   type SupplierPayableDto,
 } from "@/lib/f6a-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
@@ -29,9 +29,9 @@ import { InventoryTabLayout } from "./InventoryTabLayout";
 import {
   getDueCountdown,
   PAY_STATUS_META,
-  sumDecimalStrings,
   type FeedbackState,
 } from "./inventory-labels";
+import { PayablePaymentDrawer } from "./PayablePaymentDrawer";
 import { PurchaseDetailDrawer } from "./PurchaseDetailDrawer";
 
 type PayableRow = SupplierPayableDto & Record<string, unknown>;
@@ -39,14 +39,15 @@ type PayableRow = SupplierPayableDto & Record<string, unknown>;
 export function SupplierPayablesTab({
   readOnlySummary = false,
 }: {
-  /** When mounted inside `/inventory`, displays a read-only summary linking to `/finance/payables-ar`. */
   readOnlySummary?: boolean;
 } = {}) {
-  const qc = useQueryClient();
   const accessToken = useTenantContextStore((s) => s.accessToken);
   const activeTenantId = useTenantContextStore((s) => s.activeTenantId);
   const activeRole = useTenantContextStore((s) => s.activeRole);
   const { activeOutletId, outletIdParam } = useActiveOutlet();
+  const auth = { token: accessToken ?? "", tenantId: activeTenantId ?? "" };
+  const { todayIso } = useTenantTimezone(auth);
+
   const canManage =
     activeRole === "OWNER" ||
     activeRole === "ADMIN_OUTLET" ||
@@ -54,12 +55,11 @@ export function SupplierPayablesTab({
   const canPay = canManage && !readOnlySummary;
 
   const [includeSettled, setIncludeSettled] = useState(false);
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
   const [detailPoId, setDetailPoId] = useState<string | null>(null);
   const [selectedPo, setSelectedPo] = useState<SupplierPayableDto | null>(null);
-  const [paymentMethodId, setPaymentMethodId] = useState("");
-  const [amount, setAmount] = useState("");
-  const [notes, setNotes] = useState("");
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [initialPayAmt, setInitialPayAmt] = useState<string | undefined>(undefined);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
 
   const refsQuery = useQuery({
@@ -68,47 +68,36 @@ export function SupplierPayablesTab({
     enabled: Boolean(activeTenantId && canManage),
   });
 
+  const summaryQ = useQuery({
+    queryKey: ["inventory", "payables-summary", activeTenantId, activeOutletId ?? "all"],
+    queryFn: () => getSupplierPayablesSummary(outletIdParam),
+    enabled: Boolean(activeTenantId && canManage),
+  });
+
   const payablesQuery = useQuery({
-    queryKey: ["inventory", "payables", activeTenantId, activeOutletId ?? "all", includeSettled],
+    queryKey: [
+      "inventory",
+      "payables",
+      activeTenantId,
+      activeOutletId ?? "all",
+      includeSettled,
+      overdueOnly,
+      searchTerm,
+    ],
     queryFn: () =>
       listSupplierPayables({
         page: 1,
         per_page: 100,
         outlet_id: outletIdParam,
+        search: searchTerm.trim() || undefined,
+        overdue_only: overdueOnly || undefined,
         include_settled: includeSettled,
       }),
     enabled: Boolean(activeTenantId && canManage),
   });
 
-  const payMut = useMutation({
-    mutationFn: () =>
-      recordSupplierPayment(selectedPo!.purchase_order_id, {
-        payment_method_id: paymentMethodId,
-        amount: amount.trim(),
-        notes: notes.trim() || null,
-      }),
-    onSuccess: () => {
-      setConfirmOpen(false);
-      setSelectedPo(null);
-      setAmount("");
-      setPaymentMethodId("");
-      setNotes("");
-      setFeedback({ kind: "success", text: "Pembayaran hutang supplier berhasil dicatat ke buku kas." });
-      void qc.invalidateQueries({ queryKey: ["inventory"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "purchases"] });
-      void qc.invalidateQueries({ queryKey: ["tenant", "purchase-detail"] });
-      void qc.invalidateQueries({ queryKey: ["finance"] });
-    },
-    onError: (err) => {
-      setConfirmOpen(false);
-      setFeedback({
-        kind: "error",
-        text: err instanceof Error ? err.message : "Gagal mencatat pembayaran supplier.",
-      });
-    },
-  });
-
   const rows = (payablesQuery.data?.data ?? []) as PayableRow[];
+  const summary = summaryQ.data?.data;
 
   const filterChips = useMemo(() => {
     const partialCnt = rows.filter((p) => p.payment_status === "PARTIAL").length;
@@ -135,20 +124,10 @@ export function SupplierPayablesTab({
   if (!canManage) {
     return (
       <SurfaceCard className="border-[var(--warning)]/40 bg-[var(--warning-bg)] text-sm text-[var(--warning-fg)]">
-        Pengelolaan Hutang Supplier hanya dapat diakses oleh peran <strong>Owner</strong> dan{" "}
-        <strong>Admin Outlet</strong>.
+        Pengelolaan Hutang Supplier hanya dapat diakses oleh peran <strong>Owner</strong>,{" "}
+        <strong>Admin Outlet</strong>, dan <strong>Finance Admin</strong>.
       </SurfaceCard>
     );
-  }
-
-  function handlePayRequest(e: FormEvent) {
-    e.preventDefault();
-    setFeedback(null);
-    if (!selectedPo || !paymentMethodId || !amount || Number(amount) <= 0) {
-      setFeedback({ kind: "error", text: "Metode pembayaran dan nominal valid wajib diisi." });
-      return;
-    }
-    setConfirmOpen(true);
   }
 
   const columns: CraftTableProps<PayableRow>["columns"] = [
@@ -199,7 +178,7 @@ export function SupplierPayablesTab({
       label_en: "Due Date",
       sortable: true,
       render: (_v: unknown, row: PayableRow) => {
-        const due = getDueCountdown(row.due_date, row.payment_status);
+        const due = getDueCountdown(row.due_date, row.payment_status, todayIso);
         return (
           <div className="flex flex-col items-start gap-1 font-mono text-xs tabular-nums">
             <span>{row.due_date ?? "—"}</span>
@@ -235,28 +214,60 @@ export function SupplierPayablesTab({
     },
   ];
 
-  const auth = { token: accessToken ?? "", tenantId: activeTenantId ?? "" };
-  const unpaidRows = rows.filter((r) => r.payment_status !== "LUNAS");
-  const overdueCnt = rows.filter((r) => r.is_overdue).length;
-  const totalBalanceStr = sumDecimalStrings(unpaidRows.map((r) => r.balance_due));
-
   return (
     <InventoryTabLayout
       sidebar={
         <>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 xl:grid-cols-1">
-            <StatCard label="Nota Belum Lunas" value={unpaidRows.length} tone="neutral" loading={payablesQuery.isLoading} />
-            <StatCard label="Total Sisa Hutang" value={formatIdr(totalBalanceStr)} tone="primary" loading={payablesQuery.isLoading} />
+            <StatCard
+              label="Nota Belum Lunas"
+              value={summary?.unpaid_count ?? 0}
+              tone="neutral"
+              loading={summaryQ.isLoading}
+            />
+            <StatCard
+              label="Total Sisa Hutang"
+              value={formatIdr(summary?.total_balance_due ?? "0")}
+              tone="primary"
+              loading={summaryQ.isLoading}
+            />
             <StatCard
               label="Lewat Jatuh Tempo"
-              value={overdueCnt}
-              tone={overdueCnt > 0 ? "danger" : "success"}
-              pulse={overdueCnt > 0}
-              loading={payablesQuery.isLoading}
+              value={summary?.overdue_count ?? 0}
+              subtitle={
+                (summary?.overdue_count ?? 0) > 0
+                  ? `Tertunggak ${formatIdr(summary?.overdue_balance_due ?? "0")}`
+                  : "Semua tepat waktu"
+              }
+              tone={(summary?.overdue_count ?? 0) > 0 ? "danger" : "success"}
+              pulse={(summary?.overdue_count ?? 0) > 0}
+              loading={summaryQ.isLoading}
             />
           </div>
 
-          <SurfaceCard className="p-3.5">
+          <SurfaceCard className="space-y-3 p-3.5">
+            <div className="space-y-1.5">
+              <label htmlFor="pay-server-search" className="block text-xs font-semibold text-[var(--text)]">
+                Cari di Server (PO / Supplier)
+              </label>
+              <input
+                id="pay-server-search"
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="No. PO atau nama supplier..."
+                className="min-h-9 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs"
+              />
+            </div>
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text)]">
+              <input
+                type="checkbox"
+                checked={overdueOnly}
+                onChange={(e) => setOverdueOnly(e.target.checked)}
+                className="h-4 w-4 accent-[var(--primary)]"
+              />
+              Hanya yang lewat jatuh tempo
+            </label>
             <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text)]">
               <input
                 type="checkbox"
@@ -285,18 +296,10 @@ export function SupplierPayablesTab({
       {refsQuery.isError ? (
         <ErrorState message={refsQuery.error.message} onRetry={() => void refsQuery.refetch()} />
       ) : null}
-
-      {feedback ? (
-        <div
-          className={`rounded-xl border px-4 py-3 text-xs font-medium ${
-            feedback.kind === "error"
-              ? "border-[var(--danger)]/40 bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-              : "border-[var(--success)]/40 bg-[var(--success-bg)] text-[var(--success-fg)]"
-          }`}
-        >
-          {feedback.text}
-        </div>
+      {summaryQ.isError ? (
+        <ErrorState message={summaryQ.error.message} onRetry={() => void summaryQ.refetch()} />
       ) : null}
+      <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
       {readOnlySummary ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--primary)]/30 bg-[var(--primary)]/8 px-4 py-3 text-xs text-[var(--text)]">
@@ -314,64 +317,6 @@ export function SupplierPayablesTab({
         </div>
       ) : null}
 
-      {canPay && selectedPo ? (
-        <SurfaceCard className="space-y-3 border-[var(--primary)]/40">
-          <div className="text-sm font-bold text-[var(--text)]">
-            Bayar Hutang {selectedPo.po_number} — {selectedPo.supplier_name} (Sisa:{" "}
-            {formatIdr(selectedPo.balance_due)})
-          </div>
-          <form onSubmit={handlePayRequest} className="grid gap-3 md:grid-cols-3 md:items-end">
-            <CraftSelect
-              id="payable-pm"
-              label="Metode Pembayaran"
-              value={paymentMethodId}
-              onChange={setPaymentMethodId}
-              placeholder="Pilih metode pembayaran"
-              options={(refsQuery.data?.paymentMethods ?? []).map((pm) => ({
-                value: pm.id,
-                label: pm.name,
-              }))}
-            />
-            <div className="space-y-1.5">
-              <label htmlFor="payable-amount" className="block text-xs font-semibold text-[var(--text)]">
-                Nominal Bayar (Rp)
-              </label>
-              <input
-                id="payable-amount"
-                type="number"
-                min="1"
-                step="0.0001"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                required
-                className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-sm tabular-nums"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="payable-notes" className="block text-xs font-semibold text-[var(--text)]">
-                Catatan (opsional)
-              </label>
-              <input
-                id="payable-notes"
-                type="text"
-                placeholder="Mis. Transfer cicilan ke-2"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
-              />
-            </div>
-            <div className="flex flex-wrap gap-2 md:col-span-3">
-              <ActionButton type="submit" disabled={payMut.isPending}>
-                Lanjutkan Pembayaran
-              </ActionButton>
-              <ActionButton type="button" variant="secondary" onClick={() => setSelectedPo(null)}>
-                Batal
-              </ActionButton>
-            </div>
-          </form>
-        </SurfaceCard>
-      ) : null}
-
       {payablesQuery.isError ? (
         <ErrorState message={payablesQuery.error.message} onRetry={() => void payablesQuery.refetch()} />
       ) : null}
@@ -383,8 +328,8 @@ export function SupplierPayablesTab({
         data={rows}
         columns={columns}
         isLoading={payablesQuery.isLoading}
-        searchPlaceholder="Cari nomor pembelian atau nama supplier..."
-        emptyMessage="Tidak ada hutang supplier aktif."
+        searchPlaceholder="Filter cepat hasil halaman ini..."
+        emptyMessage="Tidak ada hutang supplier terbuka."
         enableExport
         exportFilename="craftelist-supplier-payables"
         enableColumnToggle
@@ -392,18 +337,21 @@ export function SupplierPayablesTab({
         enableAuditDrawer={false}
         filterChips={filterChips}
         onRowClick={(row) => setDetailPoId(row.purchase_order_id)}
-        onRefresh={() => void payablesQuery.refetch()}
+        onRefresh={() => {
+          void payablesQuery.refetch();
+          void summaryQ.refetch();
+        }}
         actions={(row) => (
           <RowActions
             onView={() => setDetailPoId(row.purchase_order_id)}
-            viewLabel="Lihat detail supplier & pembelian"
+            viewLabel="Lihat detail PO & riwayat cicilan"
             primaryAction={
               canPay && row.payment_status !== "LUNAS" ? (
                 <ActionButton
                   type="button"
                   onClick={() => {
                     setSelectedPo(row);
-                    setAmount(row.balance_due);
+                    setInitialPayAmt(row.balance_due);
                     setFeedback(null);
                   }}
                   className="h-8 rounded-lg px-2.5 text-[11px]"
@@ -419,34 +367,28 @@ export function SupplierPayablesTab({
       <PurchaseDetailDrawer
         auth={auth}
         purchaseId={detailPoId}
+        todayIso={todayIso}
         onClose={() => setDetailPoId(null)}
         onPayNow={
           canPay
-            ? (poId, balanceDue) => {
-                const match = rows.find((r) => r.purchase_order_id === poId);
+            ? (_poId, balanceDue) => {
+                const hit = rows.find((r) => r.purchase_order_id === detailPoId);
                 setDetailPoId(null);
-                if (match) {
-                  setSelectedPo(match);
-                  setAmount(balanceDue);
-                  setFeedback(null);
+                if (hit) {
+                  setSelectedPo(hit);
+                  setInitialPayAmt(balanceDue);
                 }
               }
             : undefined
         }
       />
 
-      <ConfirmDialog
-        open={confirmOpen}
-        title="Konfirmasi Pembayaran Supplier?"
-        description={
-          selectedPo
-            ? `Pembayaran sebesar ${formatIdr(amount)} untuk ${selectedPo.po_number} akan dicatat permanen ke buku kas bisnis.`
-            : ""
-        }
-        confirmLabel="Ya, Simpan"
-        loading={payMut.isPending}
-        onCancel={() => setConfirmOpen(false)}
-        onConfirm={() => payMut.mutate()}
+      <PayablePaymentDrawer
+        payable={selectedPo}
+        paymentMethods={refsQuery.data?.paymentMethods ?? []}
+        initialAmount={initialPayAmt}
+        onClose={() => setSelectedPo(null)}
+        onSuccess={(msg) => setFeedback({ kind: "success", text: msg })}
       />
     </InventoryTabLayout>
   );

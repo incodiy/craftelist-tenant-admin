@@ -21,6 +21,7 @@ import type { TenantAuthOptions } from "@/lib/api-client";
 import { getPurchaseDetail } from "@/lib/f4-api";
 import {
   formatCleanNumber,
+  formatCostOrLocked,
   formatHumanDateTime,
   formatQty,
   getDueCountdown,
@@ -32,6 +33,7 @@ interface PurchaseDetailDrawerProps {
   auth: TenantAuthOptions;
   purchaseId: string | null;
   focusSection?: "detail" | "history";
+  todayIso?: string;
   onClose: () => void;
   onPayNow?: (poId: string, balanceDue: string) => void;
   onJumpToLots?: () => void;
@@ -41,6 +43,7 @@ export function PurchaseDetailDrawer({
   auth,
   purchaseId,
   focusSection = "detail",
+  todayIso,
   onClose,
   onPayNow,
   onJumpToLots,
@@ -62,7 +65,7 @@ export function PurchaseDetailDrawer({
     }
   }, [purchaseId, d, focusSection]);
   const payMeta = d ? PAY_STATUS_META[d.payment_status] ?? { label: d.payment_status, tone: "neutral" as const } : null;
-  const due = d ? getDueCountdown(d.due_date, d.payment_status) : null;
+  const due = d ? getDueCountdown(d.due_date, d.payment_status, todayIso) : null;
 
   return (
     <DetailDrawer
@@ -79,8 +82,8 @@ export function PurchaseDetailDrawer({
               Lihat di Lot FEFO
             </ActionButton>
           ) : null}
-          {d && onPayNow && d.payment_status !== "LUNAS" ? (
-            <ActionButton type="button" onClick={() => onPayNow(d.id, d.balance_due)}>
+          {d && onPayNow && d.payment_status !== "LUNAS" && d.cost_visible && d.balance_due ? (
+            <ActionButton type="button" onClick={() => onPayNow(d.id, d.balance_due ?? "0")}>
               Bayar / Cicil Sisa ({formatIdr(d.balance_due)})
             </ActionButton>
           ) : null}
@@ -103,32 +106,37 @@ export function PurchaseDetailDrawer({
 
       {d ? (
         <div className="space-y-5">
-          {/* KPI Summary */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-3">
               <p className="text-[11px] font-medium text-[var(--text-muted)]">Total Tagihan</p>
               <p className="mt-1 font-mono text-base font-bold text-[var(--text)] tabular-nums">
-                {formatIdr(d.total_amount)}
+                {formatCostOrLocked(d.total_amount, d.cost_visible, formatIdr)}
               </p>
             </div>
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-3">
               <p className="text-[11px] font-medium text-[var(--text-muted)]">Sudah Dibayar</p>
               <p className="mt-1 font-mono text-base font-bold text-[var(--success-fg)] tabular-nums">
-                {formatIdr(d.paid_amount)}
+                {formatCostOrLocked(d.paid_amount, d.cost_visible, formatIdr)}
               </p>
             </div>
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-3">
               <p className="text-[11px] font-medium text-[var(--text-muted)]">Sisa Hutang</p>
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <span className="font-mono text-base font-bold text-[var(--text)] tabular-nums">
-                  {formatIdr(d.balance_due)}
+                  {formatCostOrLocked(d.balance_due, d.cost_visible, formatIdr)}
                 </span>
                 {due ? <StatusBadge label={due.label} tone={due.tone} /> : null}
               </div>
             </div>
           </div>
 
-          {/* Supplier Profile Card */}
+          {d.notes ? (
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/25 px-3.5 py-2.5 text-xs">
+              <p className="font-semibold text-[var(--text)]">Catatan Pembelian</p>
+              <p className="mt-0.5 text-[var(--text-muted)]">{d.notes}</p>
+            </div>
+          ) : null}
+
           <section className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)]/30 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -163,7 +171,6 @@ export function PurchaseDetailDrawer({
             </div>
           </section>
 
-          {/* Purchased Items List */}
           <section className="space-y-3">
             <h3 className="text-sm font-bold text-[var(--text)]">
               Rincian Produk &amp; Bahan Dibeli ({d.items.length} item)
@@ -206,18 +213,19 @@ export function PurchaseDetailDrawer({
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="font-mono text-sm font-bold text-[var(--text)] tabular-nums">
-                      {formatIdr(item.actual_total_cost)}
+                      {formatCostOrLocked(item.actual_total_cost, d.cost_visible, formatIdr)}
                     </p>
-                    <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
-                      {formatIdr(item.actual_unit_cost)} / {item.base_unit_code}
-                    </p>
+                    {d.cost_visible && item.actual_unit_cost !== null ? (
+                      <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                        {formatIdr(item.actual_unit_cost)} / {item.base_unit_code}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               ))}
             </div>
           </section>
 
-          {/* Payment History */}
           <section
             ref={historyRef}
             className={`space-y-2.5 rounded-2xl p-3 transition ${
@@ -229,7 +237,11 @@ export function PurchaseDetailDrawer({
             <h3 className="text-sm font-bold text-[var(--text)]">
               Riwayat Pembayaran &amp; Log Transaksi ({d.payments.length})
             </h3>
-            {d.payments.length === 0 ? (
+            {!d.cost_visible ? (
+              <p className="text-xs text-[var(--text-muted)]">
+                Nominal pembayaran dikunci untuk peran akun Anda (RBAC: <code>inventory.view_costs</code>).
+              </p>
+            ) : d.payments.length === 0 ? (
               <EmptyState
                 title="Belum ada pembayaran tercatat"
                 description="Pembayaran awal atau cicilan akan muncul di sini."
@@ -243,7 +255,10 @@ export function PurchaseDetailDrawer({
                   >
                     <div>
                       <p className="font-semibold text-[var(--text)]">{p.payment_method_name}</p>
-                      <p className="text-[var(--text-muted)]">{formatHumanDateTime(p.paid_at)}</p>
+                      <p className="text-[var(--text-muted)]">
+                        {formatHumanDateTime(p.paid_at)}
+                        {p.notes ? ` · ${p.notes}` : ""}
+                      </p>
                     </div>
                     <span className="font-mono font-bold text-[var(--success-fg)] tabular-nums">
                       {formatIdr(p.amount)}

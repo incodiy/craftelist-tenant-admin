@@ -7,10 +7,10 @@ import {
   SkeletonBlock,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
+import { FormattedNumberInput } from "@/components/FormattedNumberInput";
 import type { PurchasePaymentStatus } from "@/lib/f4-api";
 import { PAY_STATUS_OPTIONS } from "./inventory-labels";
 import {
-  sanitizeDecimalInput,
   type PurchaseOutletRef,
   type PurchasePaymentMethodRef,
   type PurchaseSupplierRef,
@@ -21,6 +21,7 @@ interface PurchaseHeaderCardProps {
   loadingOutlets: boolean;
   loadingSuppliers: boolean;
   loadingPaymentMethods: boolean;
+  timeZone: string;
   outlets: ReadonlyArray<PurchaseOutletRef>;
   suppliers: ReadonlyArray<PurchaseSupplierRef>;
   paymentMethods: ReadonlyArray<PurchasePaymentMethodRef>;
@@ -32,6 +33,7 @@ interface PurchaseHeaderCardProps {
   paymentMethodId: string;
   paidAmount: string;
   dueDate: string;
+  notes: string;
   onOutletChange: (val: string) => void;
   onSupplierChange: (val: string) => void;
   onPurchaseDateChange: (val: string) => void;
@@ -39,6 +41,7 @@ interface PurchaseHeaderCardProps {
   onPaymentMethodChange: (val: string) => void;
   onPaidAmountChange: (val: string) => void;
   onDueDateChange: (val: string) => void;
+  onNotesChange: (val: string) => void;
 }
 
 export function PurchaseHeaderCard({
@@ -46,6 +49,7 @@ export function PurchaseHeaderCard({
   loadingOutlets,
   loadingSuppliers,
   loadingPaymentMethods,
+  timeZone,
   outlets,
   suppliers,
   paymentMethods,
@@ -57,6 +61,7 @@ export function PurchaseHeaderCard({
   paymentMethodId,
   paidAmount,
   dueDate,
+  notes,
   onOutletChange,
   onSupplierChange,
   onPurchaseDateChange,
@@ -64,6 +69,7 @@ export function PurchaseHeaderCard({
   onPaymentMethodChange,
   onPaidAmountChange,
   onDueDateChange,
+  onNotesChange,
 }: PurchaseHeaderCardProps) {
   return (
     <SurfaceCard className="space-y-4">
@@ -104,7 +110,10 @@ export function PurchaseHeaderCard({
             options={suppliers.map((s) => ({
               value: s.id,
               label: s.name,
-              badge: s.default_payment_terms_days > 0 ? `Termin ${s.default_payment_terms_days}h` : "Tunai",
+              badge:
+                s.default_payment_terms_days > 0
+                  ? `Termin ${s.default_payment_terms_days}h`
+                  : "Tunai",
               description: `${s.code}${s.phone ? ` · ${s.phone}` : ""}`,
             }))}
           />
@@ -115,7 +124,7 @@ export function PurchaseHeaderCard({
               </label>
               <InfoTooltip
                 title="Tanggal Nota"
-                content="Sesuai zona waktu bisnis Asia/Jakarta (WIB). Dipakai sebagai acuan kode lot dan periode kas."
+                content={`Mengikuti zona waktu bisnis ${timeZone}. Dipakai sebagai acuan kode lot dan periode buku kas.`}
               />
             </div>
             <CraftDateInput
@@ -159,12 +168,11 @@ export function PurchaseHeaderCard({
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--text-muted)]">
                   Rp
                 </span>
-                <input
+                <FormattedNumberInput
                   id="po-paid-amt"
-                  type="text"
-                  inputMode="decimal"
                   value={paidAmount}
-                  onChange={(e) => onPaidAmountChange(sanitizeDecimalInput(e.target.value))}
+                  onValueChange={onPaidAmountChange}
+                  allowDecimal
                   placeholder="0"
                   required
                   className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 font-mono text-sm tabular-nums"
@@ -195,6 +203,19 @@ export function PurchaseHeaderCard({
               />
             </div>
           ) : null}
+          <div className="space-y-1.5 md:col-span-2">
+            <label htmlFor="po-notes" className="block text-xs font-semibold text-[var(--text)]">
+              Catatan Nota / Pengiriman (opsional)
+            </label>
+            <textarea
+              id="po-notes"
+              rows={2}
+              value={notes}
+              onChange={(e) => onNotesChange(e.target.value)}
+              placeholder="Mis. No. surat jalan supplier, kondisi barang diterima..."
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs"
+            />
+          </div>
         </div>
       )}
     </SurfaceCard>

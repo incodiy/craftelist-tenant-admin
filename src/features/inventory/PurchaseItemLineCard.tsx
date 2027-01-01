@@ -7,25 +7,26 @@ import {
   formatIdr,
   InfoTooltip,
   ItemThumbnail,
+  Search,
   StatusBadge,
   Trash2,
 } from "@craftelist/ui/primitives";
+import { FormattedNumberInput } from "@/components/FormattedNumberInput";
 import type { InventoryItemDto } from "@/lib/f3-api";
 import { formatCleanNumber, ITEM_TYPE_LABEL, TEMP_ZONE_LABEL } from "./inventory-labels";
 import {
-  addDaysToIsoDate,
   compareDecimalStrings,
   computeCostDeltaPct,
   divideDecimalStrings,
   generateSuggestedLotCode,
   multiplyDecimalStrings,
-  sanitizeDecimalInput,
   type PurchaseStorageLocationRef,
 } from "./purchase-form-utils";
 
 export interface DraftPurchaseLine {
   key: string;
   inventory_item_id: string;
+  selectedItem: InventoryItemDto | null;
   storage_location_id: string;
   lot_code: string;
   qty_purchased: string;
@@ -44,10 +45,9 @@ interface PurchaseItemLineCardProps {
   today: string;
   canRemove: boolean;
   isDuplicateLot: boolean;
-  items: ReadonlyArray<InventoryItemDto>;
   locations: ReadonlyArray<PurchaseStorageLocationRef>;
-  loadingItems: boolean;
   loadingLocations: boolean;
+  onOpenItemPicker: () => void;
   onChange: (patch: Partial<DraftPurchaseLine>) => void;
   onRemove: () => void;
 }
@@ -59,32 +59,13 @@ export function PurchaseItemLineCard({
   today,
   canRemove,
   isDuplicateLot,
-  items,
   locations,
-  loadingItems,
   loadingLocations,
+  onOpenItemPicker,
   onChange,
   onRemove,
 }: PurchaseItemLineCardProps) {
-  const selectedItem = useMemo(
-    () => items.find((i) => i.id === line.inventory_item_id) ?? null,
-    [items, line.inventory_item_id],
-  );
-
-  const itemOptions = useMemo(
-    () =>
-      items.map((i) => ({
-        value: i.id,
-        label: `${i.name}`,
-        badge: ITEM_TYPE_LABEL[i.item_type] ?? i.item_type,
-        description: `${i.sku_code} · ${i.cost_visible && i.reference_unit_cost !== null ? `Acuan ${formatIdr(i.reference_unit_cost)}/${i.base_unit_code ?? "unit"}` : "Acuan Terkunci"} · Isi ${formatCleanNumber(i.pack_size_base_qty)} ${i.base_unit_code ?? "unit"}`,
-        searchText: `${i.sku_code} ${i.name} ${i.item_type}`,
-        leading: (
-          <ItemThumbnail src={i.image_url} alt={i.name} itemType={i.item_type} size="sm" />
-        ),
-      })),
-    [items],
-  );
+  const selectedItem = line.selectedItem;
 
   const locationOptions = useMemo(
     () =>
@@ -112,39 +93,7 @@ export function PurchaseItemLineCard({
     line.actual_total_cost.trim() !== "" && compareDecimalStrings(line.actual_total_cost, "0") === 0;
   const isBigDelta = deltaPct !== null && Math.abs(deltaPct) >= 20;
 
-  function handleSelectItem(itemId: string) {
-    const item = items.find((i) => i.id === itemId);
-    if (!item) {
-      onChange({ inventory_item_id: itemId });
-      return;
-    }
-    const validDefaultLoc =
-      item.default_storage_location_id &&
-      locations.some((loc) => loc.id === item.default_storage_location_id)
-        ? item.default_storage_location_id
-        : line.storage_location_id || locations[0]?.id || "";
-    const qtyBuy = compareDecimalStrings(line.qty_purchased, "0") > 0 ? line.qty_purchased : "1";
-    const autoBase = multiplyDecimalStrings(qtyBuy, item.pack_size_base_qty || "1");
-    const autoExpiry =
-      item.default_shelf_life_days && item.default_shelf_life_days > 0
-        ? addDaysToIsoDate(purchaseDate || today, item.default_shelf_life_days)
-        : line.expiry_date;
-    const autoLot = line.lot_code.trim()
-      ? line.lot_code
-      : generateSuggestedLotCode(purchaseDate || today, item.sku_code, index + 1);
-
-    onChange({
-      inventory_item_id: item.id,
-      storage_location_id: validDefaultLoc,
-      qty_purchased: qtyBuy,
-      qty_base_received: autoBase,
-      expiry_date: autoExpiry,
-      lot_code: autoLot,
-    });
-  }
-
-  function handleQtyPurchasedChange(raw: string) {
-    const val = sanitizeDecimalInput(raw);
+  function handleQtyPurchasedChange(val: string) {
     const patch: Partial<DraftPurchaseLine> = { qty_purchased: val };
     if (selectedItem) {
       patch.qty_base_received = multiplyDecimalStrings(val, selectedItem.pack_size_base_qty || "1");
@@ -155,8 +104,7 @@ export function PurchaseItemLineCard({
     onChange(patch);
   }
 
-  function handlePackPriceChange(raw: string) {
-    const val = sanitizeDecimalInput(raw);
+  function handlePackPriceChange(val: string) {
     const patch: Partial<DraftPurchaseLine> = { pack_price: val };
     if (!line.manual_total_override) {
       patch.actual_total_cost = multiplyDecimalStrings(line.qty_purchased, val);
@@ -182,7 +130,9 @@ export function PurchaseItemLineCard({
             </span>
             {selectedItem ? (
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="truncate text-sm font-semibold text-[var(--text)]">{selectedItem.name}</span>
+                <span className="truncate text-sm font-semibold text-[var(--text)]">
+                  {selectedItem.name}
+                </span>
                 <StatusBadge
                   label={ITEM_TYPE_LABEL[selectedItem.item_type] ?? selectedItem.item_type}
                   tone="neutral"
@@ -196,7 +146,7 @@ export function PurchaseItemLineCard({
             type="button"
             aria-label={`Hapus baris ${index + 1}`}
             onClick={onRemove}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]"
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] text-[var(--danger-fg)] transition hover:bg-[var(--danger-bg)]"
           >
             <Trash2 className="h-4 w-4" />
           </button>
@@ -204,24 +154,36 @@ export function PurchaseItemLineCard({
       </div>
 
       <div className="grid gap-3.5 md:grid-cols-2">
-        <CraftSelect
-          id={`${line.key}-item`}
-          label="Bahan / Kemasan"
-          labelAddon={
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-1.5">
+            <label htmlFor={`${line.key}-item-btn`} className="block text-xs font-semibold text-[var(--text)]">
+              Bahan / Kemasan
+            </label>
             <InfoTooltip
-              title="Pilihan Item"
-              content="Secara default menampilkan Bahan Baku dan Kemasan agar tidak salah memilih produk jadi."
+              title="Pencarian Server-Side"
+              content="Membuka tabel katalog terpaginasi sehingga ribuan bahan tetap cepat dicari berdasarkan nama, SKU, kategori, atau jenis."
             />
-          }
-          searchable
-          searchPlaceholder="Cari nama atau kode SKU..."
-          emptyMessage="Tidak ada item yang cocok."
-          loading={loadingItems}
-          value={line.inventory_item_id}
-          onChange={handleSelectItem}
-          placeholder="Pilih bahan atau kemasan..."
-          options={itemOptions}
-        />
+          </div>
+          <button
+            id={`${line.key}-item-btn`}
+            type="button"
+            onClick={onOpenItemPicker}
+            className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-left transition hover:border-[var(--primary)]/60"
+          >
+            {selectedItem ? (
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-[var(--text)]">{selectedItem.name}</p>
+                <p className="truncate font-mono text-[10px] text-[var(--text-muted)]">
+                  {selectedItem.sku_code} · Isi {formatCleanNumber(selectedItem.pack_size_base_qty)}{" "}
+                  {selectedItem.base_unit_code ?? "unit"}
+                </p>
+              </div>
+            ) : (
+              <span className="text-xs text-[var(--text-muted)]">Pilih bahan atau kemasan...</span>
+            )}
+            <Search className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+          </button>
+        </div>
 
         <CraftSelect
           id={`${line.key}-loc`}
@@ -264,7 +226,7 @@ export function PurchaseItemLineCard({
                   ),
                 })
               }
-              className="text-[11px] font-semibold text-[var(--primary)] hover:underline"
+              className="cursor-pointer text-[11px] font-semibold text-[var(--primary)] hover:underline"
             >
               Buat Otomatis
             </button>
@@ -317,12 +279,11 @@ export function PurchaseItemLineCard({
             />
           </div>
           <div className="relative">
-            <input
+            <FormattedNumberInput
               id={`${line.key}-qbuy`}
-              type="text"
-              inputMode="decimal"
               value={line.qty_purchased}
-              onChange={(e) => handleQtyPurchasedChange(e.target.value)}
+              onValueChange={handleQtyPurchasedChange}
+              allowDecimal
               placeholder="1"
               required
               className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 pr-20 font-mono text-sm tabular-nums"
@@ -344,12 +305,11 @@ export function PurchaseItemLineCard({
             />
           </div>
           <div className="relative">
-            <input
+            <FormattedNumberInput
               id={`${line.key}-qbase`}
-              type="text"
-              inputMode="decimal"
               value={line.qty_base_received}
-              onChange={(e) => onChange({ qty_base_received: sanitizeDecimalInput(e.target.value) })}
+              onValueChange={(val) => onChange({ qty_base_received: val })}
+              allowDecimal
               placeholder="0"
               required
               className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 pr-16 font-mono text-sm tabular-nums"
@@ -374,12 +334,11 @@ export function PurchaseItemLineCard({
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--text-muted)]">
               Rp
             </span>
-            <input
+            <FormattedNumberInput
               id={`${line.key}-pack`}
-              type="text"
-              inputMode="decimal"
               value={line.pack_price}
-              onChange={(e) => handlePackPriceChange(e.target.value)}
+              onValueChange={handlePackPriceChange}
+              allowDecimal
               placeholder="0"
               className="min-h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 font-mono text-sm tabular-nums"
             />
@@ -419,13 +378,12 @@ export function PurchaseItemLineCard({
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--text-muted)]">
               Rp
             </span>
-            <input
+            <FormattedNumberInput
               id={`${line.key}-total`}
-              type="text"
-              inputMode="decimal"
               readOnly={!line.manual_total_override}
               value={line.actual_total_cost}
-              onChange={(e) => onChange({ actual_total_cost: sanitizeDecimalInput(e.target.value) })}
+              onValueChange={(val) => onChange({ actual_total_cost: val })}
+              allowDecimal
               placeholder="0"
               required
               className={`min-h-10 w-full rounded-xl border border-[var(--border)] pl-9 pr-3 font-mono text-sm tabular-nums ${
@@ -438,7 +396,6 @@ export function PurchaseItemLineCard({
         </div>
       </div>
 
-      {/* Live Unit Cost Preview & HPP Delta */}
       {selectedItem && compareDecimalStrings(line.qty_base_received, "0") > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)]/70 px-3 py-2 text-xs">
           <div className="flex flex-wrap items-center gap-2">
