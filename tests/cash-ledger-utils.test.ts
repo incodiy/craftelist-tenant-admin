@@ -13,8 +13,8 @@ import {
 } from "../src/lib/cash-ledger-utils";
 
 describe("cash-ledger-utils", () => {
-  it("covers all 11 DB entry kinds with Indonesian labels", () => {
-    expect(ALL_CASH_ENTRY_KINDS).toHaveLength(11);
+  it("covers all 12 DB entry kinds with Indonesian labels", () => {
+    expect(ALL_CASH_ENTRY_KINDS).toHaveLength(12);
     expect(MANUAL_CASH_ENTRY_KINDS).toHaveLength(4);
     for (const kind of ALL_CASH_ENTRY_KINDS) {
       const label = getEntryKindLabel(kind);
@@ -44,6 +44,7 @@ describe("cash-ledger-utils", () => {
 
   it("maps source module links accurately", () => {
     expect(getSourceModuleLink("supplier_payments")?.href).toBe("/finance/payables-ar");
+    expect(getSourceModuleLink("receivable_payments")?.href).toBe("/finance/payables-ar");
     expect(getSourceModuleLink("capex_assets")?.href).toBe("/finance/capex");
     expect(getSourceModuleLink("payroll_runs")?.href).toBe("/hr/payroll");
     expect(getSourceModuleLink("employee_cash_advances")?.href).toBe("/hr/payroll");

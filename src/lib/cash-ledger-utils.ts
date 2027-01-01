@@ -15,6 +15,7 @@ export const ALL_CASH_ENTRY_KINDS = [
   "ORDER_REVENUE",
   "REFUND_OUT",
   "DP_FORFEIT_OTHER_INCOME",
+  "AR_PAYMENT",
 ] as const;
 
 export type CashEntryKindCode = (typeof ALL_CASH_ENTRY_KINDS)[number];
@@ -38,6 +39,7 @@ export const ENTRY_KIND_LABELS: Record<string, string> = {
   ORDER_REVENUE: "Pendapatan Pesanan",
   REFUND_OUT: "Pengembalian Dana",
   DP_FORFEIT_OTHER_INCOME: "DP Hangus (Lain-Lain)",
+  AR_PAYMENT: "Pelunasan Piutang B2B",
 };
 
 export const ENTRY_KIND_DESCRIPTIONS: Record<string, string> = {
@@ -65,6 +67,7 @@ export const CASH_ENTRY_RULES: Record<CashEntryKindCode, CashEntryRuleMeta> = {
   ORDER_REVENUE: { allocation: "BISNIS", direction: "IN", manualAllowed: false },
   REFUND_OUT: { allocation: "BISNIS", direction: "OUT", manualAllowed: false },
   DP_FORFEIT_OTHER_INCOME: { allocation: "BISNIS", direction: "IN", manualAllowed: false },
+  AR_PAYMENT: { allocation: "BISNIS", direction: "IN", manualAllowed: false },
 };
 
 export function getEntryKindLabel(kind: string | null | undefined): string {
@@ -145,6 +148,8 @@ export function getSourceModuleLink(refTable: string | null | undefined): Source
   switch (refTable) {
     case "supplier_payments":
       return { label: "Utang Supplier", href: "/finance/payables-ar" };
+    case "receivable_payments":
+      return { label: "Piutang B2B", href: "/finance/payables-ar" };
     case "capex_assets":
       return { label: "CapEx & ROI", href: "/finance/capex" };
     case "payroll_runs":

@@ -2972,7 +2972,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Daftar hutang supplier TEMPO / PARTIAL beserta status jatuh tempo (Wave 1.5 PRD-F-31) */
+        /** Daftar hutang supplier TEMPO / PARTIAL beserta aging dan status jatuh tempo (Wave 1.5 PRD-F-31, Enh-27) */
         get: operations["listSupplierPayables"];
         put?: never;
         post?: never;
@@ -3028,6 +3028,195 @@ export interface paths {
         put?: never;
         /** Pelunasan / cicilan hutang supplier TEMPO idempoten (PRD-F-31) */
         post: operations["recordSupplierPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchases/{purchase_id}/payments/{payment_id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pembalikan append-only pembayaran hutang supplier (Enh-27) */
+        post: operations["reverseSupplierPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchases/{purchase_id}/payments/{payment_id}/proof-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed GET URL bukti pembayaran hutang supplier (Enh-27) */
+        get: operations["getSupplierPaymentProofUrl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/payables-ar/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan terpadu Utang Supplier, Piutang B2B, Piutang PO & Kasbon (Enh-27) */
+        get: operations["getPayablesArOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/receivables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar piutang B2B terpaginasi dengan aging dan status efektif (Enh-27) */
+        get: operations["listReceivablesV2"];
+        put?: never;
+        /** Buat invoice piutang B2B baru (Enh-27) */
+        post: operations["createReceivableV2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/receivables/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan KPI & aging piutang B2B (Enh-27) */
+        get: operations["getReceivablesSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/receivables/check-invoice-no": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cek keunikan nomor invoice piutang B2B dan saran nomor berikutnya (Enh-27) */
+        get: operations["checkReceivableInvoiceNo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/receivables/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail invoice piutang B2B beserta histori cicilan kronologis (Enh-27) */
+        get: operations["getReceivableDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update jatuh tempo/catatan piutang B2B (Enh-27) */
+        patch: operations["updateReceivableV2"];
+        trace?: never;
+    };
+    "/finance/receivables/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Catat pembayaran / cicilan piutang B2B idempoten ke Buku Kas AR_PAYMENT (Enh-27) */
+        post: operations["recordReceivablePayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/receivables/{id}/payments/{payment_id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pembalikan append-only pembayaran piutang B2B (Enh-27) */
+        post: operations["reverseReceivablePayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/receivables/{id}/payments/{payment_id}/proof-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed GET URL bukti pembayaran piutang B2B (Enh-27) */
+        get: operations["getReceivablePaymentProofUrl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/receivables/{id}/write-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hapus buku piutang B2B (WRITTEN_OFF) dengan alasan audit (Enh-27) */
+        post: operations["writeOffReceivable"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6983,16 +7172,42 @@ export interface components {
             paid_amount: components["schemas"]["DecimalString"];
             balance_due: components["schemas"]["DecimalString"];
             is_overdue: boolean;
+            days_overdue?: number;
+            /** @enum {string} */
+            aging_bucket?: "not_due" | "d1_7" | "d8_14" | "d15_30" | "gt_30";
             item_count: number;
             items_preview: components["schemas"]["PurchaseItemPreviewDto"][];
+        };
+        AgingBucketDto: {
+            bucket: string;
+            label: string;
+            count: number;
+            amount: components["schemas"]["DecimalString"];
+        };
+        TopCounterpartyDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            count: number;
+            amount: components["schemas"]["DecimalString"];
+        };
+        ReversePaymentRequest: {
+            reason: string;
+        };
+        WriteOffReceivableRequest: {
+            reason: string;
         };
         SupplierPayablesSummaryDto: {
             unpaid_count: number;
             overdue_count: number;
+            partial_count: number;
+            tempo_count: number;
             total_balance_due: components["schemas"]["DecimalString"];
             overdue_balance_due: components["schemas"]["DecimalString"];
             /** Format: date */
             nearest_due_date?: string | null;
+            aging_buckets: components["schemas"]["AgingBucketDto"][];
+            top_suppliers: components["schemas"]["TopCounterpartyDto"][];
         };
         SupplierPayablesSummaryEnvelope: {
             /** @constant */
@@ -7022,6 +7237,16 @@ export interface components {
             proof_asset_id?: string | null;
             notes?: string | null;
             idempotency_key: string;
+            is_reversal: boolean;
+            /** Format: uuid */
+            reversal_of_id?: string | null;
+            /** Format: uuid */
+            reversed_by_id?: string | null;
+            reversal_reason?: string | null;
+            /** Format: uuid */
+            created_by_user_id?: string | null;
+            created_by_name?: string | null;
+            cumulative_paid_after: components["schemas"]["DecimalString"];
             /** @enum {string} */
             resulting_payment_status: "LUNAS" | "PARTIAL" | "TEMPO";
             remaining_balance: components["schemas"]["DecimalString"];
@@ -7037,6 +7262,181 @@ export interface components {
             success: true;
             message: string;
             data: components["schemas"]["SupplierPaymentDto"][];
+        };
+        ReceivableItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            outlet_id?: string | null;
+            outlet_name?: string | null;
+            /** Format: uuid */
+            customer_id: string;
+            customer_name: string;
+            /** Format: uuid */
+            order_id?: string | null;
+            order_no?: string | null;
+            invoice_no: string;
+            /** Format: date */
+            due_date: string;
+            total_amount: components["schemas"]["DecimalString"];
+            paid_amount: components["schemas"]["DecimalString"];
+            balance_due: components["schemas"]["DecimalString"];
+            status: string;
+            effective_status: string;
+            is_overdue: boolean;
+            days_overdue: number;
+            aging_bucket: string;
+            notes?: string | null;
+            /** Format: uuid */
+            created_by_user_id?: string | null;
+            created_by_name?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ReceivablePaymentDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            receivable_id: string;
+            /** Format: uuid */
+            payment_method_id: string;
+            payment_method_name?: string | null;
+            amount: components["schemas"]["DecimalString"];
+            /** Format: date-time */
+            paid_at: string;
+            /** Format: uuid */
+            proof_asset_id?: string | null;
+            notes?: string | null;
+            idempotency_key: string;
+            is_reversal: boolean;
+            /** Format: uuid */
+            reversal_of_id?: string | null;
+            /** Format: uuid */
+            reversed_by_id?: string | null;
+            reversal_reason?: string | null;
+            /** Format: uuid */
+            created_by_user_id?: string | null;
+            created_by_name?: string | null;
+            cumulative_paid_after: components["schemas"]["DecimalString"];
+            resulting_status: string;
+            remaining_balance: components["schemas"]["DecimalString"];
+        };
+        ReceivableDetailDto: {
+            receivable: components["schemas"]["ReceivableItemDto"];
+            payments: components["schemas"]["ReceivablePaymentDto"][];
+        };
+        ReceivablesSummaryDto: {
+            open_count: number;
+            overdue_count: number;
+            total_balance_due: components["schemas"]["DecimalString"];
+            overdue_balance_due: components["schemas"]["DecimalString"];
+            /** Format: date */
+            nearest_due_date?: string | null;
+            aging_buckets: components["schemas"]["AgingBucketDto"][];
+            top_customers: components["schemas"]["TopCounterpartyDto"][];
+        };
+        PoReceivableItemDto: {
+            /** Format: uuid */
+            order_id: string;
+            order_no: string;
+            outlet_name: string;
+            customer_name: string;
+            status: string;
+            /** Format: date */
+            pickup_date?: string | null;
+            total_amount: components["schemas"]["DecimalString"];
+            paid_amount: components["schemas"]["DecimalString"];
+            balance_due: components["schemas"]["DecimalString"];
+        };
+        KasbonReceivableItemDto: {
+            /** Format: uuid */
+            id: string;
+            employee_name: string;
+            outlet_name?: string | null;
+            amount: components["schemas"]["DecimalString"];
+            remaining_balance: components["schemas"]["DecimalString"];
+            installment_amount: components["schemas"]["DecimalString"];
+            /** Format: date */
+            disbursed_at?: string | null;
+        };
+        PayablesArOverviewDto: {
+            can_view_payables: boolean;
+            can_view_receivables: boolean;
+            can_view_kasbon: boolean;
+            payables_summary?: components["schemas"]["SupplierPayablesSummaryDto"];
+            receivables_summary?: components["schemas"]["ReceivablesSummaryDto"];
+            po_receivables_total: components["schemas"]["DecimalString"];
+            po_receivables_count: number;
+            po_receivables: components["schemas"]["PoReceivableItemDto"][];
+            kasbon_total: components["schemas"]["DecimalString"];
+            kasbon_count: number;
+            kasbon_items: components["schemas"]["KasbonReceivableItemDto"][];
+            net_position: components["schemas"]["DecimalString"];
+        };
+        CreateArInvoiceRequest: {
+            /** Format: uuid */
+            customer_id: string;
+            /** Format: uuid */
+            outlet_id?: string | null;
+            /** Format: uuid */
+            order_id?: string | null;
+            invoice_no: string;
+            /** Format: date */
+            due_date: string;
+            total_amount: components["schemas"]["DecimalString"];
+            notes?: string | null;
+        };
+        RecordReceivablePaymentRequest: {
+            /** Format: uuid */
+            payment_method_id: string;
+            amount: components["schemas"]["DecimalString"];
+            /** Format: date-time */
+            paid_at?: string;
+            /** Format: uuid */
+            proof_asset_id?: string | null;
+            notes?: string | null;
+        };
+        InvoiceNoCheckDto: {
+            invoice_no: string;
+            is_available: boolean;
+            suggested_invoice_no: string;
+        };
+        ReceivableV2ListEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ReceivableItemDto"][];
+            meta: components["schemas"]["PaginatedMeta"];
+        };
+        ReceivableDetailEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ReceivableDetailDto"];
+        };
+        ReceivablePaymentEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ReceivablePaymentDto"];
+        };
+        ReceivablesSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ReceivablesSummaryDto"];
+        };
+        PayablesArOverviewEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["PayablesArOverviewDto"];
+        };
+        InvoiceNoCheckEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["InvoiceNoCheckDto"];
         };
         InventoryLotSummaryDto: {
             total_lots: number;
@@ -8365,7 +8765,7 @@ export interface components {
             serving_at?: string | null;
         };
         /** @enum {string} */
-        CashEntryKindEnum: "OPERATIONAL_EXPENSE" | "OWNER_DRAW" | "PO_DEPOSIT_LIABILITY" | "ORDER_REVENUE" | "DP_FORFEIT_OTHER_INCOME" | "SUPPLIER_PAYMENT" | "REFUND_OUT" | "CAPITAL_INJECTION" | "CAPEX_OUT" | "EMPLOYEE_CASH_ADVANCE" | "PAYROLL_EXPENSE";
+        CashEntryKindEnum: "OPERATIONAL_EXPENSE" | "OWNER_DRAW" | "PO_DEPOSIT_LIABILITY" | "ORDER_REVENUE" | "DP_FORFEIT_OTHER_INCOME" | "SUPPLIER_PAYMENT" | "REFUND_OUT" | "CAPITAL_INJECTION" | "CAPEX_OUT" | "EMPLOYEE_CASH_ADVANCE" | "PAYROLL_EXPENSE" | "AR_PAYMENT";
         CreateCashLedgerRequest: {
             /** Format: uuid */
             outlet_id?: string | null;
@@ -9117,6 +9517,10 @@ export interface components {
             can_view_ledger: boolean;
             can_manage_ledger: boolean;
             can_reverse_ledger: boolean;
+            can_view_payables: boolean;
+            can_manage_payables: boolean;
+            can_view_receivables: boolean;
+            can_manage_receivables: boolean;
             assigned_outlet_ids: string[];
         };
         MyPromoPermissionsEnvelope: {
@@ -16973,6 +17377,9 @@ export interface operations {
                 search?: string;
                 overdue_only?: boolean;
                 include_settled?: boolean;
+                aging_bucket?: "not_due" | "d1_7" | "d8_14" | "d15_30" | "gt_30";
+                due_from?: string;
+                due_to?: string;
             };
             header?: never;
             path?: never;
@@ -17083,6 +17490,312 @@ export interface operations {
                     "application/json": components["schemas"]["SupplierPaymentEnvelope"];
                 };
             };
+        };
+    };
+    reverseSupplierPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchase_id: string;
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReversePaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPaymentEnvelope"];
+                };
+            };
+        };
+    };
+    getSupplierPaymentProofUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchase_id: string;
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedGetResponseEnvelope"];
+                };
+            };
+        };
+    };
+    getPayablesArOverview: {
+        parameters: {
+            query?: {
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayablesArOverviewEnvelope"];
+                };
+            };
+        };
+    };
+    listReceivablesV2: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["PageParam"];
+                per_page?: components["parameters"]["PerPageParam"];
+                outlet_id?: string;
+                search?: string;
+                overdue_only?: boolean;
+                include_settled?: boolean;
+                aging_bucket?: "not_due" | "d1_7" | "d8_14" | "d15_30" | "gt_30";
+                due_from?: string;
+                due_to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivableV2ListEnvelope"];
+                };
+            };
+        };
+    };
+    createReceivableV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateArInvoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrIdEnvelope"];
+                };
+            };
+        };
+    };
+    getReceivablesSummary: {
+        parameters: {
+            query?: {
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivablesSummaryEnvelope"];
+                };
+            };
+        };
+    };
+    checkReceivableInvoiceNo: {
+        parameters: {
+            query?: {
+                invoice_no?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceNoCheckEnvelope"];
+                };
+            };
+        };
+    };
+    getReceivableDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivableDetailEnvelope"];
+                };
+            };
+        };
+    };
+    updateReceivableV2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReceivableRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AckOk"];
+        };
+    };
+    recordReceivablePayment: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyHeader"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordReceivablePaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivablePaymentEnvelope"];
+                };
+            };
+        };
+    };
+    reverseReceivablePayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReversePaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivablePaymentEnvelope"];
+                };
+            };
+        };
+    };
+    getReceivablePaymentProofUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedGetResponseEnvelope"];
+                };
+            };
+        };
+    };
+    writeOffReceivable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteOffReceivableRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AckOk"];
         };
     };
     listInventoryLots: {

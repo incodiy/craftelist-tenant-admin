@@ -226,6 +226,9 @@ export async function listSupplierPayables(params: {
   search?: string;
   overdue_only?: boolean;
   include_settled?: boolean;
+  aging_bucket?: string;
+  due_from?: string;
+  due_to?: string;
 } = {}): Promise<ApiEnvelope<SupplierPayableDto[]>> {
   return tenantRequest<SupplierPayableDto[]>(`/purchases/payables${buildQuery(params)}`);
 }
