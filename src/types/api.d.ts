@@ -3302,8 +3302,42 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Proyeksi kekurangan bahan baku BOM dari PO CONFIRMED (expiry_date >= pickup_date — ADR-017) */
+        /** Proyeksi kekurangan bahan baku BOM & modifier ON_PRODUCTION dari PO (cutoff per pickup_date — ADR-017, Enh-25) */
         get: operations["getProductionMaterialShortages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/production/batches/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan KPI server-authoritative batch produksi (RBAC view_costs & outlet scoped) */
+        get: operations["getProductionBatchSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/production/recipes/{recipe_id}/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Konteks produksi resep (stok layak per bahan, kandidat substitusi M:N, shelf life, & PO tertaut) */
+        get: operations["getProductionRecipeContext"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3319,10 +3353,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Daftar batch produksi dapur (termasuk sub-recipe) — hanya OWNER/ADMIN_OUTLET/KITCHEN_WAREHOUSE */
+        /** Daftar batch produksi dapur (RBAC & outlet scoped) */
         get: operations["listProductionBatches"];
         put?: never;
-        /** Merencanakan batch produksi baru (PLANNED) */
+        /** Merencanakan batch produksi baru (PLANNED) dengan dukungan idempotency */
         post: operations["createProductionBatch"];
         delete?: never;
         options?: never;
@@ -3337,14 +3371,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Detail batch produksi lengkap (order tertaut & substitusi bahan) */
+        /** Detail batch produksi lengkap (order tertaut, substitusi M:N, audit & pergerakan stok) */
         get: operations["getProductionBatchDetail"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Menghapus lunak (soft-delete) batch produksi berstatus CANCELLED */
+        delete: operations["deleteProductionBatch"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Memperbarui batch produksi berstatus PLANNED */
+        patch: operations["updateProductionBatch"];
         trace?: never;
     };
     "/production/batches/{batch_id}/check-stock": {
@@ -7328,6 +7364,24 @@ export interface components {
             };
             notes?: string;
         };
+        UpdateProductionBatchRequest: {
+            /** Format: uuid */
+            outlet_id?: string | null;
+            /** Format: uuid */
+            recipe_id?: string | null;
+            multiplier?: components["schemas"]["DecimalString"];
+            linked_orders?: {
+                /** Format: uuid */
+                order_id: string;
+                /** Format: uuid */
+                order_item_id?: string;
+                allocated_qty: components["schemas"]["DecimalString"];
+            }[] | null;
+            substitution_map?: {
+                [key: string]: string;
+            } | null;
+            notes?: string | null;
+        };
         CompleteProductionBatchRequest: {
             actual_yield_qty: components["schemas"]["DecimalString"];
             /** Format: date */
@@ -7351,13 +7405,16 @@ export interface components {
             output_item_name: string;
             output_sku: string;
             base_unit_code: string;
+            default_shelf_life_days?: number | null;
             image_url?: string | null;
             multiplier: components["schemas"]["DecimalString"];
             expected_yield_qty: components["schemas"]["DecimalString"];
             actual_yield_qty?: components["schemas"]["DecimalString"];
-            total_actual_material_cost: components["schemas"]["DecimalString"];
-            unit_direct_cogs: components["schemas"]["DecimalString"];
-            waste_spoilage_expense: components["schemas"]["DecimalString"];
+            total_actual_material_cost?: components["schemas"]["DecimalString"];
+            modifier_material_cost?: components["schemas"]["DecimalString"];
+            unit_direct_cogs?: components["schemas"]["DecimalString"];
+            waste_spoilage_expense?: components["schemas"]["DecimalString"];
+            cost_visible: boolean;
             /** Format: uuid */
             waste_reason_id?: string | null;
             waste_reason_name?: string | null;
@@ -7368,10 +7425,36 @@ export interface components {
             output_lot_code?: string | null;
             notes?: string | null;
             linked_order_count: number;
+            created_by_name?: string | null;
+            /** Format: date-time */
+            started_at?: string | null;
+            started_by_name?: string | null;
+            completed_by_name?: string | null;
+            /** Format: date-time */
+            cancelled_at?: string | null;
+            cancelled_by_name?: string | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
             completed_at?: string | null;
+        };
+        ProductionBatchSummaryDto: {
+            total_batches: number;
+            planned_count: number;
+            in_progress_count: number;
+            completed_count: number;
+            failed_count: number;
+            cancelled_count: number;
+            total_completed_material_cost?: components["schemas"]["DecimalString"];
+            total_waste_expense?: components["schemas"]["DecimalString"];
+            total_modifier_material_cost?: components["schemas"]["DecimalString"];
+            cost_visible: boolean;
+        };
+        ProductionBatchSummaryEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ProductionBatchSummaryDto"];
         };
         BatchLinkedOrderDto: {
             /** Format: uuid */
@@ -7394,9 +7477,86 @@ export interface components {
             replacement_item_name: string;
             replacement_sku: string;
         };
+        BatchMovementDto: {
+            /** Format: uuid */
+            id: string;
+            movement_type: string;
+            lot_code: string;
+            item_sku: string;
+            item_name: string;
+            unit_code: string;
+            qty_delta: components["schemas"]["DecimalString"];
+            value_delta?: components["schemas"]["DecimalString"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        BatchSubCandidateDto: {
+            /** Format: uuid */
+            item_id: string;
+            sku_code: string;
+            item_name: string;
+            unit_code: string;
+            group_code: string;
+            group_name: string;
+            available_qty: components["schemas"]["DecimalString"];
+            reference_unit_cost?: components["schemas"]["DecimalString"];
+        };
         ProductionBatchDetailDto: components["schemas"]["ProductionBatchDto"] & {
             linked_orders: components["schemas"]["BatchLinkedOrderDto"][];
             substitutions: components["schemas"]["BatchSubstitutionDto"][];
+            movements: components["schemas"]["BatchMovementDto"][];
+        };
+        ProductionRecipeIngContextDto: {
+            /** Format: uuid */
+            inventory_item_id: string;
+            sku_code: string;
+            item_name: string;
+            item_type: string;
+            unit_code: string;
+            qty_per_base_recipe: components["schemas"]["DecimalString"];
+            scales_with_yield: boolean;
+            is_packaging: boolean;
+            available_qty: components["schemas"]["DecimalString"];
+            expired_qty: components["schemas"]["DecimalString"];
+            reference_unit_cost?: components["schemas"]["DecimalString"];
+            group_codes: string[];
+            substitution_candidates: components["schemas"]["BatchSubCandidateDto"][];
+        };
+        ProductionLinkablePoDto: {
+            /** Format: uuid */
+            order_id: string;
+            /** Format: uuid */
+            order_item_id: string;
+            order_no: string;
+            order_status: string;
+            /** Format: date */
+            pickup_date?: string | null;
+            variant_name: string;
+            ordered_qty: components["schemas"]["DecimalString"];
+            already_allocated_qty: components["schemas"]["DecimalString"];
+            remaining_qty: components["schemas"]["DecimalString"];
+        };
+        ProductionRecipeContextDto: {
+            /** Format: uuid */
+            recipe_id: string;
+            recipe_name: string;
+            /** Format: uuid */
+            output_inventory_item_id: string;
+            output_item_name: string;
+            output_unit_code: string;
+            base_recipe_multiplier: components["schemas"]["DecimalString"];
+            expected_yield_qty: components["schemas"]["DecimalString"];
+            default_shelf_life_days?: number | null;
+            source_warehouse_name: string;
+            cost_visible: boolean;
+            ingredients: components["schemas"]["ProductionRecipeIngContextDto"][];
+            linkable_pos: components["schemas"]["ProductionLinkablePoDto"][];
+        };
+        ProductionRecipeContextEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["ProductionRecipeContextDto"];
         };
         ProductionBatchEnvelope: {
             /** @constant */
@@ -7424,6 +7584,10 @@ export interface components {
             data: {
                 all_sufficient: boolean;
                 has_expired_lots: boolean;
+                source_warehouse_name: string;
+                default_shelf_life_days?: number | null;
+                estimated_material_cost?: components["schemas"]["DecimalString"];
+                cost_visible: boolean;
                 items: {
                     /** Format: uuid */
                     inventory_item_id: string;
@@ -7436,8 +7600,20 @@ export interface components {
                     has_expired_lot: boolean;
                     /** @enum {string} */
                     status: "CUKUP" | "BELI";
+                    substitution_candidates: components["schemas"]["BatchSubCandidateDto"][];
                 }[];
             };
+        };
+        ShortageContributingOrderDto: {
+            /** Format: uuid */
+            order_id: string;
+            order_no: string;
+            order_status: string;
+            /** Format: date */
+            pickup_date: string;
+            demand_qty: components["schemas"]["DecimalString"];
+            source_kind: string;
+            is_confirmed: boolean;
         };
         MaterialShortageEnvelope: {
             /** @constant */
@@ -7465,8 +7641,12 @@ export interface components {
                     expired_excluded_qty: components["schemas"]["DecimalString"];
                     has_expired_stock_excluded: boolean;
                     shortage_qty: components["schemas"]["DecimalString"];
+                    /** Format: date */
+                    earliest_pickup_date?: string | null;
                     /** @enum {string} */
                     status: "CUKUP" | "BELI";
+                    contributing_orders: components["schemas"]["ShortageContributingOrderDto"][];
+                    substitution_candidates: components["schemas"]["BatchSubCandidateDto"][];
                 }[];
             };
         };
@@ -8770,6 +8950,8 @@ export interface components {
             can_manage_opname: boolean;
             can_post_opname: boolean;
             can_manage_transfer: boolean;
+            can_view_production_costs: boolean;
+            can_manage_production: boolean;
             assigned_outlet_ids: string[];
         };
         MyPromoPermissionsEnvelope: {
@@ -17283,6 +17465,53 @@ export interface operations {
             };
         };
     };
+    getProductionBatchSummary: {
+        parameters: {
+            query?: {
+                outlet_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionBatchSummaryEnvelope"];
+                };
+            };
+        };
+    };
+    getProductionRecipeContext: {
+        parameters: {
+            query: {
+                outlet_id: string;
+                exclude_batch_id?: string;
+            };
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionRecipeContextEnvelope"];
+                };
+            };
+        };
+    };
     listProductionBatches: {
         parameters: {
             query?: {
@@ -17323,6 +17552,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Replayed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionBatchEnvelope"];
+                };
+            };
             /** @description Created */
             201: {
                 headers: {
@@ -17356,6 +17594,54 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    deleteProductionBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["ConflictError"];
+        };
+    };
+    updateProductionBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProductionBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionBatchEnvelope"];
+                };
+            };
+            409: components["responses"]["ConflictError"];
         };
     };
     checkProductionBatchStock: {

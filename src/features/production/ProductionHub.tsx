@@ -1,12 +1,23 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { ActionButton, CraftSlidingTabs, EmptyState, SurfaceCard } from "@craftelist/ui/primitives";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ActionButton,
+  CraftSlidingTabs,
+  EmptyState,
+  Maximize2,
+  Minimize2,
+  SurfaceCard,
+} from "@craftelist/ui/primitives";
 import { StockSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
+import { useActiveOutlet } from "@/hooks/useActiveOutlet";
+import { useFullscreen } from "@/hooks/useFullscreen";
+import { useProductionPermissions } from "@/hooks/useProductionPermissions";
+import { getProductionBatchSummary } from "@/lib/f4-production-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { ProductionBatchesTab } from "./ProductionBatchesTab";
 import { ShortageBoardTab } from "./ShortageBoardTab";
@@ -14,19 +25,16 @@ import { UpcomingPoScheduleStrip } from "./UpcomingPoScheduleStrip";
 
 export type ProductionTabId = "batches" | "shortages";
 
-const TABS: { id: ProductionTabId; label: string }[] = [
-  { id: "batches", label: "Batch Produksi Dapur" },
-  { id: "shortages", label: "Shortage Board PO" },
-];
-
 function isTabId(val: string | null): val is ProductionTabId {
-  return TABS.some((t) => t.id === val);
+  return val === "batches" || val === "shortages";
 }
 
 export function ProductionHub() {
   const qc = useQueryClient();
   const searchParams = useSearchParams();
   const { accessToken, activeTenantId, hydrate } = useTenantContextStore();
+  const { activeOutletId, outletIdParam } = useActiveOutlet();
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
   const initial = searchParams.get("tab");
   const [tab, setTab] = useState<ProductionTabId>(isTabId(initial) ? initial : "batches");
 
@@ -43,6 +51,28 @@ export function ProductionHub() {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
+  const auth = { token: accessToken ?? "", tenantId: activeTenantId ?? "" };
+  const ready = Boolean(accessToken && activeTenantId);
+  const perms = useProductionPermissions(auth);
+
+  const summaryQ = useQuery({
+    queryKey: ["tenant", "production-batches-summary", activeTenantId, activeOutletId ?? "all"],
+    queryFn: () => getProductionBatchSummary(auth, outletIdParam),
+    enabled: ready,
+  });
+
+  const tabs = useMemo(() => {
+    const sum = summaryQ.data?.data;
+    const activeCnt = sum ? sum.planned_count + sum.in_progress_count : null;
+    return [
+      {
+        id: "batches" as ProductionTabId,
+        label: activeCnt !== null ? `Batch Produksi Dapur (${activeCnt} aktif)` : "Batch Produksi Dapur",
+      },
+      { id: "shortages" as ProductionTabId, label: "Shortage Board PO" },
+    ];
+  }, [summaryQ.data]);
+
   function selectTab(next: ProductionTabId) {
     if (next === tab) return;
     setTab(next);
@@ -53,7 +83,7 @@ export function ProductionHub() {
     }
   }
 
-  if (!accessToken || !activeTenantId) {
+  if (!ready) {
     return (
       <SurfaceCard className="mx-auto max-w-lg p-6">
         <EmptyState
@@ -70,12 +100,11 @@ export function ProductionHub() {
     );
   }
 
-  const auth = { token: accessToken, tenantId: activeTenantId };
   const primaryLinkClass =
     "inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] shadow-sm transition hover:opacity-90";
 
   return (
-    <section className="space-y-5">
+    <section className={isFullscreen ? "min-h-screen space-y-4 bg-[var(--canvas)] p-4 sm:p-5" : "space-y-5"}>
       <PageHeader
         title="Produksi Batch & Shortage Board"
         subtitle="Kelola siklus batch produksi FEFO, pencatatan gagal produksi (Actual Yield = 0), dan proyeksi bahan baku Pre-Order."
@@ -83,34 +112,52 @@ export function ProductionHub() {
           <>
             <ActionButton
               variant="secondary"
+              onClick={toggleFullscreen}
+              title={isFullscreen ? "Keluar layar penuh (Esc)" : "Mode Layar Penuh Dapur / TV"}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              )}
+              {isFullscreen ? "Keluar (Esc)" : "Layar Penuh"}
+            </ActionButton>
+            <ActionButton
+              variant="secondary"
               onClick={() => {
                 void qc.invalidateQueries({ queryKey: ["tenant", "production-batches"] });
+                void qc.invalidateQueries({ queryKey: ["tenant", "production-batches-summary"] });
                 void qc.invalidateQueries({ queryKey: ["tenant", "material-shortages"] });
+                void qc.invalidateQueries({ queryKey: ["tenant", "production-po-schedule"] });
               }}
             >
               Muat Ulang
             </ActionButton>
-            <Link href="/production/batches/create" className={primaryLinkClass}>
-              + Jadwalkan Batch
-            </Link>
+            {perms.canManageProduction ? (
+              <Link href="/production/batches/create" className={primaryLinkClass}>
+                + Jadwalkan Batch
+              </Link>
+            ) : null}
           </>
         }
       />
 
-      <StockSubNav />
+      {!isFullscreen ? <StockSubNav /> : null}
 
       <UpcomingPoScheduleStrip auth={auth} />
 
       <CraftSlidingTabs
-        tabs={TABS}
+        tabs={tabs}
         activeId={tab}
         ariaLabel="Modul Produksi"
         onChange={selectTab}
       />
 
       <div key={tab} className="craft-tab-panel" role="tabpanel">
-        {tab === "batches" ? <ProductionBatchesTab auth={auth} /> : null}
-        {tab === "shortages" ? <ShortageBoardTab auth={auth} /> : null}
+        {tab === "batches" ? (
+          <ProductionBatchesTab auth={auth} perms={perms} summary={summaryQ.data?.data} />
+        ) : null}
+        {tab === "shortages" ? <ShortageBoardTab auth={auth} perms={perms} /> : null}
       </div>
     </section>
   );

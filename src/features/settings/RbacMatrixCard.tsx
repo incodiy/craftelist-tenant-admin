@@ -51,7 +51,7 @@ export function RbacMatrixCard({
         <div>
           <h2 className="text-sm font-bold text-[var(--text)]">Matriks Hak Akses Dinamis (RBAC)</h2>
           <p className="text-[11px] text-[var(--text-muted)]">
-            Atur izin peran secara real-time dari database (berlaku langsung untuk modul Promo, Voucher, serta Biaya/HPP &amp; pengelolaan Katalog).
+            Atur izin peran secara real-time dari database (berlaku langsung untuk modul Promo, Voucher, Katalog, Inventori, serta Produksi Batch &amp; Shortage Board).
           </p>
         </div>
         <StatusBadge label="Eksklusif OWNER" tone="success" />

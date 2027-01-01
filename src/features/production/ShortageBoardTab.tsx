@@ -2,45 +2,54 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CraftTable } from "@craftelist/ui/table";
 import {
-  AlertTriangle,
   ContextualGuideBanner,
   CraftDateInput,
-  DetailDrawer,
   ErrorState,
-  ExternalLink,
   InfoTooltip,
   ItemThumbnail,
   RowActions,
+  SectionCard,
   StatCard,
   StatusBadge,
 } from "@craftelist/ui/primitives";
-import type { TenantAuthOptions } from "@/lib/api-client";
-import {
-  addDaysToIsoDate,
-  formatIndoDateShort,
-  getLocalTodayIso,
-} from "@/lib/date-utils";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
-import { getMaterialShortages, type MaterialShortageDto } from "@/lib/f4-api";
+import type { ProductionPermissionsState } from "@/hooks/useProductionPermissions";
+import { useTenantTimezone } from "@/hooks/useTenantTimezone";
+import type { TenantAuthOptions } from "@/lib/api-client";
+import { addDaysToIsoDate, formatIndoDateShort } from "@/lib/date-utils";
+import { getMaterialShortages, type MaterialShortageItemDto } from "@/lib/f4-production-api";
 import { InventoryTabLayout } from "@/features/inventory/InventoryTabLayout";
-import {
-  buildShortageBadge,
-  formatCleanQty,
-} from "./production-utils";
+import { ShortageChartCard } from "./ShortageChartCard";
+import { ShortageDetailDrawer } from "./ShortageDetailDrawer";
+import { buildPurchasePrefillHref, buildShortageBadge, formatCleanQty } from "./production-utils";
 
-type ShortageItem = MaterialShortageDto["items"][number];
-type ShortageRow = ShortageItem & Record<string, unknown>;
+type ShortageRow = MaterialShortageItemDto & Record<string, unknown>;
+const PRESETS = [7, 14, 30] as const;
 
-export function ShortageBoardTab({ auth }: { auth: TenantAuthOptions }) {
-  const today = useMemo(() => getLocalTodayIso(), []);
-  const nextWeek = useMemo(() => addDaysToIsoDate(today, 7), [today]);
-  const { activeOutletId, activeOutlet, isError: outletErr, errorMessage: outletErrMsg, refetch: refetchOutlets } = useActiveOutlet();
-  const [dateFrom, setDateFrom] = useState(today);
-  const [dateTo, setDateTo] = useState(nextWeek);
-  const [selectedItem, setSelectedItem] = useState<ShortageItem | null>(null);
+export function ShortageBoardTab({
+  auth,
+  perms,
+}: {
+  auth: TenantAuthOptions;
+  perms: ProductionPermissionsState;
+}) {
+  const { todayIso } = useTenantTimezone(auth);
+  const { activeOutletId, activeOutlet, isError: outletErr, errorMessage: outletErrMsg, refetch: refetchOutlets } =
+    useActiveOutlet();
+  const [dateFrom, setDateFrom] = useState(todayIso);
+  const [dateTo, setDateTo] = useState(() => addDaysToIsoDate(todayIso, 7));
+  const [activePreset, setActivePreset] = useState<number | null>(7);
+  const [selectedItem, setSelectedItem] = useState<MaterialShortageItemDto | null>(null);
+
+  useEffect(() => {
+    if (activePreset !== null) {
+      setDateFrom(todayIso);
+      setDateTo(addDaysToIsoDate(todayIso, activePreset));
+    }
+  }, [todayIso, activePreset]);
 
   const shortageQ = useQuery({
     queryKey: ["tenant", "material-shortages", auth.tenantId, activeOutletId, dateFrom, dateTo],
@@ -119,7 +128,7 @@ export function ShortageBoardTab({ auth }: { auth: TenantAuthOptions }) {
               value={shortCount}
               subtitle={
                 data?.in_production_order_count
-                  ? `Termasuk ${data.in_production_order_count} PO dalam produksi`
+                  ? `Dari ${data.in_production_order_count} PO dalam produksi`
                   : undefined
               }
               tone={shortCount > 0 ? "danger" : "success"}
@@ -143,7 +152,10 @@ export function ShortageBoardTab({ auth }: { auth: TenantAuthOptions }) {
 
           <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
             {outletErr ? (
-              <ErrorState message={outletErrMsg ?? "Gagal memuat daftar outlet."} onRetry={() => void refetchOutlets()} />
+              <ErrorState
+                message={outletErrMsg ?? "Gagal memuat daftar outlet."}
+                onRetry={() => void refetchOutlets()}
+              />
             ) : (
               <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 px-3 py-2 text-xs">
                 <span className="text-[var(--text-muted)]">Cakupan</span>
@@ -152,6 +164,28 @@ export function ShortageBoardTab({ auth }: { auth: TenantAuthOptions }) {
                 </span>
               </div>
             )}
+
+            <div className="flex items-center gap-1.5">
+              {PRESETS.map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  onClick={() => {
+                    setActivePreset(days);
+                    setDateFrom(todayIso);
+                    setDateTo(addDaysToIsoDate(todayIso, days));
+                  }}
+                  className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition ${
+                    activePreset === days
+                      ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-fg)]"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--primary)]/50"
+                  }`}
+                >
+                  {days} Hr
+                </button>
+              ))}
+            </div>
+
             <div className="space-y-1.5">
               <label htmlFor="shortage-from" className="block text-xs font-semibold text-[var(--text)]">
                 Dari Tanggal Ambil
@@ -162,7 +196,10 @@ export function ShortageBoardTab({ auth }: { auth: TenantAuthOptions }) {
                 value={dateFrom}
                 max={dateTo}
                 allowClear={false}
-                onChange={setDateFrom}
+                onChange={(v) => {
+                  setActivePreset(null);
+                  setDateFrom(v);
+                }}
               />
             </div>
             <div className="space-y-1.5">
@@ -175,7 +212,10 @@ export function ShortageBoardTab({ auth }: { auth: TenantAuthOptions }) {
                 value={dateTo}
                 min={dateFrom}
                 allowClear={false}
-                onChange={setDateTo}
+                onChange={(v) => {
+                  setActivePreset(null);
+                  setDateTo(v);
+                }}
               />
             </div>
           </div>
@@ -183,22 +223,23 @@ export function ShortageBoardTab({ auth }: { auth: TenantAuthOptions }) {
           <ContextualGuideBanner
             storageKey="shortage-board"
             title="Cara Membaca Shortage Board"
-            summary="Membandingkan kebutuhan bahan dari Pre-Order (termasuk 1-level sub-recipe) terhadap stok layak pakai yang belum kedaluwarsa pada tanggal batas akhir."
+            summary="Membandingkan kebutuhan bahan PO (resep, sub-recipe 1-level & modifier ON_PRODUCTION) secara kronologis terhadap lot belum kedaluwarsa per tanggal ambil."
             compact
             items={[
               {
-                term: "Kebutuhan Pasti",
+                term: "Batch Parsial",
                 description:
-                  "Total bahan dari PO berstatus Terkonfirmasi & Dalam Produksi (yang belum punya batch selesai).",
+                  "Jika PO 5 box sudah diproduksi 2 box dalam batch Selesai, sisa kebutuhan dihitung tepat 3 box.",
               },
               {
-                term: "Potensi PO",
+                term: "Cutoff Kronologis",
                 description:
-                  "Kebutuhan dari PO yang masih menunggu pembayaran atau verifikasi bukti bayar.",
+                  "Lot kedaluwarsa sebelum tanggal ambil PO otomatis tidak dipakai untuk PO tanggal tersebut.",
               },
               {
-                term: "Cutoff Kedaluwarsa",
-                description: `Hanya menghitung lot dengan expiry ≥ ${formatIndoDateShort(dateTo)} (lebih ketat dari tab Peringatan Stok).`,
+                term: "Substitusi M:N",
+                description:
+                  "Klik baris untuk melihat kandidat bahan pengganti beserta stok aktif & daftar PO pemicu.",
               },
             ]}
           />
@@ -209,217 +250,153 @@ export function ShortageBoardTab({ auth }: { auth: TenantAuthOptions }) {
         <ErrorState message={shortageQ.error.message} onRetry={() => void shortageQ.refetch()} />
       ) : null}
 
-      <CraftTable<ShortageRow>
-        tableId="tenant-shortage-board"
-        tier="enterprise"
-        language="id"
-        data={items as ShortageRow[]}
-        isLoading={shortageQ.isLoading}
-        searchPlaceholder="Cari nama bahan atau SKU..."
-        emptyMessage="Tidak ada kebutuhan bahan PO pada rentang tanggal ini."
-        enableExport
-        exportFilename="craftelist-shortage-board"
-        filterChips={filterChips}
-        onRefresh={() => void shortageQ.refetch()}
-        onRowClick={(row) => setSelectedItem(row)}
-        columns={[
-          {
-            key: "item_name",
-            label_id: "Bahan / Kemasan",
-            label_en: "Material",
-            sortable: true,
-            render: (_v, row) => (
-              <div className="flex items-center gap-2.5">
-                <ItemThumbnail src={row.image_url} alt={row.item_name} itemType="RAW_MATERIAL" size="sm" />
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-[var(--text)]">{row.item_name}</p>
-                  <p className="font-mono text-[10px] text-[var(--text-muted)]">
-                    {row.sku_code} · {row.base_unit_code}
+      <ShortageChartCard items={items} />
+
+      <SectionCard
+        title="Daftar Kebutuhan Bahan Pre-Order"
+        subtitle={`Rentang ambil ${formatIndoDateShort(dateFrom)} – ${formatIndoDateShort(dateTo)}`}
+        aside={<StatusBadge label={`${items.length} Bahan`} tone="neutral" />}
+        className="space-y-4"
+      >
+        <CraftTable<ShortageRow>
+          tableId="tenant-shortage-board"
+          tier="enterprise"
+          language="id"
+          data={items as ShortageRow[]}
+          isLoading={shortageQ.isLoading}
+          searchPlaceholder="Cari nama bahan atau SKU..."
+          emptyMessage="Tidak ada kebutuhan bahan PO pada rentang tanggal ini."
+          enableExport
+          exportFilename="craftelist-shortage-board"
+          filterChips={filterChips}
+          onRefresh={() => void shortageQ.refetch()}
+          onRowClick={(row) => setSelectedItem(row)}
+          columns={[
+            {
+              key: "item_name",
+              label_id: "Bahan / Kemasan",
+              label_en: "Material",
+              sortable: true,
+              render: (_v, row) => (
+                <div className="flex items-center gap-2.5">
+                  <ItemThumbnail src={row.image_url} alt={row.item_name} itemType="RAW_MATERIAL" size="sm" />
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-[var(--text)]">{row.item_name}</p>
+                    <p className="font-mono text-[10px] text-[var(--text-muted)]">
+                      {row.sku_code} · {row.base_unit_code}
+                      {row.contributing_orders.length > 0 ? ` · ${row.contributing_orders.length} PO` : ""}
+                      {row.substitution_candidates.length > 0 ? " · Ada Sub" : ""}
+                    </p>
+                  </div>
+                </div>
+              ),
+            },
+            {
+              key: "status",
+              label_id: "Status",
+              label_en: "Status",
+              sortable: true,
+              render: (_v, row) => {
+                const badge = buildShortageBadge(
+                  row.shortage_qty,
+                  row.potential_demand_qty,
+                  row.eligible_stock_qty,
+                );
+                return <StatusBadge label={badge.label} tone={badge.tone} dot />;
+              },
+            },
+            {
+              key: "confirmed_demand_qty",
+              label_id: "Pasti / Potensi",
+              label_en: "Confirmed / Potential",
+              align: "right",
+              render: (_v, row) => (
+                <div className="text-right font-mono text-xs tabular-nums">
+                  <p className="font-semibold text-[var(--text)]">
+                    {formatCleanQty(row.confirmed_demand_qty, 4)} {row.base_unit_code}
+                  </p>
+                  <p className="text-[10px] text-[var(--text-muted)]">
+                    Potensi {formatCleanQty(row.potential_demand_qty, 4)} {row.base_unit_code}
                   </p>
                 </div>
-              </div>
-            ),
-          },
-          {
-            key: "status",
-            label_id: "Status",
-            label_en: "Status",
-            sortable: true,
-            render: (_v, row) => {
-              const badge = buildShortageBadge(
-                row.shortage_qty,
-                row.potential_demand_qty,
-                row.eligible_stock_qty,
-              );
-              return <StatusBadge label={badge.label} tone={badge.tone} dot />;
+              ),
             },
-          },
-          {
-            key: "confirmed_demand_qty",
-            label_id: "Pasti / Potensi",
-            label_en: "Confirmed / Potential",
-            align: "right",
-            render: (_v, row) => (
-              <div className="text-right font-mono text-xs tabular-nums">
-                <p className="font-semibold text-[var(--text)]">
-                  {formatCleanQty(row.confirmed_demand_qty, 4)} {row.base_unit_code}
-                </p>
-                <p className="text-[10px] text-[var(--text-muted)]">
-                  Potensi {formatCleanQty(row.potential_demand_qty, 4)} {row.base_unit_code}
-                </p>
-              </div>
-            ),
-          },
-          {
-            key: "eligible_stock_qty",
-            label_id: "Stok Layak",
-            label_en: "Eligible Stock",
-            align: "right",
-            render: (_v, row) => (
-              <div className="text-right font-mono text-xs tabular-nums">
-                <div className="flex items-center justify-end gap-1">
-                  <span className="text-[var(--text)]">
-                    {formatCleanQty(row.eligible_stock_qty, 4)} {row.base_unit_code}
-                  </span>
+            {
+              key: "eligible_stock_qty",
+              label_id: "Stok Layak",
+              label_en: "Eligible Stock",
+              align: "right",
+              render: (_v, row) => (
+                <div className="text-right font-mono text-xs tabular-nums">
+                  <div className="flex items-center justify-end gap-1">
+                    <span className="text-[var(--text)]">
+                      {formatCleanQty(row.eligible_stock_qty, 4)} {row.base_unit_code}
+                    </span>
+                    {row.has_expired_stock_excluded ? (
+                      <InfoTooltip
+                        title="Lot Kedaluwarsa Dikecualikan"
+                        content={`Ada ${formatCleanQty(row.expired_excluded_qty, 4)} ${row.base_unit_code} stok yang kedaluwarsa sebelum tanggal ambil PO sehingga tidak dihitung layak pakai.`}
+                      />
+                    ) : null}
+                  </div>
                   {row.has_expired_stock_excluded ? (
-                    <InfoTooltip
-                      title="Lot Kedaluwarsa Dikecualikan"
-                      content={`Ada ${formatCleanQty(row.expired_excluded_qty, 4)} ${row.base_unit_code} stok yang kedaluwarsa sebelum ${formatIndoDateShort(dateTo)} sehingga tidak dihitung layak pakai.`}
-                    />
+                    <p className="text-[10px] font-medium text-[var(--danger-fg)]">
+                      -{formatCleanQty(row.expired_excluded_qty, 2)} exp
+                    </p>
                   ) : null}
                 </div>
-                {row.has_expired_stock_excluded ? (
-                  <p className="text-[10px] font-medium text-[var(--danger-fg)]">
-                    -{formatCleanQty(row.expired_excluded_qty, 2)} exp
-                  </p>
-                ) : null}
-              </div>
-            ),
-          },
-          {
-            key: "shortage_qty",
-            label_id: "Kurang Pasti",
-            label_en: "Shortage",
-            align: "right",
-            render: (_v, row) => (
-              <span
-                className={`font-mono text-xs font-bold tabular-nums ${
-                  Number(row.shortage_qty) > 0 ? "text-[var(--danger-fg)]" : "text-[var(--text-muted)]"
-                }`}
-              >
-                {formatCleanQty(row.shortage_qty, 4)} {row.base_unit_code}
-              </span>
-            ),
-          },
-        ]}
-        actions={(row) => (
-          <RowActions
-            onView={() => setSelectedItem(row)}
-            viewLabel={`Lihat rincian ${row.item_name}`}
-          />
-        )}
-      />
-
-      <DetailDrawer
-        open={Boolean(selectedItem)}
-        onClose={() => setSelectedItem(null)}
-        title={selectedItem ? selectedItem.item_name : "Detail Kekurangan Bahan"}
-        subtitle={
-          selectedItem
-            ? `SKU: ${selectedItem.sku_code} · Satuan: ${selectedItem.base_unit_code}`
-            : undefined
-        }
-        badge={
-          selectedItem ? (
-            <StatusBadge
-              {...buildShortageBadge(
-                selectedItem.shortage_qty,
-                selectedItem.potential_demand_qty,
-                selectedItem.eligible_stock_qty,
-              )}
-              dot
+              ),
+            },
+            {
+              key: "shortage_qty",
+              label_id: "Kurang Pasti",
+              label_en: "Shortage",
+              align: "right",
+              render: (_v, row) => (
+                <div className="text-right">
+                  <span
+                    className={`font-mono text-xs font-bold tabular-nums ${
+                      Number(row.shortage_qty) > 0 ? "text-[var(--danger-fg)]" : "text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {formatCleanQty(row.shortage_qty, 4)} {row.base_unit_code}
+                  </span>
+                  {Number(row.shortage_qty) > 0 ? (
+                    <div className="mt-0.5">
+                      <Link
+                        href={buildPurchasePrefillHref(
+                          row.inventory_item_id,
+                          row.shortage_qty,
+                          activeOutletId ?? undefined,
+                        )}
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-[10px] font-semibold text-[var(--primary)] hover:underline"
+                      >
+                        + Beli Stok
+                      </Link>
+                    </div>
+                  ) : null}
+                </div>
+              ),
+            },
+          ]}
+          actions={(row) => (
+            <RowActions
+              onView={() => setSelectedItem(row)}
+              viewLabel={`Lihat rincian ${row.item_name}`}
             />
-          ) : null
-        }
-        maxWidthClass="max-w-lg"
-        footer={
-          <div className="flex w-full flex-wrap items-center justify-between gap-2">
-            <Link
-              href="/inventory/purchases/create"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[var(--primary)] px-3.5 text-xs font-semibold text-[var(--primary-fg)] hover:opacity-90"
-            >
-              Beli Stok Bahan
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-            <button
-              type="button"
-              onClick={() => setSelectedItem(null)}
-              className="inline-flex min-h-9 items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-elevated)]"
-            >
-              Tutup
-            </button>
-          </div>
-        }
-      >
-        {selectedItem ? (
-          <div className="space-y-4">
-            <div className="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/55 p-3">
-              <ItemThumbnail
-                src={selectedItem.image_url}
-                alt={selectedItem.item_name}
-                itemType="RAW_MATERIAL"
-                size="lg"
-              />
-              <div>
-                <p className="text-sm font-bold text-[var(--text)]">{selectedItem.item_name}</p>
-                <p className="font-mono text-xs text-[var(--text-muted)]">
-                  Gudang sumber: {data?.source_warehouse_name ?? "—"}
-                </p>
-              </div>
-            </div>
+          )}
+        />
+      </SectionCard>
 
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <div className="rounded-xl border border-[var(--border)] p-3">
-                <p className="text-[var(--text-muted)]">Kebutuhan Pasti</p>
-                <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--text)]">
-                  {formatCleanQty(selectedItem.confirmed_demand_qty, 4)} {selectedItem.base_unit_code}
-                </p>
-              </div>
-              <div className="rounded-xl border border-[var(--border)] p-3">
-                <p className="text-[var(--text-muted)]">Potensi PO</p>
-                <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--text)]">
-                  {formatCleanQty(selectedItem.potential_demand_qty, 4)} {selectedItem.base_unit_code}
-                </p>
-              </div>
-              <div className="rounded-xl border border-[var(--border)] p-3">
-                <p className="text-[var(--text-muted)]">Stok Layak (exp ≥ {formatIndoDateShort(dateTo)})</p>
-                <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--text)]">
-                  {formatCleanQty(selectedItem.eligible_stock_qty, 4)} {selectedItem.base_unit_code}
-                </p>
-              </div>
-              <div className="rounded-xl border border-[var(--border)] p-3">
-                <p className="text-[var(--text-muted)]">Kurang Pasti</p>
-                <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--danger-fg)]">
-                  {formatCleanQty(selectedItem.shortage_qty, 4)} {selectedItem.base_unit_code}
-                </p>
-              </div>
-            </div>
-
-            {selectedItem.has_expired_stock_excluded ? (
-              <div className="flex items-start gap-2 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger-bg)]/50 px-3.5 py-2.5 text-xs text-[var(--danger-fg)]">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <p>
-                  Terdapat{" "}
-                  <strong className="font-mono">
-                    {formatCleanQty(selectedItem.expired_excluded_qty, 4)} {selectedItem.base_unit_code}
-                  </strong>{" "}
-                  lot yang akan kedaluwarsa sebelum {formatIndoDateShort(dateTo)} sehingga otomatis dikecualikan.
-                </p>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </DetailDrawer>
+      <ShortageDetailDrawer
+        item={selectedItem}
+        sourceWarehouseName={data?.source_warehouse_name ?? "—"}
+        outletId={activeOutletId ?? undefined}
+        dateTo={dateTo}
+        canViewCosts={perms.canViewCosts}
+        onClose={() => setSelectedItem(null)}
+      />
     </InventoryTabLayout>
   );
 }

@@ -1,4 +1,4 @@
-import type { ProductionBatchStatus } from "../../lib/f4-api";
+import type { ProductionBatchStatus } from "../../lib/f4-production-api";
 
 export interface BatchStatusMeta {
   label: string;
@@ -10,7 +10,7 @@ export const BATCH_STATUS_META: Record<ProductionBatchStatus, BatchStatusMeta> =
   PLANNED: {
     label: "Terjadwal",
     tone: "neutral",
-    description: "Batch siap dicek stok bahannya sebelum mulai dimasak/dipanggang.",
+    description: "Batch siap dicek stok bahannya atau diedit sebelum mulai produksi.",
   },
   IN_PROGRESS: {
     label: "Sedang Jalan",
@@ -33,6 +33,18 @@ export const BATCH_STATUS_META: Record<ProductionBatchStatus, BatchStatusMeta> =
     description: "Batch dibatalkan sebelum penyelesaian. Tidak ada stok yang terpotong.",
   },
 };
+
+export const MOVEMENT_TYPE_LABEL: Record<string, string> = {
+  PRODUCTION_CONSUME: "Pemakaian Bahan",
+  MODIFIER_CONSUME: "Pemakaian Modifier PO",
+  PRODUCTION_OUT: "Hasil Produksi (Lot Baru)",
+  OPNAME_ADJ: "Penyesuaian Stok",
+  WRITE_OFF: "Write-Off",
+};
+
+export function getMovementTypeLabel(type: string): string {
+  return MOVEMENT_TYPE_LABEL[type] ?? type;
+}
 
 export function getOrderStatusLabel(status: string): string {
   switch (status) {
@@ -57,6 +69,13 @@ export function getOrderStatusLabel(status: string): string {
     default:
       return status;
   }
+}
+
+export function stripTrailingDecimalZeros(raw: string | number | null | undefined): string {
+  if (raw === null || raw === undefined || raw === "") return "";
+  const str = String(raw).trim();
+  if (!str.includes(".")) return str;
+  return str.replace(/0+$/, "").replace(/\.$/, "");
 }
 
 /**
@@ -94,6 +113,22 @@ export function isValidNonNegativeDecimal(raw: string): boolean {
   return Number(trimmed) >= 0;
 }
 
+/**
+ * Server-identical recipe BOM requirement calculation (`Enh-25 P0-1`):
+ * matches `inventory_fefo_service.rs::expand_recipe_demand_in_tx` where
+ * `qty_per_base_recipe` is multiplied directly by `multiplier` (NOT `multiplier / base_multiplier`).
+ */
+export function computeBomRequiredQty(
+  qtyPerBaseRecipe: string | number,
+  scalesWithYield: boolean,
+  multiplier: string | number,
+): number {
+  const q = Number(qtyPerBaseRecipe);
+  const m = Number(multiplier);
+  if (!Number.isFinite(q) || q <= 0 || !Number.isFinite(m) || m <= 0) return 0;
+  return scalesWithYield ? q * m : q;
+}
+
 export function computeExpectedYieldPreview(
   baseMultiplier: string,
   baseYieldQty: string,
@@ -106,6 +141,18 @@ export function computeExpectedYieldPreview(
     return null;
   }
   return (by * m) / bm;
+}
+
+export function computeYieldPercent(expectedQty: string, actualQty: string): number | null {
+  const exp = Number(expectedQty);
+  const act = Number(actualQty);
+  if (!Number.isFinite(exp) || exp <= 0 || !Number.isFinite(act) || act < 0) return null;
+  return (act / exp) * 100;
+}
+
+export function isPoOverdue(pickupDate: string | null | undefined, todayIso: string): boolean {
+  if (!pickupDate || !todayIso) return false;
+  return pickupDate < todayIso;
 }
 
 export function buildShortageBadge(
@@ -123,6 +170,21 @@ export function buildShortageBadge(
     return { label: "Cek Potensi", tone: "warning" };
   }
   return { label: "Cukup", tone: "success" };
+}
+
+export function buildPurchasePrefillHref(itemId: string, shortageQty?: string, outletId?: string): string {
+  const qs = new URLSearchParams({ item_id: itemId });
+  if (shortageQty && Number(shortageQty) > 0) qs.set("qty", stripTrailingDecimalZeros(shortageQty));
+  if (outletId) qs.set("outlet_id", outletId);
+  return `/inventory/purchases/create?${qs.toString()}`;
+}
+
+export function buildBatchCreatePrefillHref(outletId?: string, itemId?: string): string {
+  const qs = new URLSearchParams();
+  if (outletId) qs.set("outlet_id", outletId);
+  if (itemId) qs.set("item_id", itemId);
+  const q = qs.toString();
+  return `/production/batches/create${q ? `?${q}` : ""}`;
 }
 
 export function filterStorageLocationsForOutlet<

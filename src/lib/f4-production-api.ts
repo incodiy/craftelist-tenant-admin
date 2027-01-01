@@ -1,101 +1,25 @@
 import { tenantRequest, type TenantAuthOptions } from "./api-client";
+import type { components } from "../types/api";
 
-export type ProductionBatchStatus =
-  | "PLANNED"
-  | "IN_PROGRESS"
-  | "COMPLETED"
-  | "FAILED_WRITTEN_OFF"
-  | "CANCELLED";
-
-export interface ProductionBatchDto {
-  id: string;
-  batch_code: string;
-  outlet_id: string;
-  outlet_name: string;
-  recipe_id: string;
-  recipe_name: string;
-  output_item_name: string;
-  output_sku: string;
-  base_unit_code: string;
-  image_url?: string | null;
-  multiplier: string;
-  expected_yield_qty: string;
-  actual_yield_qty?: string | null;
-  total_actual_material_cost: string;
-  unit_direct_cogs: string;
-  waste_spoilage_expense: string;
-  waste_reason_id?: string | null;
-  waste_reason_name?: string | null;
-  status: ProductionBatchStatus;
-  output_lot_id?: string | null;
-  output_lot_code?: string | null;
-  notes?: string | null;
-  linked_order_count: number;
-  created_at: string;
-  completed_at?: string | null;
-}
-
-export interface BatchLinkedOrderDto {
-  id: string;
-  order_id: string;
-  order_no: string;
-  order_status: string;
-  pickup_date?: string | null;
-  order_item_id: string;
-  variant_name: string;
-  allocated_qty: string;
-}
-
-export interface BatchSubstitutionDto {
-  group_or_sku: string;
-  replacement_item_id: string;
-  replacement_item_name: string;
-  replacement_sku: string;
-}
-
-export interface ProductionBatchDetailDto extends ProductionBatchDto {
-  linked_orders: BatchLinkedOrderDto[];
-  substitutions: BatchSubstitutionDto[];
-}
-
-export interface BatchStockCheckDto {
-  all_sufficient: boolean;
-  has_expired_lots: boolean;
-  items: {
-    inventory_item_id: string;
-    sku_code: string;
-    item_name: string;
-    base_unit_code: string;
-    required_qty: string;
-    available_non_expired_qty: string;
-    expired_qty: string;
-    has_expired_lot: boolean;
-    status: "CUKUP" | "BELI";
-  }[];
-}
-
-export interface MaterialShortageDto {
-  source_warehouse_id: string | null;
-  source_warehouse_name: string;
-  is_all_outlets?: boolean;
-  outlet_count?: number;
-  expiry_cutoff_date: string;
-  in_production_order_count: number;
-  items: {
-    inventory_item_id: string;
-    sku_code: string;
-    item_name: string;
-    base_unit_code: string;
-    image_url?: string | null;
-    confirmed_demand_qty: string;
-    potential_demand_qty: string;
-    eligible_stock_qty: string;
-    expired_excluded_qty: string;
-    has_expired_stock_excluded: boolean;
-    shortage_qty: string;
-    status: "CUKUP" | "BELI";
-  }[];
-}
+export type ProductionBatchStatus = components["schemas"]["ProductionBatchDto"]["status"];
+export type ProductionBatchDto = components["schemas"]["ProductionBatchDto"];
+export type ProductionBatchSummaryDto = components["schemas"]["ProductionBatchSummaryDto"];
+export type ProductionBatchDetailDto = components["schemas"]["ProductionBatchDetailDto"];
+export type BatchLinkedOrderDto = components["schemas"]["BatchLinkedOrderDto"];
+export type BatchSubstitutionDto = components["schemas"]["BatchSubstitutionDto"];
+export type BatchMovementDto = components["schemas"]["BatchMovementDto"];
+export type BatchSubCandidateDto = components["schemas"]["BatchSubCandidateDto"];
+export type BatchStockCheckDto = components["schemas"]["BatchStockCheckEnvelope"]["data"];
+export type BatchStockItemDto = BatchStockCheckDto["items"][number];
+export type MaterialShortageDto = components["schemas"]["MaterialShortageEnvelope"]["data"];
+export type MaterialShortageItemDto = MaterialShortageDto["items"][number];
+export type ShortageContributingOrderDto = components["schemas"]["ShortageContributingOrderDto"];
+export type ProductionRecipeContextDto = components["schemas"]["ProductionRecipeContextDto"];
+export type ProductionRecipeIngContextDto = components["schemas"]["ProductionRecipeIngContextDto"];
+export type ProductionLinkablePoDto = components["schemas"]["ProductionLinkablePoDto"];
+export type CreateProductionBatchPayload = components["schemas"]["CreateProductionBatchRequest"];
+export type UpdateProductionBatchPayload = components["schemas"]["UpdateProductionBatchRequest"];
+export type CompleteProductionBatchPayload = components["schemas"]["CompleteProductionBatchRequest"];
 
 export function createIdempotencyKey(prefix = "web"): string {
   const rand =
@@ -105,15 +29,52 @@ export function createIdempotencyKey(prefix = "web"): string {
   return `${prefix}-${rand}`;
 }
 
+export interface ListBatchesFilters {
+  page?: number;
+  perPage?: number;
+  outletId?: string;
+  status?: string;
+  search?: string;
+}
+
 export function listProductionBatches(
   auth: TenantAuthOptions,
-  filters: { outletId?: string; status?: string; search?: string } = {},
+  filters: ListBatchesFilters = {},
 ) {
-  const qs = new URLSearchParams({ page: "1", per_page: "50" });
+  const qs = new URLSearchParams({
+    page: String(filters.page ?? 1),
+    per_page: String(filters.perPage ?? 20),
+  });
   if (filters.outletId) qs.set("outlet_id", filters.outletId);
   if (filters.status) qs.set("status", filters.status);
   if (filters.search?.trim()) qs.set("search", filters.search.trim());
   return tenantRequest<ProductionBatchDto[]>(`/production/batches?${qs.toString()}`, { method: "GET" }, auth);
+}
+
+export function getProductionBatchSummary(auth: TenantAuthOptions, outletId?: string) {
+  const qs = new URLSearchParams();
+  if (outletId) qs.set("outlet_id", outletId);
+  const q = qs.toString();
+  return tenantRequest<ProductionBatchSummaryDto>(
+    `/production/batches/summary${q ? `?${q}` : ""}`,
+    { method: "GET" },
+    auth,
+  );
+}
+
+export function getProductionRecipeContext(
+  auth: TenantAuthOptions,
+  recipeId: string,
+  outletId: string,
+  excludeBatchId?: string,
+) {
+  const qs = new URLSearchParams({ outlet_id: outletId });
+  if (excludeBatchId) qs.set("exclude_batch_id", excludeBatchId);
+  return tenantRequest<ProductionRecipeContextDto>(
+    `/production/recipes/${recipeId}/context?${qs.toString()}`,
+    { method: "GET" },
+    auth,
+  );
 }
 
 export function getProductionBatchDetail(auth: TenantAuthOptions, batchId: string) {
@@ -122,18 +83,36 @@ export function getProductionBatchDetail(auth: TenantAuthOptions, batchId: strin
 
 export function createProductionBatch(
   auth: TenantAuthOptions,
-  payload: {
-    outlet_id: string;
-    recipe_id: string;
-    multiplier: string;
-    linked_orders?: { order_id: string; order_item_id: string; allocated_qty: string }[];
-    substitution_map?: Record<string, string>;
-    notes?: string | null;
-  },
+  payload: CreateProductionBatchPayload,
+  idempotencyKey?: string,
 ) {
   return tenantRequest<ProductionBatchDto>(
     "/production/batches",
-    { method: "POST", body: JSON.stringify(payload) },
+    {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey ?? createIdempotencyKey("batch-create") },
+      body: JSON.stringify(payload),
+    },
+    auth,
+  );
+}
+
+export function updateProductionBatch(
+  auth: TenantAuthOptions,
+  batchId: string,
+  payload: UpdateProductionBatchPayload,
+) {
+  return tenantRequest<ProductionBatchDto>(
+    `/production/batches/${batchId}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+    auth,
+  );
+}
+
+export function deleteProductionBatch(auth: TenantAuthOptions, batchId: string) {
+  return tenantRequest<{ deleted: boolean }>(
+    `/production/batches/${batchId}`,
+    { method: "DELETE" },
     auth,
   );
 }
@@ -165,13 +144,7 @@ export function cancelProductionBatch(auth: TenantAuthOptions, batchId: string) 
 export function completeProductionBatch(
   auth: TenantAuthOptions,
   batchId: string,
-  payload: {
-    actual_yield_qty: string;
-    waste_reason_id?: string | null;
-    output_expiry_date?: string | null;
-    output_storage_location_id?: string | null;
-    notes?: string | null;
-  },
+  payload: CompleteProductionBatchPayload,
   idempotencyKey?: string,
 ) {
   return tenantRequest<ProductionBatchDto>(

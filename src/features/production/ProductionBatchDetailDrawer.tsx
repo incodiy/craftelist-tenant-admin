@@ -10,21 +10,25 @@ import {
   DetailDrawer,
   ErrorState,
   ExternalLink,
+  formatIdr,
   InfoTooltip,
   ItemThumbnail,
   MoneyText,
+  Pencil,
   Play,
   SkeletonBlock,
   StatusBadge,
   XCircle,
 } from "@craftelist/ui/primitives";
+import type { ProductionPermissionsState } from "@/hooks/useProductionPermissions";
 import type { TenantAuthOptions } from "@/lib/api-client";
 import { formatIndoDateShort } from "@/lib/date-utils";
 import {
   checkProductionBatchStock,
   getProductionBatchDetail,
   type ProductionBatchDto,
-} from "@/lib/f4-api";
+} from "@/lib/f4-production-api";
+import { ProductionAuditTimeline } from "./ProductionAuditTimeline";
 import {
   BATCH_STATUS_META,
   formatCleanQty,
@@ -33,6 +37,7 @@ import {
 
 export function ProductionBatchDetailDrawer({
   auth,
+  perms,
   batchId,
   onClose,
   onStart,
@@ -41,6 +46,7 @@ export function ProductionBatchDetailDrawer({
   mutating,
 }: {
   auth: TenantAuthOptions;
+  perms: ProductionPermissionsState;
   batchId: string | null;
   onClose: () => void;
   onStart: (batch: ProductionBatchDto) => void;
@@ -67,6 +73,8 @@ export function ProductionBatchDetailDrawer({
   });
 
   const statusMeta = detail ? BATCH_STATUS_META[detail.status] : null;
+  const canViewCosts = perms.canViewCosts && (detail?.cost_visible ?? true);
+  const canManage = perms.canManageProduction;
 
   return (
     <DetailDrawer
@@ -92,17 +100,28 @@ export function ProductionBatchDetailDrawer({
                     <ClipboardCheck className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                     Cek Ulang Stok
                   </ActionButton>
-                  <ActionButton variant="primary" onClick={() => onStart(detail)} loading={mutating}>
-                    <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                    Mulai Produksi
-                  </ActionButton>
-                  <ActionButton variant="danger" onClick={() => onCancel(detail)} disabled={mutating}>
-                    <XCircle className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                    Batalkan
-                  </ActionButton>
+                  {canManage ? (
+                    <>
+                      <Link
+                        href={`/production/batches/${detail.id}/edit`}
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm font-semibold text-[var(--text)] hover:bg-[var(--surface-elevated)]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        Edit
+                      </Link>
+                      <ActionButton variant="primary" onClick={() => onStart(detail)} loading={mutating}>
+                        <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                        Mulai Produksi
+                      </ActionButton>
+                      <ActionButton variant="danger" onClick={() => onCancel(detail)} disabled={mutating}>
+                        <XCircle className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                        Batalkan
+                      </ActionButton>
+                    </>
+                  ) : null}
                 </>
               ) : null}
-              {detail.status === "IN_PROGRESS" ? (
+              {detail.status === "IN_PROGRESS" && canManage ? (
                 <>
                   <ActionButton variant="primary" onClick={() => onComplete(detail)} disabled={mutating}>
                     <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
@@ -165,7 +184,7 @@ export function ProductionBatchDetailDrawer({
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
               <p className="text-[11px] text-[var(--text-muted)]">Multiplier</p>
               <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--text)]">
-                {formatCleanQty(detail.multiplier, 2)}x
+                {formatCleanQty(detail.multiplier, 2)}×
               </p>
             </div>
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
@@ -185,25 +204,38 @@ export function ProductionBatchDetailDrawer({
                 <span>Biaya Bahan</span>
                 <InfoTooltip
                   title="Direct COGS Aktual"
-                  content="Total biaya bahan FEFO yang benar-benar terpotong saat batch diselesaikan (berbeda dari Full-Costing HPP Simulasi yang menambahkan tenaga kerja/overhead)."
+                  content="Total biaya bahan FEFO yang terpotong saat selesai (termasuk modifier PO jika ada). HPP/unit lot barang jadi dihitung murni dari bahan resep."
                 />
               </div>
               <p className="mt-0.5 font-mono text-sm font-bold">
-                <MoneyText value={detail.total_actual_material_cost} />
+                {canViewCosts && detail.total_actual_material_cost != null ? (
+                  <MoneyText value={detail.total_actual_material_cost} />
+                ) : (
+                  <span className="text-xs italic text-[var(--text-muted)]">Terkunci (RBAC)</span>
+                )}
               </p>
+              {canViewCosts && Number(detail.modifier_material_cost ?? 0) > 0 ? (
+                <p className="text-[10px] text-[var(--text-muted)]">
+                  Mod PO: {formatIdr(detail.modifier_material_cost ?? "0")}
+                </p>
+              ) : null}
             </div>
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
               <p className="text-[11px] text-[var(--text-muted)]">
-                {detail.status === "FAILED_WRITTEN_OFF" ? "Beban Waste" : "HPP/Unit Aktual"}
+                {detail.status === "FAILED_WRITTEN_OFF" ? "Beban Waste" : "HPP/Unit Lot"}
               </p>
               <p className="mt-0.5 font-mono text-sm font-bold">
-                <MoneyText
-                  value={
-                    detail.status === "FAILED_WRITTEN_OFF"
-                      ? detail.waste_spoilage_expense
-                      : detail.unit_direct_cogs
-                  }
-                />
+                {canViewCosts ? (
+                  <MoneyText
+                    value={
+                      detail.status === "FAILED_WRITTEN_OFF"
+                        ? (detail.waste_spoilage_expense ?? "0")
+                        : (detail.unit_direct_cogs ?? "0")
+                    }
+                  />
+                ) : (
+                  <span className="text-xs italic text-[var(--text-muted)]">Terkunci (RBAC)</span>
+                )}
               </p>
             </div>
           </div>
@@ -215,7 +247,7 @@ export function ProductionBatchDetailDrawer({
                 <p className="font-mono text-[11px] text-[var(--text)]">{detail.output_lot_code}</p>
               </div>
               <Link
-                href="/inventory?tab=lots"
+                href={`/inventory?tab=lots&search=${encodeURIComponent(detail.output_lot_code)}`}
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text)] hover:border-[var(--primary)]/50"
               >
                 Lihat di Lot FEFO
@@ -266,9 +298,10 @@ export function ProductionBatchDetailDrawer({
               </h3>
               <div className="space-y-1.5">
                 {detail.linked_orders.map((lo) => (
-                  <div
+                  <Link
                     key={lo.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs"
+                    href={`/orders/${lo.order_id}`}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs hover:border-[var(--primary)]"
                   >
                     <div>
                       <p className="font-mono font-bold text-[var(--primary)]">{lo.order_no}</p>
@@ -280,7 +313,7 @@ export function ProductionBatchDetailDrawer({
                     <span className="font-mono font-semibold tabular-nums text-[var(--text)]">
                       Alokasi: {formatCleanQty(lo.allocated_qty, 2)}
                     </span>
-                  </div>
+                  </Link>
                 ))}
               </div>
             </div>
@@ -288,8 +321,18 @@ export function ProductionBatchDetailDrawer({
 
           {detail.status === "PLANNED" || detail.status === "IN_PROGRESS" ? (
             <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/40 p-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-bold text-[var(--text)]">Kesiapan Stok Bahan (FEFO)</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold text-[var(--text)]">Kesiapan Stok Bahan (FEFO)</h3>
+                  {checkQ.data?.data.source_warehouse_name ? (
+                    <p className="text-[10px] text-[var(--text-muted)]">
+                      Gudang sumber: {checkQ.data.data.source_warehouse_name}
+                      {canViewCosts && checkQ.data.data.estimated_material_cost != null
+                        ? ` · Est. bahan: ${formatIdr(checkQ.data.data.estimated_material_cost)}`
+                        : ""}
+                    </p>
+                  ) : null}
+                </div>
                 {checkQ.data?.data ? (
                   <StatusBadge
                     label={checkQ.data.data.all_sufficient ? "Semua Cukup" : "Ada Kekurangan"}
@@ -311,7 +354,7 @@ export function ProductionBatchDetailDrawer({
                     Terdapat lot kedaluwarsa yang diblokir otomatis dari perhitungan stok layak (SP-02).
                   </span>
                   <Link
-                    href="/inventory?tab=lots"
+                    href="/inventory?tab=lots&status=expired"
                     className="rounded-md border border-[var(--danger)]/40 bg-[var(--surface)] px-2 py-1 font-semibold text-[var(--danger-fg)] hover:bg-[var(--danger-bg)]"
                   >
                     Catat Write-Off
@@ -322,34 +365,46 @@ export function ProductionBatchDetailDrawer({
               {checkQ.data?.data.items.map((it) => (
                 <div
                   key={it.inventory_item_id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)]/60 bg-[var(--surface)] px-3 py-2 text-xs"
+                  className="space-y-1 rounded-lg border border-[var(--border)]/60 bg-[var(--surface)] px-3 py-2 text-xs"
                 >
-                  <div>
-                    <p className="font-semibold text-[var(--text)]">{it.item_name}</p>
-                    <p className="font-mono text-[10px] text-[var(--text-muted)]">{it.sku_code}</p>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <div className="text-right font-mono text-[11px] tabular-nums">
-                      <p className="text-[var(--text)]">
-                        Butuh {formatCleanQty(it.required_qty, 2)} {it.base_unit_code}
-                      </p>
-                      <p className="text-[var(--text-muted)]">
-                        Layak {formatCleanQty(it.available_non_expired_qty, 2)} {it.base_unit_code}
-                        {it.has_expired_lot
-                          ? ` · Exp ${formatCleanQty(it.expired_qty, 2)} ${it.base_unit_code}`
-                          : ""}
-                      </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-[var(--text)]">{it.item_name}</p>
+                      <p className="font-mono text-[10px] text-[var(--text-muted)]">{it.sku_code}</p>
                     </div>
-                    <StatusBadge
-                      label={it.status === "CUKUP" ? "Cukup" : "Kurang"}
-                      tone={it.status === "CUKUP" ? "success" : "danger"}
-                      dot
-                    />
+                    <div className="flex items-center gap-2.5">
+                      <div className="text-right font-mono text-[11px] tabular-nums">
+                        <p className="text-[var(--text)]">
+                          Butuh {formatCleanQty(it.required_qty, 2)} {it.base_unit_code}
+                        </p>
+                        <p className="text-[var(--text-muted)]">
+                          Layak {formatCleanQty(it.available_non_expired_qty, 2)} {it.base_unit_code}
+                          {it.has_expired_lot
+                            ? ` · Exp ${formatCleanQty(it.expired_qty, 2)} ${it.base_unit_code}`
+                            : ""}
+                        </p>
+                      </div>
+                      <StatusBadge
+                        label={it.status === "CUKUP" ? "Cukup" : "Kurang"}
+                        tone={it.status === "CUKUP" ? "success" : "danger"}
+                        dot
+                      />
+                    </div>
                   </div>
+                  {it.status === "BELI" && it.substitution_candidates.length > 0 ? (
+                    <p className="text-[10px] text-[var(--text-muted)]">
+                      Alternatif M:N tersedia:{" "}
+                      {it.substitution_candidates
+                        .map((c) => `${c.item_name} (${formatCleanQty(c.available_qty, 2)} ${c.unit_code})`)
+                        .join(", ")}
+                    </p>
+                  ) : null}
                 </div>
               ))}
             </div>
           ) : null}
+
+          <ProductionAuditTimeline detail={detail} canViewCosts={canViewCosts} />
         </div>
       ) : null}
     </DetailDrawer>
