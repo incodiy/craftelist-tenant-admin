@@ -18,7 +18,6 @@ import {
   type UnsettledGatewayPaymentDto,
 } from "@/lib/gateway-recon-api";
 import { channelTypeLabel, clearingAgingMeta } from "@/lib/gateway-recon-utils";
-import { FinancePaginationBar } from "../FinancePaginationBar";
 
 type Row = UnsettledGatewayPaymentDto & Record<string, unknown>;
 
@@ -182,16 +181,14 @@ export function UnsettledPaymentsPanel({
         emptyMessage="Semua transaksi gateway online sudah direkonsiliasi."
         enableRowDuplicate={false}
         enableAuditDrawer={false}
-        onRefresh={() => void q.refetch()}
-      />
-      <FinancePaginationBar
-        idPrefix="unsettled"
-        total={total}
-        unitLabel="transaksi"
-        page={page}
-        perPage={perPage}
+        manualPagination
+        currentPage={page}
+        pageSize={perPage}
+        pageSizeOptions={[10, 20, 50, 100]}
+        totalRecords={total}
         onPageChange={setPage}
-        onPerPageChange={setPerPage}
+        onPageSizeChange={(size) => { setPerPage(size); setPage(1); }}
+        onRefresh={() => void q.refetch()}
       />
     </div>
   );

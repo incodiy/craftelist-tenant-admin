@@ -39,7 +39,6 @@ import {
 } from "@/features/inventory/inventory-labels";
 import { PayablePaymentDrawer } from "@/features/inventory/PayablePaymentDrawer";
 import { PurchaseDetailDrawer } from "@/features/inventory/PurchaseDetailDrawer";
-import { FinancePaginationBar } from "../FinancePaginationBar";
 
 type PayableRow = SupplierPayableDto & Record<string, unknown>;
 
@@ -255,6 +254,13 @@ export function PayablesPanel({
         enableAuditDrawer={false}
         onRowClick={(row) => setHistoryPo(row)}
         onRefresh={() => { void q.refetch(); void qc.invalidateQueries({ queryKey: ["payables-ar"] }); }}
+        manualPagination
+        currentPage={page}
+        pageSize={perPage}
+        pageSizeOptions={[10, 20, 50, 100]}
+        totalRecords={total}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => { setPerPage(size); setPage(1); }}
         actions={(row) => (
           <RowActions
             onView={() => setHistoryPo(row)}
@@ -269,15 +275,6 @@ export function PayablesPanel({
             }
           />
         )}
-      />
-      <FinancePaginationBar
-        idPrefix="ap"
-        total={total}
-        unitLabel="nota"
-        page={page}
-        perPage={perPage}
-        onPageChange={setPage}
-        onPerPageChange={setPerPage}
       />
 
       <PurchaseDetailDrawer

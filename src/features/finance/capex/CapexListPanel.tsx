@@ -17,7 +17,6 @@ import {
   StatusBadge,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
-import { FinancePaginationBar } from "@/features/finance/FinancePaginationBar";
 import type { SettingsFeedbackState } from "@/features/settings/SettingsSubNav";
 import type { TenantAuthOptions } from "@/lib/api-client";
 import {
@@ -283,6 +282,13 @@ export function CapexListPanel({
               enableAuditDrawer={false}
               onRowClick={(row) => onViewDetail(row)}
               onRefresh={() => void listQ.refetch()}
+              manualPagination
+              currentPage={page}
+              pageSize={perPage}
+              pageSizeOptions={[10, 20, 50, 100]}
+              totalRecords={total}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => { setPerPage(size); setPage(1); }}
               actions={(row) => (
                 <RowActions
                   onView={() => onViewDetail(row)}
@@ -302,15 +308,6 @@ export function CapexListPanel({
                   }
                 />
               )}
-            />
-            <FinancePaginationBar
-              idPrefix="capex-list"
-              total={total}
-              unitLabel="aset"
-              page={page}
-              perPage={perPage}
-              onPageChange={setPage}
-              onPerPageChange={setPerPage}
             />
           </>
         )}

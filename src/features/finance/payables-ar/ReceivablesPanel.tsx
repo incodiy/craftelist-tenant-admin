@@ -27,7 +27,6 @@ import {
   ReceivableEditDrawer,
   ReceivablePaymentDrawer,
 } from "./ReceivableDrawers";
-import { FinancePaginationBar } from "../FinancePaginationBar";
 
 type ArRow = ReceivableItemDto & Record<string, unknown>;
 
@@ -208,6 +207,13 @@ export function ReceivablesPanel({
         enableAuditDrawer={false}
         onRowClick={(row) => setDetailId(row.id)}
         onRefresh={() => { void q.refetch(); void qc.invalidateQueries({ queryKey: ["payables-ar"] }); }}
+        manualPagination
+        currentPage={page}
+        pageSize={perPage}
+        pageSizeOptions={[10, 20, 50, 100]}
+        totalRecords={total}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => { setPerPage(size); setPage(1); }}
         actions={(r) => {
           const locked = r.status === "PAID" || r.status === "WRITTEN_OFF";
           return (
@@ -228,15 +234,6 @@ export function ReceivablesPanel({
             />
           );
         }}
-      />
-      <FinancePaginationBar
-        idPrefix="ar"
-        total={total}
-        unitLabel="invoice"
-        page={page}
-        perPage={perPage}
-        onPageChange={setPage}
-        onPerPageChange={setPerPage}
       />
 
       <ReceivableDetailDrawer receivableId={detailId} canReverse={canReverse} onClose={() => setDetailId(null)} onSuccess={(msg) => onFeedback({ kind: "success", text: msg })} />

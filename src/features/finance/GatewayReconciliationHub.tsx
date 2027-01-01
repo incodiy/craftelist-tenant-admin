@@ -41,7 +41,6 @@ import {
 } from "@/lib/gateway-recon-utils";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import type { FeedbackState } from "@/features/inventory/inventory-labels";
-import { FinancePaginationBar } from "./FinancePaginationBar";
 import { FinancePageShell } from "./FinanceSubNav";
 import { ReceivablesPanel } from "./payables-ar/ReceivablesPanel";
 import { GatewayReconCharts } from "./reconciliation/GatewayReconCharts";
@@ -309,18 +308,16 @@ export function GatewayReconciliationHub() {
                 enableAuditDrawer={false}
                 onRowClick={(row) => setDetailSet(row)}
                 onRefresh={() => void setQ.refetch()}
+                manualPagination
+                currentPage={page}
+                pageSize={perPage}
+                pageSizeOptions={[10, 20, 50, 100]}
+                totalRecords={setTotal}
+                onPageChange={setPage}
+                onPageSizeChange={(size) => { setPerPage(size); setPage(1); }}
                 actions={(row) => (
                   <RowActions onView={() => setDetailSet(row)} viewLabel={`Lihat rincian ${row.bank_reference}`} />
                 )}
-              />
-              <FinancePaginationBar
-                idPrefix="recon-set"
-                total={setTotal}
-                unitLabel="batch"
-                page={page}
-                perPage={perPage}
-                onPageChange={setPage}
-                onPerPageChange={setPerPage}
               />
             </div>
           ) : null}

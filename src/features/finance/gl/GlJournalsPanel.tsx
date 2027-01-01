@@ -15,7 +15,6 @@ import {
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { CraftTable, type CraftTableProps } from "@craftelist/ui/table";
-import { FinancePaginationBar } from "@/features/finance/FinancePaginationBar";
 import type { TenantAuthOptions } from "@/lib/api-client";
 import { listJournals, type JournalEntryDto } from "@/lib/finance-gl-api";
 import {
@@ -260,6 +259,13 @@ export function GlJournalsPanel({
         enableAuditDrawer={false}
         onRowClick={(r) => onView(r)}
         onRefresh={() => void jeQ.refetch()}
+        manualPagination
+        currentPage={meta?.current_page ?? page}
+        pageSize={meta?.per_page ?? perPage}
+        pageSizeOptions={[10, 20, 50, 100]}
+        totalRecords={meta?.total ?? rows.length}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => { setPerPage(size); setPage(1); }}
         actions={(r) => (
           <RowActions
             onView={() => onView(r)}
@@ -289,18 +295,6 @@ export function GlJournalsPanel({
           />
         )}
       />
-
-      {meta ? (
-        <FinancePaginationBar
-          idPrefix="fin-gl-je"
-          unitLabel="jurnal"
-          page={meta.current_page}
-          perPage={meta.per_page}
-          total={meta.total}
-          onPageChange={setPage}
-          onPerPageChange={setPerPage}
-        />
-      ) : null}
     </div>
   );
 }
