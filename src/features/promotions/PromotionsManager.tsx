@@ -12,6 +12,7 @@ import {
 import { SalesSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import {
   deletePromotion, getMyRbacPermissions, getPromotionSummary, listPromotions,
   reconcilePromotions, togglePromotionActive,
@@ -40,17 +41,10 @@ export function PromotionsManager() {
   const [statusFilter, setStatusFilter] = useState<PromoEffectiveStatus | "">("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
   const [detailPromo, setDetailPromo] = useState<PromotionRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PromotionRecord | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
-
-  useEffect(() => {
-    if (!isFullscreen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setIsFullscreen(false); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isFullscreen]);
 
   const rbacQuery = useQuery({ queryKey: ["rbac-me", activeTenantId], queryFn: () => getMyRbacPermissions(auth), enabled });
   const summaryQuery = useQuery({
@@ -167,14 +161,14 @@ export function PromotionsManager() {
   ];
 
   return (
-    <section className={isFullscreen ? "fixed inset-0 z-40 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-4"}>
+    <section className={isFullscreen ? "fixed inset-0 z-50 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-4"}>
       <PageHeader
         title="Promo, Voucher & Paket Bundling"
         subtitle="Kelola kampanye diskon, plafon potongan, paket bundling SKU, dan ledger pemakaian anti-kebocoran kuota."
         scopeBadge={<StatusBadge label={activeOutlet ? `Cakupan: ${activeOutlet.name}` : "Semua Cabang"} tone={activeOutlet ? "info" : "neutral"} />}
         actions={
           <>
-            <button type="button" onClick={() => setIsFullscreen((v) => !v)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]">
+            <button type="button" onClick={toggleFullscreen} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]">
               {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
               {isFullscreen ? "Keluar" : "Layar Penuh"}
             </button>

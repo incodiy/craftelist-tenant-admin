@@ -11,13 +11,13 @@ import { FormattedNumberInput } from "@/components/FormattedNumberInput";
 import type { TenantAuthOptions } from "@/lib/api-client";
 import {
   getProductPlanBepDefaults, previewProductPlanBep,
-  type BepProjectionOutputDto, type PlanSimulationOutputDto,
+  type BepProjectionOutputDto,
 } from "@/lib/product-studio-api";
 import {
   formatRp, NUM_INPUT_CLS, sanitizeDecimalInput, sanitizeIntInput,
   sanitizePercentInput, zeroSelectInputProps,
 } from "./plan-helpers";
-import { buildBepPreviewPayload } from "./studio-enh13-helpers";
+import { buildBepPreviewPayload, type BepSimInput } from "./studio-enh13-helpers";
 import { computeEqualSharePct, type BepConfigFormState } from "./studio-enh14-helpers";
 import { StudioBepFormulaBox } from "./StudioBepFormulaBox";
 
@@ -28,7 +28,7 @@ const CADENCE_LABEL: Record<string, string> = { MONTHLY: "/bln", QUARTERLY: "/3 
 
 interface StudioBepPanelProps {
   auth: TenantAuthOptions;
-  simulation: PlanSimulationOutputDto;
+  simulation: BepSimInput;
   explorePrice: number;
   bepConfig: BepConfigFormState;
   onChangeBepConfig: (patch: Partial<BepConfigFormState>) => void;

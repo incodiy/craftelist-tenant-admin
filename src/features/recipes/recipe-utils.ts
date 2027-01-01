@@ -41,9 +41,16 @@ export function formatDecimalPct(raw: string): string {
   const neg = s.startsWith("-");
   const clean = neg ? s.slice(1) : s;
   const [intPart = "0", fracPart = ""] = clean.split(".");
-  const padded = `${fracPart}000`.slice(0, 3);
-  const whole = `${intPart}${padded.slice(0, 2)}`.replace(/^0+(?=\d)/, "") || "0";
-  return `${neg ? "-" : ""}${whole}.${padded.slice(2, 3)}%`;
+  // Shift decimal right 2 places (ratio -> %) then round half-away-from-zero to 1 decimal place.
+  const fracPadded = `${fracPart}0000`;
+  const scaledStr = `${intPart}${fracPadded.slice(0, 3)}`.replace(/^0+(?=\d)/, "") || "0";
+  const nextDigit = Number(fracPadded[3] ?? "0");
+  let tenths = BigInt(scaledStr);
+  if (nextDigit >= 5) tenths += 1n;
+  const whole = tenths / 10n;
+  const rem = tenths % 10n;
+  const sign = neg && tenths > 0n ? "-" : "";
+  return `${sign}${whole.toString()}.${rem.toString()}%`;
 }
 
 export function humanizeGroupLabel(raw: string): string {

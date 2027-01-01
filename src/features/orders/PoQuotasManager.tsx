@@ -13,6 +13,7 @@ import { FormattedNumberInput } from "@/components/FormattedNumberInput";
 import { SalesSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import { addDaysToIsoDate } from "@/lib/date-utils";
 import {
   bulkUpsertPoQuotas, deletePoQuota, getHolidaysYearStatus, getPoQuotaCalendar,
@@ -53,7 +54,7 @@ export function PoQuotasManager() {
   const [rangeDays, setRangeDays] = useState<CalendarRangeDays>(30);
   const [showPast, setShowPast] = useState(false);
   const [page, setPage] = useState(1);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
   const [selectedOutletId, setSelectedOutletId] = useState("");
   const [inspectedDay, setInspectedDay] = useState<PoQuotaCalendarDay | null>(null);
 
@@ -74,13 +75,6 @@ export function PoQuotasManager() {
   const [isUnlimited, setIsUnlimited] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
-
-  useEffect(() => {
-    if (!isFullscreen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setIsFullscreen(false); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isFullscreen]);
 
   const auth = { token, tenantId };
   const enabled = Boolean(token && tenantId);
@@ -201,7 +195,7 @@ export function PoQuotasManager() {
   const activeDayFresh = inspectedDay ? calDays.find((d) => d.date === inspectedDay.date) ?? inspectedDay : null;
 
   return (
-    <section className={isFullscreen ? "fixed inset-0 z-40 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-4"}>
+    <section className={isFullscreen ? "fixed inset-0 z-50 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-4"}>
       <PageHeader
         title="Kuota Harian Pre-Order"
         subtitle="Kalender kapasitas berbobot, aturan libur dinamis tahun berjalan, dan rekonsiliasi pesanan riil."
@@ -209,7 +203,7 @@ export function PoQuotasManager() {
         backLabel="Kembali ke Pesanan"
         actions={
           <>
-            <button type="button" onClick={() => setIsFullscreen((v) => !v)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]">
+            <button type="button" onClick={toggleFullscreen} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]">
               {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
               {isFullscreen ? "Keluar" : "Layar Penuh"}
             </button>

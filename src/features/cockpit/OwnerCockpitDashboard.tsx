@@ -12,6 +12,7 @@ import {
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import { fetchOwnerCockpit, type RevenueSeriesPoint } from "@/lib/cockpit-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { CockpitActionCenter } from "./CockpitActionCenter";
@@ -54,7 +55,7 @@ export function OwnerCockpitDashboard() {
   const [donutTab, setDonutTab] = useState<DonutTabMode>("cash");
   const [drillMode, setDrillMode] = useState<DrilldownMode>("orders");
   const [autoRefreshSec, setAutoRefreshSec] = useState(0);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
   const [forceRefreshTick, setForceRefreshTick] = useState(0);
 
   const [channel, setChannel] = useState<string | null>(null);
@@ -101,15 +102,6 @@ export function OwnerCockpitDashboard() {
     const qs = sp.toString();
     window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
   }, [preset, outletId, channel, appliedCustom]);
-
-  useEffect(() => {
-    if (!isFullscreen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsFullscreen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isFullscreen]);
 
   const isOwner = activeRole === "OWNER";
   const auth = { token: accessToken, tenantId: activeTenantId };
@@ -264,7 +256,7 @@ export function OwnerCockpitDashboard() {
           onApplyCustom={applyCustomRange}
           onRefresh={() => setForceRefreshTick((t) => t + 1)}
           onAutoRefreshChange={setAutoRefreshSec}
-          onToggleFullscreen={() => setIsFullscreen((v) => !v)}
+          onToggleFullscreen={toggleFullscreen}
           onClearOutlet={() => setOutletId("")}
           onClearChannel={() => setChannel(null)}
           onClearOrderType={() => setOrderType(null)}

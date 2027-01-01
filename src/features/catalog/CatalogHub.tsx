@@ -15,6 +15,7 @@ import { ProductSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
 import { TenantScopeBadge } from "@/components/TenantScopeBadge";
 import { useCatalogPermissions } from "@/hooks/useCatalogPermissions";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import { useTenantContextStore } from "@/stores/tenant-context";
 import { InventoryItemsTab } from "./InventoryItemsTab";
 import { ModifiersTab } from "./ModifiersTab";
@@ -38,7 +39,7 @@ export function CatalogHub() {
   const searchParams = useSearchParams();
   const { accessToken, activeTenantId, hydrate } = useTenantContextStore();
   const [tab, setTab] = useState<TabId>(() => parseTab(searchParams.get("tab")));
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
 
   useEffect(() => {
     hydrate();
@@ -51,15 +52,6 @@ export function CatalogHub() {
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
-
-  useEffect(() => {
-    if (!isFullscreen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsFullscreen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isFullscreen]);
 
   const auth = { token: accessToken, tenantId: activeTenantId };
   const perms = useCatalogPermissions(auth);
@@ -109,7 +101,7 @@ export function CatalogHub() {
     <div className="flex flex-wrap items-center gap-2">
       <button
         type="button"
-        onClick={() => setIsFullscreen((v) => !v)}
+        onClick={toggleFullscreen}
         className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]"
       >
         {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" /> : <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -136,7 +128,7 @@ export function CatalogHub() {
   );
 
   return (
-    <section className={isFullscreen ? "fixed inset-0 z-40 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-5"}>
+    <section className={isFullscreen ? "fixed inset-0 z-50 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-5"}>
       <PageHeader
         title="Bahan, Katalog & Modifier"
         subtitle="Kelola bahan baku, kemasan, produk + resep atomik, varian SKU, serta grup modifier terhubung stok."

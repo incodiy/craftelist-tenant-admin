@@ -1,9 +1,9 @@
 import type {
   BepProjectionOutputDto,
   BepScenarioConfigDto,
-  PlanSimulationOutputDto,
 } from "../../lib/product-studio-api";
 import { formatRp, type PlanScenarioFormState } from "./plan-helpers";
+import type { BepSimInput } from "./studio-enh13-helpers";
 
 export interface BepConfigFormState {
   /** `null` means inherit live DB `recurring_expenses_monthly` when available. */
@@ -180,7 +180,7 @@ export function buildStudioDirtySnapshot(params: {
  * Builds step-by-step live Indonesian formula strings for the BEP transparency box.
  */
 export function buildBepFormulaLines(params: {
-  simulation: PlanSimulationOutputDto;
+  simulation: BepSimInput;
   sellingPriceUnit: number;
   monthlyFixedCost: string;
   expenseSharePct: string;

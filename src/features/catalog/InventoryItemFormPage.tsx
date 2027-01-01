@@ -15,6 +15,7 @@ import {
 } from "@craftelist/ui/primitives";
 import { CatalogStickyBar } from "@/components/CatalogStickyBar";
 import { useCatalogPermissions } from "@/hooks/useCatalogPermissions";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import { useSyncedSidebarHeight } from "@/hooks/useSyncedSidebarHeight";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { tenantRequest } from "@/lib/api-client";
@@ -70,7 +71,7 @@ export function InventoryItemFormPage({ mode, itemId }: { mode: "create" | "edit
   const auth = useMemo(() => ({ token: accessToken, tenantId: activeTenantId }), [accessToken, activeTenantId]);
   const perms = useCatalogPermissions(auth);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
 
   const [sku, setSku] = useState("");
   const [name, setName] = useState("");
@@ -280,7 +281,7 @@ export function InventoryItemFormPage({ mode, itemId }: { mode: "create" | "edit
   const canSubmit = Boolean(categoryId && unitId) && skuStatus.state !== "taken";
 
   return (
-    <div ref={scrollRef} className={isFullscreen ? "fixed inset-0 z-40 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-4"}>
+    <div ref={scrollRef} className={isFullscreen ? "fixed inset-0 z-50 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-4"}>
       <CatalogStickyBar
         backHref="/catalog?tab=items"
         backLabel="Kembali ke Bahan & Kemasan"
@@ -293,7 +294,7 @@ export function InventoryItemFormPage({ mode, itemId }: { mode: "create" | "edit
         saveLabel={mode === "edit" ? "Simpan Perubahan" : "Simpan Item"}
         formId="inventory-item-form"
         isFullscreen={isFullscreen}
-        onToggleFullscreen={() => setIsFullscreen((v) => !v)}
+        onToggleFullscreen={toggleFullscreen}
         scrollContainerRef={scrollRef}
       />
 

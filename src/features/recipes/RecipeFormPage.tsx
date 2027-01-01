@@ -18,6 +18,7 @@ import { CatalogStickyBar } from "@/components/CatalogStickyBar";
 import { FormattedNumberInput } from "@/components/FormattedNumberInput";
 import { InventoryItemPickerModal } from "@/components/InventoryItemPickerModal";
 import { useCatalogPermissions } from "@/hooks/useCatalogPermissions";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import { useSyncedSidebarHeight } from "@/hooks/useSyncedSidebarHeight";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { listPosCategories } from "@/lib/pos-api";
@@ -81,7 +82,7 @@ export function RecipeFormPage({
   const perms = useCatalogPermissions(auth);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
   const [activeTab, setActiveTab] = useState<"editor" | "history">("editor");
   const [outputPickerOpen, setOutputPickerOpen] = useState(false);
 
@@ -243,7 +244,7 @@ export function RecipeFormPage({
   };
 
   const wrapperCls = isFullscreen
-    ? "fixed inset-0 z-40 overflow-y-auto bg-[var(--bg)] p-4 sm:p-6"
+    ? "fixed inset-0 z-50 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6"
     : "";
 
   return (
@@ -266,7 +267,7 @@ export function RecipeFormPage({
           saveLabel={existing && existing.production_batch_count > 0 ? "Simpan Versi Baru" : "Simpan Resep"}
           formId={formId}
           isFullscreen={isFullscreen}
-          onToggleFullscreen={() => setIsFullscreen((v) => !v)}
+          onToggleFullscreen={toggleFullscreen}
           scrollContainerRef={scrollContainerRef}
           extraActions={
             existing && perms.canViewCosts ? (

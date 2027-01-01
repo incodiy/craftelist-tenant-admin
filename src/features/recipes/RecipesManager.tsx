@@ -24,6 +24,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { SplitSidebarLayout } from "@/components/SplitSidebarLayout";
 import { TenantScopeBadge } from "@/components/TenantScopeBadge";
 import { useCatalogPermissions } from "@/hooks/useCatalogPermissions";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import { listPosCategories } from "@/lib/pos-api";
 import {
   deleteRecipe,
@@ -55,7 +56,7 @@ export function RecipesManager() {
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [pageSize, setPageSize] = useState(15);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
   const [detailTarget, setDetailTarget] = useState<RecipeDto | null>(null);
@@ -68,15 +69,6 @@ export function RecipesManager() {
     const t = window.setTimeout(() => setDebouncedSearch(searchInput.trim()), 250);
     return () => window.clearTimeout(t);
   }, [searchInput]);
-
-  useEffect(() => {
-    if (!isFullscreen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsFullscreen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isFullscreen]);
 
   useEffect(() => {
     if (!autoRefresh) return;
@@ -187,7 +179,7 @@ export function RecipesManager() {
   );
 
   const shellCls = isFullscreen
-    ? "fixed inset-0 z-40 overflow-y-auto bg-[var(--bg)] p-4 sm:p-6"
+    ? "fixed inset-0 z-50 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6"
     : "";
 
   return (
@@ -213,7 +205,7 @@ export function RecipesManager() {
               <ActionButton
                 type="button"
                 variant="secondary"
-                onClick={() => setIsFullscreen((v) => !v)}
+                onClick={toggleFullscreen}
                 className="min-h-9 gap-1.5 px-3 text-xs"
               >
                 {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" /> : <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />}

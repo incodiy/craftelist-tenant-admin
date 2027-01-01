@@ -187,7 +187,7 @@ export const ALERT_CATEGORY_META: Record<
   },
   MARGIN_EROSION: {
     label: "Margin Tergerus",
-    href: "/hpp-simulator",
+    href: "/hpp-simulator?filter=eroded",
     cta: "Cek HPP",
   },
 };

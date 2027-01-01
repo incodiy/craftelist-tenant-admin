@@ -2,17 +2,18 @@
 
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { InfoTooltip } from "@craftelist/ui/primitives";
-import type { PlanSimulationOutputDto } from "@/lib/product-studio-api";
 import { formatPct, formatRp, type PlanScenarioFormState } from "./plan-helpers";
 import {
   buildCostBreakdownGuides,
   COST_CHART_SEGMENTS as SEGMENTS,
+  type CostChartSimInput,
+  type OverheadPctSummary,
 } from "./studio-enh13-helpers";
 export { buildCostBreakdownGuides, type CostGuideEntry } from "./studio-enh13-helpers";
 
 interface StudioCostChartProps {
-  simulation: PlanSimulationOutputDto;
-  scenario?: PlanScenarioFormState;
+  simulation: CostChartSimInput;
+  scenario?: OverheadPctSummary | PlanScenarioFormState;
 }
 
 /**

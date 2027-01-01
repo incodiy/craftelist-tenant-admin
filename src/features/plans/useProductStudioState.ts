@@ -16,44 +16,6 @@ import {
 } from "./plan-helpers";
 
 /**
- * Manages Product Studio live fullscreen mode (CSS zen overlay + optional Fullscreen API + Esc).
- */
-export function useStudioFullscreen() {
-  const [isFullscreen, setIsFullscreen] = useState(false);
-
-  const toggleFullscreen = useCallback(() => {
-    setIsFullscreen((prev) => {
-      const next = !prev;
-      if (typeof document !== "undefined") {
-        if (next && !document.fullscreenElement) {
-          void document.documentElement.requestFullscreen?.().catch(() => {});
-        } else if (!next && document.fullscreenElement) {
-          void document.exitFullscreen?.().catch(() => {});
-        }
-      }
-      return next;
-    });
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isFullscreen) setIsFullscreen(false);
-    };
-    const onFsChange = () => {
-      if (!document.fullscreenElement) setIsFullscreen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    document.addEventListener("fullscreenchange", onFsChange);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.removeEventListener("fullscreenchange", onFsChange);
-    };
-  }, [isFullscreen]);
-
-  return { isFullscreen, toggleFullscreen };
-}
-
-/**
  * Debounced DB-verified code generator (`RND-<INISIAL>-NN`) and uniqueness checker.
  */
 export function useStudioCodeCheck(params: {

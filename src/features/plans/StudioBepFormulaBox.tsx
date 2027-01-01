@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { ChevronDown, ChevronUp, Info } from "@craftelist/ui/primitives";
-import type { BepProjectionOutputDto, PlanSimulationOutputDto } from "@/lib/product-studio-api";
+import type { BepProjectionOutputDto } from "@/lib/product-studio-api";
+import type { BepSimInput } from "./studio-enh13-helpers";
 import { buildBepFormulaLines } from "./studio-enh14-helpers";
 
 interface StudioBepFormulaBoxProps {
-  simulation: PlanSimulationOutputDto;
+  simulation: BepSimInput;
   sellingPriceUnit: number;
   monthlyFixedCost: string;
   expenseSharePct: string;

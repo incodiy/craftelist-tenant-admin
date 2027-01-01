@@ -26,6 +26,7 @@ import { PosProductDetailModal } from "./PosProductDetailModal";
 import { PosQuickOrdersDrawer } from "./PosQuickOrdersDrawer";
 import { PosReceiptPreview } from "./PosReceiptPreview";
 import { PosShortcutsModal } from "./PosShortcutsModal";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import { openPosExternalView, saveQueueUrl } from "./pos-utils";
 import { usePosSession } from "./usePosSession";
 
@@ -34,7 +35,7 @@ export function PosTerminal() {
   const searchRef = useRef<HTMLInputElement>(null);
   const stateRef = useRef(s);
   stateRef.current = s;
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
 
   // P1-3: Stable keyboard shortcut listener sharing unified `canCheckout` guard with Checkout button.
   useEffect(() => {
@@ -43,10 +44,6 @@ export function PosTerminal() {
       const target = e.target as HTMLElement | null;
       const inInput =
         target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable;
-      if (e.key === "Escape" && isFullscreen) {
-        setIsFullscreen(false);
-        return;
-      }
       if (e.key === "F1" || (!inInput && e.key === "?")) {
         e.preventDefault();
         cur.setShortcutsOpen((prev) => !prev);
@@ -69,7 +66,7 @@ export function PosTerminal() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isFullscreen]);
+  }, []);
 
   function openExternalDisplay(path: string, windowName: string) {
     if (!openPosExternalView(path, windowName, s.displayOpenMode)) {
@@ -183,7 +180,7 @@ export function PosTerminal() {
           </button>
           <button
             type="button"
-            onClick={() => setIsFullscreen((prev) => !prev)}
+            onClick={toggleFullscreen}
             title={isFullscreen ? "Keluar layar penuh (Esc)" : "Mode fokus layar penuh"}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]"
           >

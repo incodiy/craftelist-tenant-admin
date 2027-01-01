@@ -28,6 +28,7 @@ export interface CatalogStickyBarProps {
   onToggleFullscreen: () => void;
   scrollContainerRef?: RefObject<HTMLElement | null>;
   extraActions?: ReactNode;
+  compactActions?: ReactNode;
 }
 
 /**
@@ -51,6 +52,7 @@ export function CatalogStickyBar({
   onToggleFullscreen,
   scrollContainerRef,
   extraActions,
+  compactActions,
 }: CatalogStickyBarProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -81,15 +83,6 @@ export function CatalogStickyBar({
       scrollContainerRef.current.scrollTop = 0;
     }
   }, [isFullscreen, scrollContainerRef]);
-
-  useEffect(() => {
-    if (!isFullscreen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onToggleFullscreen();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isFullscreen, onToggleFullscreen]);
 
   useEffect(() => {
     const el = sentinelRef.current;
@@ -181,6 +174,7 @@ export function CatalogStickyBar({
               {isDirty ? <StatusBadge label="Belum disimpan" tone="warning" dot /> : null}
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
+              {compactActions}
               <button
                 type="button"
                 onClick={onToggleFullscreen}

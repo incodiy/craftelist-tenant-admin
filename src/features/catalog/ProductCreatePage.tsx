@@ -22,6 +22,7 @@ import {
 import { CatalogStickyBar } from "@/components/CatalogStickyBar";
 import { FormattedNumberInput } from "@/components/FormattedNumberInput";
 import { useCatalogPermissions } from "@/hooks/useCatalogPermissions";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import { useSyncedSidebarHeight } from "@/hooks/useSyncedSidebarHeight";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { tenantRequest } from "@/lib/api-client";
@@ -72,7 +73,7 @@ export function ProductCreatePage() {
   );
   const perms = useCatalogPermissions(auth);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -271,7 +272,7 @@ export function ProductCreatePage() {
   const canSubmit = Boolean(catId && unitId) && slugStatus.state !== "invalid" && slugStatus.state !== "taken";
 
   return (
-    <div ref={scrollRef} className={isFullscreen ? "fixed inset-0 z-40 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-4"}>
+    <div ref={scrollRef} className={isFullscreen ? "fixed inset-0 z-50 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-4"}>
       <CatalogStickyBar
         backHref="/catalog?tab=products"
         backLabel="Kembali ke Produk & Varian"
@@ -284,7 +285,7 @@ export function ProductCreatePage() {
         saveLabel="Simpan Produk + Resep"
         formId="product-create-form"
         isFullscreen={isFullscreen}
-        onToggleFullscreen={() => setIsFullscreen((v) => !v)}
+        onToggleFullscreen={toggleFullscreen}
         scrollContainerRef={scrollRef}
         extraActions={
           <Link href="/catalog/plans/create" className="hidden min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold hover:border-[var(--primary)] sm:inline-flex">

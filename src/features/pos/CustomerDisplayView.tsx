@@ -10,6 +10,7 @@ import {
   Monitor,
   StatusBadge,
 } from "@craftelist/ui/primitives";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import {
   ORDER_TYPE_LABELS,
   POS_DISPLAY_CHANNEL,
@@ -26,7 +27,7 @@ export function CustomerDisplayView() {
   const [snap, setSnap] = useState<PosDisplaySnapshot | null>(null);
   const [qrisBrokenUrl, setQrisBrokenUrl] = useState<string | null>(null);
   const [clock, setClock] = useState("");
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen({ nativeOnly: true });
 
   const tz = snap?.timezone;
 
@@ -36,20 +37,6 @@ export function CustomerDisplayView() {
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, [tz]);
-
-  useEffect(() => {
-    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener("fullscreenchange", onFs);
-    return () => document.removeEventListener("fullscreenchange", onFs);
-  }, []);
-
-  function toggleFullscreen() {
-    if (document.fullscreenElement) {
-      void document.exitFullscreen();
-    } else {
-      void document.documentElement.requestFullscreen?.();
-    }
-  }
 
   useEffect(() => {
     const cached = loadDisplaySnapshot();

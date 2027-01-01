@@ -15,6 +15,7 @@ import {
   StatusBadge,
   Tv,
 } from "@craftelist/ui/primitives";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import { readApiBaseUrl } from "@/lib/env";
 import { getPosTenantProfile, listPosOutlets, type PosOutletOption } from "@/lib/pos-api";
 import { useTenantContextStore } from "@/stores/tenant-context";
@@ -53,7 +54,7 @@ export function QueueBoardView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [clock, setClock] = useState("");
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen({ nativeOnly: true });
 
   const tz = board?.timezone;
   const tzLabel = getTzShortLabel(tz);
@@ -69,20 +70,6 @@ export function QueueBoardView() {
     const id = setInterval(tick, 10000);
     return () => clearInterval(id);
   }, [tz]);
-
-  useEffect(() => {
-    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener("fullscreenchange", onFs);
-    return () => document.removeEventListener("fullscreenchange", onFs);
-  }, []);
-
-  function toggleFullscreen() {
-    if (document.fullscreenElement) {
-      void document.exitFullscreen();
-    } else {
-      void document.documentElement.requestFullscreen?.();
-    }
-  }
 
   const auth = useMemo(() => (token && tenantId ? { token, tenantId } : null), [token, tenantId]);
 

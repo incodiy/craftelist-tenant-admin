@@ -2740,6 +2740,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recipes/{recipe_id}/hpp-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Konteks simulasi HPP (varian aktif, pivot substitusi M:N, quote supplier, PO 180h) */
+        get: operations["getRecipeHppContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recipes/{recipe_id}/simulate-hpp": {
         parameters: {
             query?: never;
@@ -2749,7 +2766,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Simulasi interaktif Full-Costing HPP dengan live 1-level SUB_RECIPE expansion (PRD-F-05) */
+        /** Simulasi interaktif Full-Costing HPP dengan ekspansi SUB_RECIPE 1-level, M:N substitusi, quote supplier & fee kanal (PRD-F-05) */
         post: operations["simulateRecipeHpp"];
         delete?: never;
         options?: never;
@@ -4641,6 +4658,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/product-plans/bep-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sumber default BEP 3-lapis (CapEx & beban rutin Finance FULL, OWNER only) */
+        get: operations["getProductPlanBepDefaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/product-plans/bep-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kalkulasi server-authoritative BEP 3-lapis & payback (OWNER only) */
+        post: operations["previewProductPlanBep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/product-plans/simulate": {
         parameters: {
             query?: never;
@@ -6146,34 +6197,223 @@ export interface components {
             message: string;
             data: components["schemas"]["ModifierDto"];
         };
-        HppSimulationRequest: {
-            recipe_multiplier?: components["schemas"]["DecimalString"];
+        HppSimulateInput: {
+            recipe_multiplier?: string | null;
+            /** Format: uuid */
+            variant_id?: string | null;
+            bake_loss_pct?: string | null;
             substitutions?: {
                 [key: string]: string;
             };
-            labor_low_pct?: components["schemas"]["DecimalString"];
-            labor_high_pct?: components["schemas"]["DecimalString"];
-            ops_low_pct?: components["schemas"]["DecimalString"];
-            ops_high_pct?: components["schemas"]["DecimalString"];
-            risk_pct?: components["schemas"]["DecimalString"];
-            profit_low_pct?: components["schemas"]["DecimalString"];
-            profit_high_pct?: components["schemas"]["DecimalString"];
-            custom_selling_price?: components["schemas"]["DecimalString"];
+            line_substitutions?: {
+                [key: string]: string;
+            };
+            supplier_price_overrides?: {
+                [key: string]: string;
+            };
+            labor_low_pct?: string | null;
+            labor_high_pct?: string | null;
+            ops_low_pct?: string | null;
+            ops_high_pct?: string | null;
+            risk_pct?: string | null;
+            profit_low_pct?: string | null;
+            profit_high_pct?: string | null;
+            custom_selling_price?: string | null;
+            avg_order_qty?: number | null;
+            lookback_days?: number | null;
         };
-        HppSimulationResponse: {
+        ExpandedLineDto: {
+            item_code: string;
+            item_name: string;
+            kind: string;
+            total_qty: components["schemas"]["DecimalString"];
+            effective_unit_cost: components["schemas"]["DecimalString"];
+            batch_cost: components["schemas"]["DecimalString"];
+            weight_grams: components["schemas"]["DecimalString"];
+            share_pct: components["schemas"]["DecimalString"];
+            cost_source: string;
+            supplier_label?: string | null;
+            substituted_from?: string | null;
+        };
+        HppCostDriverDto: {
+            item_code: string;
+            item_name: string;
+            batch_cost: components["schemas"]["DecimalString"];
+            share_pct: components["schemas"]["DecimalString"];
+            cheapest_unit_cost: components["schemas"]["DecimalString"];
+            potential_saving_batch: components["schemas"]["DecimalString"];
+            cheapest_label?: string | null;
+            cheapest_moq_pack_qty?: string | null;
+            cheapest_is_substitution: boolean;
+            cheapest_moq_exceeds_batch: boolean;
+        };
+        HppChannelPreviewDto: {
+            provider: string;
+            channel_code: string;
+            label: string;
+            bearer: string;
+            avg_order_qty: number;
+            fee_per_order: components["schemas"]["DecimalString"];
+            fee_per_unit_merchant: components["schemas"]["DecimalString"];
+            net_profit_unit_low_after_fee: components["schemas"]["DecimalString"];
+            net_profit_unit_high_after_fee: components["schemas"]["DecimalString"];
+            net_margin_pct_low_after_fee: components["schemas"]["DecimalString"];
+        };
+        HppSimulationDto: {
+            sku_code: string;
+            active_recipe_multiplier: components["schemas"]["DecimalString"];
+            effective_yield_qty: components["schemas"]["DecimalString"];
+            bake_loss_pct_used: components["schemas"]["DecimalString"];
+            direct_cogs_batch: components["schemas"]["DecimalString"];
+            ingredients_subtotal: components["schemas"]["DecimalString"];
+            packaging_subtotal: components["schemas"]["DecimalString"];
+            labor_low: components["schemas"]["DecimalString"];
+            labor_high: components["schemas"]["DecimalString"];
+            ops_low: components["schemas"]["DecimalString"];
+            ops_high: components["schemas"]["DecimalString"];
+            risk_cost: components["schemas"]["DecimalString"];
+            hpp_murni_batch_low: components["schemas"]["DecimalString"];
+            hpp_murni_batch_high: components["schemas"]["DecimalString"];
+            hpp_murni_low_unit: components["schemas"]["DecimalString"];
+            hpp_murni_high_unit: components["schemas"]["DecimalString"];
+            hpp_murni_unit_low_rounded: components["schemas"]["DecimalString"];
+            hpp_murni_unit_high_rounded: components["schemas"]["DecimalString"];
+            recommended_price_low: components["schemas"]["DecimalString"];
+            recommended_price_high: components["schemas"]["DecimalString"];
+            benchmark_price_unit: components["schemas"]["DecimalString"];
+            benchmark_margin_pct: components["schemas"]["DecimalString"];
+            active_selling_price_low: components["schemas"]["DecimalString"];
+            price_not_set: boolean;
+            /** Format: uuid */
+            selected_variant_id?: string | null;
+            selected_variant_name?: string | null;
+            total_revenue_low: components["schemas"]["DecimalString"];
+            net_profit_batch_low: components["schemas"]["DecimalString"];
+            net_profit_unit_low: components["schemas"]["DecimalString"];
+            net_profit_unit_high: components["schemas"]["DecimalString"];
+            net_profit_unit_low_rounded: components["schemas"]["DecimalString"];
+            net_margin_pct_low: components["schemas"]["DecimalString"];
+            profit_unit_conservative_low: components["schemas"]["DecimalString"];
+            profit_unit_optimistic_high: components["schemas"]["DecimalString"];
+            margin_pct_conservative_low: components["schemas"]["DecimalString"];
+            margin_pct_optimistic_high: components["schemas"]["DecimalString"];
+            take_home_pay_batch_low: components["schemas"]["DecimalString"];
+            take_home_unit_low_rounded: components["schemas"]["DecimalString"];
+            raw_weight_batch_grams: components["schemas"]["DecimalString"];
+            baked_weight_batch_grams: components["schemas"]["DecimalString"];
+            net_weight_grams_per_unit: components["schemas"]["DecimalString"];
+            cost_per_100g_active: components["schemas"]["DecimalString"];
+            negative_margin_warning: boolean;
+            baseline_hpp_unit_low: components["schemas"]["DecimalString"];
+            baseline_hpp_unit_high: components["schemas"]["DecimalString"];
+            baseline_profit_unit_conservative: components["schemas"]["DecimalString"];
+            baseline_margin_pct_conservative: components["schemas"]["DecimalString"];
+            best_case_hpp_unit_low: components["schemas"]["DecimalString"];
+            worst_case_hpp_unit_high: components["schemas"]["DecimalString"];
+            best_case_reasons: string[];
+            worst_case_reasons: string[];
+            cost_drivers: components["schemas"]["HppCostDriverDto"][];
+            active_channel_count: number;
+            channel_preview_status: string;
+            channel_preview_basis_price: components["schemas"]["DecimalString"];
+            channel_previews: components["schemas"]["HppChannelPreviewDto"][];
+            missing_cost_warnings: string[];
+            skipped_candidate_warnings: string[];
+            expanded_lines: components["schemas"]["ExpandedLineDto"][];
+        };
+        HppSimulationEnvelope: {
             /** @constant */
             success: true;
             message: string;
-            data: {
-                direct_cogs_batch: components["schemas"]["DecimalString"];
-                hpp_murni_low_unit: components["schemas"]["DecimalString"];
-                hpp_murni_high_unit: components["schemas"]["DecimalString"];
-                recommended_price_low?: components["schemas"]["DecimalString"];
-                recommended_price_high?: components["schemas"]["DecimalString"];
-                net_profit_unit_low?: components["schemas"]["DecimalString"];
-                take_home_pay_batch_low?: components["schemas"]["DecimalString"];
-                negative_margin_warning: boolean;
-            };
+            data: components["schemas"]["HppSimulationDto"];
+        };
+        RecipeHppVariantOptionDto: {
+            /** Format: uuid */
+            id: string;
+            sku_code: string;
+            name: string;
+            selling_price: components["schemas"]["DecimalString"];
+        };
+        RecipeHppQuoteOptionDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            supplier_id: string;
+            supplier_name: string;
+            pack_size_base_qty: components["schemas"]["DecimalString"];
+            pack_price: components["schemas"]["DecimalString"];
+            unit_price_base: components["schemas"]["DecimalString"];
+            is_preferred: boolean;
+            lead_time_days?: number | null;
+            moq_pack_qty?: string | null;
+        };
+        RecipeHppSubCandidateDto: {
+            /** Format: uuid */
+            substitution_group_id: string;
+            substitution_group_code: string;
+            substitution_group_name: string;
+            /** Format: uuid */
+            inventory_item_id: string;
+            sku_code: string;
+            name: string;
+            base_unit_code: string;
+            quality_tier: string;
+            substitution_ratio: components["schemas"]["DecimalString"];
+            reference_unit_cost: components["schemas"]["DecimalString"];
+            effective_unit_cost: components["schemas"]["DecimalString"];
+            best_quote_unit_cost?: string | null;
+            best_supplier_name?: string | null;
+            compatibility_note?: string | null;
+        };
+        RecipeHppIngredientContextDto: {
+            /** Format: uuid */
+            inventory_item_id: string;
+            sku_code: string;
+            item_name: string;
+            item_type: string;
+            unit_code: string;
+            reference_unit_cost: components["schemas"]["DecimalString"];
+            qty_per_base_recipe: components["schemas"]["DecimalString"];
+            scales_with_yield: boolean;
+            is_packaging: boolean;
+            substitution_candidates: components["schemas"]["RecipeHppSubCandidateDto"][];
+            supplier_quotes: components["schemas"]["RecipeHppQuoteOptionDto"][];
+            po_min_unit_cost?: string | null;
+            po_max_unit_cost?: string | null;
+        };
+        RecipeHppContextDto: {
+            /** Format: uuid */
+            recipe_id: string;
+            recipe_name: string;
+            version: number;
+            is_active: boolean;
+            /** Format: uuid */
+            output_inventory_item_id: string;
+            output_item_sku: string;
+            output_item_name: string;
+            output_item_type: string;
+            output_unit_code: string;
+            base_recipe_multiplier: components["schemas"]["DecimalString"];
+            expected_yield_qty: components["schemas"]["DecimalString"];
+            bake_loss_pct: components["schemas"]["DecimalString"];
+            estimated_prep_minutes: number;
+            labor_low_pct: components["schemas"]["DecimalString"];
+            labor_high_pct: components["schemas"]["DecimalString"];
+            ops_low_pct: components["schemas"]["DecimalString"];
+            ops_high_pct: components["schemas"]["DecimalString"];
+            risk_pct: components["schemas"]["DecimalString"];
+            profit_low_pct: components["schemas"]["DecimalString"];
+            profit_high_pct: components["schemas"]["DecimalString"];
+            benchmark_margin_pct: components["schemas"]["DecimalString"];
+            can_read_bep_defaults: boolean;
+            variants: components["schemas"]["RecipeHppVariantOptionDto"][];
+            ingredients: components["schemas"]["RecipeHppIngredientContextDto"][];
+        };
+        RecipeHppContextEnvelope: {
+            /** @constant */
+            success: true;
+            message: string;
+            data: components["schemas"]["RecipeHppContextDto"];
         };
         CreateImportJobRequest: {
             csv_content: string;
@@ -15703,6 +15943,30 @@ export interface operations {
             };
         };
     };
+    getRecipeHppContext: {
+        parameters: {
+            query?: {
+                lookback_days?: number;
+            };
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeHppContextEnvelope"];
+                };
+            };
+        };
+    };
     simulateRecipeHpp: {
         parameters: {
             query?: never;
@@ -15714,7 +15978,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["HppSimulationRequest"];
+                "application/json": components["schemas"]["HppSimulateInput"];
             };
         };
         responses: {
@@ -15724,7 +15988,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HppSimulationResponse"];
+                    "application/json": components["schemas"]["HppSimulationEnvelope"];
                 };
             };
         };
@@ -19153,6 +19417,46 @@ export interface operations {
                 code?: string;
                 exclude_id?: string;
             };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    getProductPlanBepDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    previewProductPlanBep: {
+        parameters: {
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;

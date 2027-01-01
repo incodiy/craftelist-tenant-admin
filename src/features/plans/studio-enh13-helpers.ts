@@ -31,12 +31,53 @@ export interface InitialExplorePriceMeta {
   label: string;
 }
 
+export interface CostChartSimInput {
+  ingredients_subtotal: string;
+  packaging_subtotal: string;
+  direct_cogs_batch: string;
+  labor_low: string;
+  labor_high: string;
+  ops_low: string;
+  ops_high: string;
+  risk_cost: string;
+  line_costs?: ReadonlyArray<{
+    item_name: string;
+    kind: string;
+    total_qty: string;
+    active_unit_cost: string;
+    batch_cost: string;
+  }>;
+}
+
+export interface OverheadPctSummary {
+  labor_low_pct: string;
+  labor_high_pct: string;
+  ops_low_pct: string;
+  ops_high_pct: string;
+  risk_pct: string;
+}
+
+export interface PriceExplorerSimInput {
+  active_hpp_unit_low: string;
+  active_hpp_unit_high: string;
+  benchmark_price_unit: string;
+  benchmark_margin_pct: string;
+  selling_price_low: string;
+}
+
+export interface BepSimInput {
+  effective_yield_qty: string;
+  direct_cogs_batch: string;
+  active_hpp_batch_high: string;
+  active_hpp_unit_high: string;
+}
+
 /**
  * Builds exact formula & live-number breakdowns for every cost segment tooltip.
  */
 export function buildCostBreakdownGuides(
-  sim: PlanSimulationOutputDto,
-  scenario?: PlanScenarioFormState,
+  sim: CostChartSimInput,
+  scenario?: OverheadPctSummary | PlanScenarioFormState,
 ): Record<CostChartSegmentKey, CostGuideEntry> {
   const bahan = Number(sim.ingredients_subtotal) || 0;
   const kemasan = Number(sim.packaging_subtotal) || 0;
@@ -98,7 +139,7 @@ export function buildCostBreakdownGuides(
 /**
  * Determines the initial price-explorer anchor price and its honest origin label.
  */
-export function resolveInitialExplorePrice(sim: PlanSimulationOutputDto): InitialExplorePriceMeta {
+export function resolveInitialExplorePrice(sim: PriceExplorerSimInput): InitialExplorePriceMeta {
   const currentSellLo = Number(sim.selling_price_low ?? 0);
   const benchPrice = Math.round(Number(sim.benchmark_price_unit ?? 0));
   const activeHppLow = Number(sim.active_hpp_unit_low ?? 0);
@@ -116,7 +157,7 @@ export function resolveInitialExplorePrice(sim: PlanSimulationOutputDto): Initia
  * (`variable_cost_per_unit = direct_cogs_batch / effective_yield_qty`).
  */
 export function buildBepPreviewPayload(params: {
-  simulation: PlanSimulationOutputDto;
+  simulation: BepSimInput;
   sellingPriceUnit: number;
   monthlyFixedCost: string;
   expenseSharePct: string;

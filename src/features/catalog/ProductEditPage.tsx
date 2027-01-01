@@ -23,6 +23,7 @@ import {
 } from "@craftelist/ui/primitives";
 import { CatalogStickyBar } from "@/components/CatalogStickyBar";
 import { useCatalogPermissions } from "@/hooks/useCatalogPermissions";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import { useSyncedSidebarHeight } from "@/hooks/useSyncedSidebarHeight";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { tenantRequest } from "@/lib/api-client";
@@ -52,7 +53,7 @@ export function ProductEditPage({ productId }: { productId: string }) {
   );
   const perms = useCatalogPermissions(auth);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -189,7 +190,7 @@ export function ProductEditPage({ productId }: { productId: string }) {
   return (
     <div
       ref={scrollRef}
-      className={isFullscreen ? "fixed inset-0 z-40 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-4"}
+      className={isFullscreen ? "fixed inset-0 z-50 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-4"}
     >
       <CatalogStickyBar
         backHref="/catalog?tab=products"
@@ -203,7 +204,7 @@ export function ProductEditPage({ productId }: { productId: string }) {
         saveLabel="Simpan Perubahan"
         formId="product-edit-form"
         isFullscreen={isFullscreen}
-        onToggleFullscreen={() => setIsFullscreen((v) => !v)}
+        onToggleFullscreen={toggleFullscreen}
         scrollContainerRef={scrollRef}
       />
 
@@ -335,7 +336,14 @@ export function ProductEditPage({ productId }: { productId: string }) {
                     {saveMut.isPending ? "Menyimpan..." : "Simpan Perubahan"}
                   </ActionButton>
                 ) : null}
-                <Link href="/hpp-simulator" className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] text-xs font-semibold hover:border-[var(--primary)]">
+                <Link
+                  href={
+                    existing.variants.find((v) => v.is_active)?.linked_inventory_item_id
+                      ? `/hpp-simulator?outputItemId=${existing.variants.find((v) => v.is_active)!.linked_inventory_item_id}`
+                      : "/hpp-simulator"
+                  }
+                  className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] text-xs font-semibold hover:border-[var(--primary)]"
+                >
                   Kalkulator HPP <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
                 {existing.source_plan_id ? (

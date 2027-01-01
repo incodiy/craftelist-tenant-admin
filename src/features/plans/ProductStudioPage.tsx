@@ -37,7 +37,8 @@ import { StudioStepperBar } from "./StudioStepperBar";
 import { StudioStickyHeader } from "./StudioStickyHeader";
 import { StudioTabFooterNav } from "./StudioTabFooterNav";
 import { useInventoryItemLookup } from "./useInventoryItemLookup";
-import { useStudioCodeCheck, useStudioFullscreen, useStudioSimulation } from "./useProductStudioState";
+import { useStudioCodeCheck, useStudioSimulation } from "./useProductStudioState";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import { useSyncedSidebarHeight } from "@/hooks/useSyncedSidebarHeight";
 
 type FeedbackState = { kind: "success" | "error"; text: string } | null;
@@ -82,7 +83,7 @@ export function ProductStudioPage({ mode, planId }: { mode: "create" | "edit"; p
   const [delScenOpen, setDelScenOpen] = useState(false);
   const [softGuardOpen, setSoftGuardOpen] = useState(false);
 
-  const { isFullscreen, toggleFullscreen } = useStudioFullscreen();
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
   const scrollContainerRef = useRef<HTMLElement | null>(null);
   const { leftRef, asideContentRef, asideStyle, asideScrollCls } = useSyncedSidebarHeight(`${tab}:${mode}:${isFullscreen}`);
   const handleSelectTab = useCallback((next: StudioTabKey) => {

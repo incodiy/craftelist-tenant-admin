@@ -6,19 +6,22 @@ import {
   SlidersHorizontal,
   Undo2,
 } from "@craftelist/ui/primitives";
-import type { PlanSimulationOutputDto } from "@/lib/product-studio-api";
 import { formatPct, formatRp } from "./plan-helpers";
-import type { InitialExplorePriceMeta } from "./studio-enh13-helpers";
+import type {
+  InitialExplorePriceMeta,
+  PriceExplorerSimInput,
+} from "./studio-enh13-helpers";
 export {
   resolveInitialExplorePrice,
   type InitialExplorePriceMeta,
 } from "./studio-enh13-helpers";
 
 interface StudioPriceExplorerProps {
-  simulation: PlanSimulationOutputDto;
+  simulation: PriceExplorerSimInput;
   explorePrice: number;
   initialMeta: InitialExplorePriceMeta;
   disabled?: boolean;
+  applyLabel?: string;
   onChangeExplorePrice: (price: number) => void;
   onApplySuggestedPrice: (price: number) => void;
 }
@@ -32,6 +35,7 @@ export function StudioPriceExplorer({
   explorePrice,
   initialMeta,
   disabled = false,
+  applyLabel = "Terapkan Harga Ini",
   onChangeExplorePrice,
   onApplySuggestedPrice,
 }: StudioPriceExplorerProps) {
@@ -132,7 +136,7 @@ export function StudioPriceExplorer({
             onClick={() => onApplySuggestedPrice(explorePrice)}
             className="min-h-8 flex-1 justify-center px-2.5 text-[11px]"
           >
-            Terapkan Harga Ini
+            {applyLabel}
           </ActionButton>
           {benchPrice > 0 ? (
             <ActionButton

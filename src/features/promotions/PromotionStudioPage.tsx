@@ -15,6 +15,7 @@ import {
 } from "@craftelist/ui/primitives";
 import { PageHeader } from "@/components/PageHeader";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import { addDaysToIsoDate } from "@/lib/date-utils";
 import { getPosTenantProfile } from "@/lib/pos-api";
 import {
@@ -57,7 +58,7 @@ export function PromotionStudioPage({ promotionId }: { promotionId?: string }) {
     enabled: Boolean(enabled && sourceId),
   });
 
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [code, setCode] = useState("");
@@ -80,13 +81,6 @@ export function PromotionStudioPage({ promotionId }: { promotionId?: string }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [initialized, setInitialized] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
-
-  useEffect(() => {
-    if (!isFullscreen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setIsFullscreen(false); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isFullscreen]);
 
   useEffect(() => {
     const src = detailQuery.data?.data;
@@ -213,7 +207,7 @@ export function PromotionStudioPage({ promotionId }: { promotionId?: string }) {
   return (
     <form
       onSubmit={(e: FormEvent) => { e.preventDefault(); saveMut.mutate(); }}
-      className={isFullscreen ? "fixed inset-0 z-40 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-4"}
+      className={isFullscreen ? "fixed inset-0 z-50 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-4"}
     >
       <div className="sticky top-0 z-20 rounded-2xl border border-[var(--border)] bg-[var(--surface)]/95 px-4 py-3 shadow-sm backdrop-blur">
         <PageHeader
@@ -223,7 +217,7 @@ export function PromotionStudioPage({ promotionId }: { promotionId?: string }) {
           backLabel="Kembali ke Daftar Promo"
           actions={
             <>
-              <button type="button" onClick={() => setIsFullscreen((v) => !v)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]">
+              <button type="button" onClick={toggleFullscreen} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)]">
                 {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
                 {isFullscreen ? "Keluar" : "Layar Penuh"}
               </button>

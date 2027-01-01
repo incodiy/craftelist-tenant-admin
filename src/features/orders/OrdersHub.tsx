@@ -11,6 +11,7 @@ import {
 import { SalesSubNav } from "@/components/GroupSubNavs";
 import { PageHeader } from "@/components/PageHeader";
 import { useActiveOutlet } from "@/hooks/useActiveOutlet";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import {
   addOrderPayment, getOrderDetail, getOrdersSummary, listOrders, listPoQuotas,
   listShifts, makeIdemKey, transitionOrderStatus, verifyOrderPayment, voidOrRefundOrder,
@@ -54,7 +55,7 @@ export function OrdersHub() {
   const [page, setPage] = useState(1);
   const [viewMode, setViewMode] = useState<OrdersViewMode>("table");
   const [autoRefresh, setAutoRefresh] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
   const [lastSyncedLabel, setLastSyncedLabel] = useState("—");
 
   const [settleOrder, setSettleOrder] = useState<OrderRecord | null>(null);
@@ -76,13 +77,6 @@ export function OrdersHub() {
     const t = setTimeout(() => { setDebouncedSearch(search); setPage(1); }, 250);
     return () => clearTimeout(t);
   }, [search]);
-
-  useEffect(() => {
-    if (!isFullscreen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setIsFullscreen(false); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isFullscreen]);
 
   const auth = { token, tenantId };
   const enabled = Boolean(token && tenantId);
@@ -264,7 +258,7 @@ export function OrdersHub() {
     : "UNKNOWN";
 
   return (
-    <section className={isFullscreen ? "fixed inset-0 z-40 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6 space-y-4" : "space-y-4"}>
+    <section className={isFullscreen ? "fixed inset-0 z-50 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6 space-y-4" : "space-y-4"}>
       <PageHeader
         title="Pesanan & Pre-Order"
         subtitle="Verifikasi bukti transfer, kelola papan produksi PO, dan pantau sisa piutang lintas outlet."
@@ -318,7 +312,7 @@ export function OrdersHub() {
         outstandingOnly={outstandingOnly} onOutstandingOnlyChange={(v) => { setOutstandingOnly(v); setPage(1); }}
         viewMode={viewMode} onViewModeChange={setViewMode}
         autoRefresh={autoRefresh} onAutoRefreshChange={setAutoRefresh}
-        isFullscreen={isFullscreen} onToggleFullscreen={() => setIsFullscreen((p) => !p)}
+        isFullscreen={isFullscreen} onToggleFullscreen={toggleFullscreen}
         lastSyncedLabel={lastSyncedLabel} hasActiveFilters={hasActiveFilters} onResetAll={handleResetAll}
       />
 

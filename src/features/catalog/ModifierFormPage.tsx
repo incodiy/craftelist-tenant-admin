@@ -23,6 +23,7 @@ import { CatalogStickyBar } from "@/components/CatalogStickyBar";
 import { FormattedNumberInput } from "@/components/FormattedNumberInput";
 import { InventoryItemPickerModal } from "@/components/InventoryItemPickerModal";
 import { useCatalogPermissions } from "@/hooks/useCatalogPermissions";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import { useSyncedSidebarHeight } from "@/hooks/useSyncedSidebarHeight";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { tenantRequest } from "@/lib/api-client";
@@ -66,7 +67,7 @@ export function ModifierFormPage({
   );
   const perms = useCatalogPermissions(auth);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const [mGroup, setMGroup] = useState("");
@@ -191,7 +192,7 @@ export function ModifierFormPage({
   return (
     <div
       ref={scrollRef}
-      className={isFullscreen ? "fixed inset-0 z-40 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-4"}
+      className={isFullscreen ? "fixed inset-0 z-50 space-y-4 overflow-y-auto bg-[var(--canvas)] p-4 sm:p-6" : "space-y-4"}
     >
       <CatalogStickyBar
         backHref="/catalog?tab=modifiers"
@@ -205,7 +206,7 @@ export function ModifierFormPage({
         saveLabel={mode === "edit" ? "Simpan Perubahan" : "Simpan Modifier"}
         formId="modifier-form"
         isFullscreen={isFullscreen}
-        onToggleFullscreen={() => setIsFullscreen((v) => !v)}
+        onToggleFullscreen={toggleFullscreen}
         scrollContainerRef={scrollRef}
       />
 
