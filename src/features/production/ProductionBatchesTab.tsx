@@ -231,6 +231,8 @@ export function ProductionBatchesTab({
           data={rows as BatchRow[]}
           isLoading={batchesQ.isLoading}
           hideToolbar
+          enableFilterChips={false}
+          enableSavedViews={false}
           emptyMessage="Tidak ada batch produksi yang cocok. Klik '+ Jadwalkan Batch' untuk memulai."
           enableExport
           exportFilename="craftelist-production-batches"

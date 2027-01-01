@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface UseFullscreenOptions {
-  /** Exit native fullscreen when this component unmounts (default: true). */
+  /** Exit native fullscreen when this component unmounts (default: false so fullscreen persists across route navigation). */
   exitOnUnmount?: boolean;
   /** Track native `document.fullscreenElement` only without CSS fallback state. */
   nativeOnly?: boolean;
@@ -56,7 +56,7 @@ export function nextFullscreenStateOnChange(params: {
  * centralized `Escape` / `fullscreenchange` sync, and clean exit on route unmount.
  */
 export function useFullscreen(options: UseFullscreenOptions = {}) {
-  const { exitOnUnmount = true, nativeOnly = false } = options;
+  const { exitOnUnmount = false, nativeOnly = false } = options;
   const [isFullscreen, setIsFullscreen] = useState(false);
   const activeRef = useRef(false);
 
@@ -96,6 +96,11 @@ export function useFullscreen(options: UseFullscreenOptions = {}) {
 
   useEffect(() => {
     if (typeof document === "undefined") return;
+
+    // Sync immediately on mount so route transitions preserve active native fullscreen.
+    if (isDocumentFullscreen(document) && !activeRef.current) {
+      setActive(true);
+    }
 
     const onFsChange = () => {
       const next = nextFullscreenStateOnChange({

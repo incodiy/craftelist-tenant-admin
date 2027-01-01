@@ -8,8 +8,10 @@ import {
   ActionButton,
   CraftSlidingTabs,
   EmptyState,
+  FeedbackBanner,
   Maximize2,
   Minimize2,
+  RefreshCw,
   SurfaceCard,
 } from "@craftelist/ui/primitives";
 import { StockSubNav } from "@/components/GroupSubNavs";
@@ -37,6 +39,8 @@ export function ProductionHub() {
   const { isFullscreen, toggleFullscreen } = useFullscreen();
   const initial = searchParams.get("tab");
   const [tab, setTab] = useState<ProductionTabId>(isTabId(initial) ? initial : "batches");
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshFeedback, setRefreshFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
   useEffect(() => {
     hydrate();
@@ -103,6 +107,34 @@ export function ProductionHub() {
   const primaryLinkClass =
     "inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-fg)] shadow-sm transition hover:opacity-90";
 
+  async function handleRefreshAll() {
+    if (refreshing) return;
+    setRefreshing(true);
+    setRefreshFeedback(null);
+    try {
+      await Promise.all([
+        qc.refetchQueries({ queryKey: ["tenant", "production-batches"], type: "active" }),
+        qc.refetchQueries({ queryKey: ["tenant", "production-batches-summary"], type: "active" }),
+        qc.refetchQueries({ queryKey: ["tenant", "material-shortages"], type: "active" }),
+        qc.refetchQueries({ queryKey: ["tenant", "production-po-schedule"], type: "active" }),
+        qc.refetchQueries({ queryKey: ["rbac-me"], type: "active" }),
+      ]);
+      const ts = new Date().toLocaleTimeString("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+      setRefreshFeedback({ kind: "success", text: `Data produksi & jadwal PO diperbarui (${ts}).` });
+    } catch (err) {
+      setRefreshFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Gagal memuat ulang data produksi.",
+      });
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
   return (
     <section className={isFullscreen ? "min-h-screen space-y-4 bg-[var(--canvas)] p-4 sm:p-5" : "space-y-5"}>
       <PageHeader
@@ -124,14 +156,14 @@ export function ProductionHub() {
             </ActionButton>
             <ActionButton
               variant="secondary"
-              onClick={() => {
-                void qc.invalidateQueries({ queryKey: ["tenant", "production-batches"] });
-                void qc.invalidateQueries({ queryKey: ["tenant", "production-batches-summary"] });
-                void qc.invalidateQueries({ queryKey: ["tenant", "material-shortages"] });
-                void qc.invalidateQueries({ queryKey: ["tenant", "production-po-schedule"] });
-              }}
+              disabled={refreshing}
+              onClick={() => void handleRefreshAll()}
             >
-              Muat Ulang
+              <RefreshCw
+                className={`mr-1.5 h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              {refreshing ? "Memuat..." : "Muat Ulang"}
             </ActionButton>
             {perms.canManageProduction ? (
               <Link href="/production/batches/create" className={primaryLinkClass}>
@@ -141,6 +173,8 @@ export function ProductionHub() {
           </>
         }
       />
+
+      <FeedbackBanner feedback={refreshFeedback} onDismiss={() => setRefreshFeedback(null)} />
 
       {!isFullscreen ? <StockSubNav /> : null}
 
