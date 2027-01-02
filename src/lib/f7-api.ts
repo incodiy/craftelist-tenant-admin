@@ -10,7 +10,87 @@ export type CashLedgerSummaryDto = components["schemas"]["CashLedgerSummaryDto"]
 export type CashLedgerDailyPointDto = components["schemas"]["CashLedgerDailyPointDto"];
 export type CashLedgerKindBreakdownDto = components["schemas"]["CashLedgerKindBreakdownDto"];
 export type CashLedgerCategoryBreakdownDto = components["schemas"]["CashLedgerCategoryBreakdownDto"];
-export type ProfitAndLossDto = components["schemas"]["ProfitAndLossEnvelope"]["data"];
+
+export interface ProfitAndLossDto {
+  date_from: string;
+  date_to: string;
+  outlet_id?: string | null;
+  gross_revenue_completed: string;
+  tax_collected_excluded: string;
+  delivery_fee_collected_excluded: string;
+  refund_contra_revenue: string;
+  net_revenue: string;
+  direct_cogs_actual: string;
+  gross_profit: string;
+  business_operational_expense: string;
+  payroll_expense: string;
+  waste_spoilage_expense: string;
+  waste_excluded_non_pnl: string;
+  depreciation_expense: string;
+  gateway_fee_expense: string;
+  total_operating_expenses: string;
+  dp_forfeit_other_income: string;
+  net_business_profit: string;
+  personal_cash_out: string;
+  po_deposit_liability_balance: string;
+  zero_cogs_orders_count: number;
+  refund_prior_period_count: number;
+  refund_prior_period_amount: string;
+  last_completed_order_date?: string | null;
+}
+
+export interface PnlDeltaDto {
+  abs_delta: string;
+  pct_delta: string | null;
+}
+
+export interface PnlAnalyticsDto {
+  current: ProfitAndLossDto;
+  previous: ProfitAndLossDto | null;
+  deltas: {
+    net_revenue: PnlDeltaDto;
+    gross_profit: PnlDeltaDto;
+    total_operating_expenses: PnlDeltaDto;
+    net_business_profit: PnlDeltaDto;
+  } | null;
+  margins: {
+    gross_margin_pct: string | null;
+    net_margin_pct: string | null;
+    cogs_ratio_pct: string | null;
+    opex_ratio_pct: string | null;
+    waste_ratio_pct: string | null;
+  };
+  granularity: "DAILY" | "MONTHLY";
+  active_channel: string | null;
+  series: Array<{
+    bucket_date: string;
+    label: string;
+    net_revenue: string;
+    direct_cogs: string;
+    operating_expenses: string;
+    net_profit: string;
+  }>;
+  by_outlet: Array<{
+    outlet_id: string;
+    outlet_code: string;
+    outlet_name: string;
+    orders_count: number;
+    net_revenue: string;
+    direct_cogs: string;
+    gross_profit: string;
+    operating_expenses: string;
+    net_profit: string;
+    net_margin_pct: string | null;
+  }>;
+  expense_by_category: Array<{
+    category_id: string | null;
+    category_code: string;
+    category_name: string;
+    tx_count: number;
+    amount: string;
+  }>;
+  unsettled_gateway_fee_est: string;
+}
 
 export interface CashLedgerQueryParams {
   page?: number;
@@ -30,6 +110,8 @@ export interface PnlQueryParams {
   date_from: string;
   date_to: string;
   outlet_id?: string;
+  channel?: string;
+  compare?: boolean;
 }
 
 function resolveAuth(auth?: TenantAuthOptions): TenantAuthOptions {
@@ -180,4 +262,18 @@ export async function getProfitAndLoss(
     outlet_id: params.outlet_id,
   });
   return tenantRequest<ProfitAndLossDto>(`/finance/pnl${qs}`, { method: "GET" }, resolveAuth(auth));
+}
+
+export async function getPnlAnalytics(
+  params: PnlQueryParams,
+  auth?: TenantAuthOptions,
+): Promise<ApiEnvelope<PnlAnalyticsDto>> {
+  const qs = buildQuery({
+    date_from: params.date_from,
+    date_to: params.date_to,
+    outlet_id: params.outlet_id,
+    channel: params.channel,
+    compare: params.compare,
+  });
+  return tenantRequest<PnlAnalyticsDto>(`/finance/pnl/analytics${qs}`, { method: "GET" }, resolveAuth(auth));
 }

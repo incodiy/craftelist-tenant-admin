@@ -7,6 +7,7 @@ import { EntitlementLockedCard } from "@/components/EntitlementLockedCard";
 import { ModuleSubNav, type ModuleSubNavItem } from "@/components/ModuleSubNav";
 import { PageHeader } from "@/components/PageHeader";
 import { useEntitlements } from "@/hooks/useEntitlements";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import type { ModuleTier } from "@/lib/entitlements-api";
 
 const REPORT_TABS: readonly ModuleSubNavItem[] = [
@@ -35,6 +36,7 @@ export function ReportsPageShell({
   children: ReactNode;
 }) {
   const { getModule, isLoading, isArchivedReadOnly, isVisible, hasTier } = useEntitlements();
+  const { isFullscreen } = useFullscreen({ nativeOnly: true });
   const ent = getModule("reporting");
   const archived = isArchivedReadOnly("reporting", requiredTier);
   const locked = !isLoading && Boolean(ent) && !isVisible("reporting");
@@ -47,10 +49,10 @@ export function ReportsPageShell({
     !hasTier(sourceModuleCode!, "LITE");
 
   return (
-    <section className="space-y-5">
-      <PageHeader title={title} subtitle={subtitle} actions={action} />
+    <section className={isFullscreen ? "space-y-4" : "space-y-5"}>
+      {!isFullscreen ? <PageHeader title={title} subtitle={subtitle} actions={action} /> : null}
 
-      <ModuleSubNav items={REPORT_TABS} ariaLabel="Navigasi Laporan dan Analitik" />
+      {!isFullscreen ? <ModuleSubNav items={REPORT_TABS} ariaLabel="Navigasi Laporan dan Analitik" /> : null}
 
       {archived && ent ? (
         <ArchiveReadOnlyBanner
